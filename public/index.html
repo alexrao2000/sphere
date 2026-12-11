@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e9effc">
+  <title>Salesroom · Sales overview</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/icon.png">
+  <link rel="stylesheet" href="/controls.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/markdown-it.js"></script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip-link ds-focus" href="#main-content">Skip to content</a>
+  <aside class="rail">
+    <a class="brand ds-focus" href="/" aria-label="Salesroom overview">
+      <span class="brand-icon" data-icon="logo"></span>
+      <span>Salesroom</span>
+    </a>
+    <nav aria-label="Workspace">
+      <a class="nav-link ds-focus" href="/" aria-current="page"><span data-icon="overview"></span><span>Overview</span></a>
+      <button class="nav-link ds-focus" type="button" data-open-transaction><span data-icon="receipt"></span><span>New transaction</span></button>
+    </nav>
+    <div class="workspace">
+      <span class="workspace-avatar" data-icon="briefcase"></span>
+      <div><strong>Sales workspace</strong><small>Synthetic data</small></div>
+    </div>
+  </aside>
+
+  <div class="workspace-body">
+    <header class="topbar">
+      <div class="breadcrumbs"><span>Workspace</span><span data-icon="chevron-right"></span><strong id="breadcrumb">Overview</strong></div>
+      <div class="connection" id="connection" role="status" data-state="loading"><span></span><span id="connection-label">Connecting</span></div>
+    </header>
+
+    <main id="main-content" tabindex="-1">
+      <section id="overview-page" aria-labelledby="overview-title">
+        <header class="page-title">
+          <div><h1 id="overview-title" tabindex="-1">Sales overview</h1><p>Revenue, transactions, and changes across your pipeline.</p></div>
+          <div class="page-actions">
+            <button class="button secondary assistant-jump ds-focus" type="button" id="assistant-jump"><span data-icon="sparkles"></span><span>Assistant</span></button>
+            <button class="button primary ds-focus" type="button" data-open-transaction><span data-icon="plus"></span><span>New transaction</span></button>
+          </div>
+        </header>
+        <div class="dashboard-layout">
+          <div class="dashboard-main" id="dashboard-content" aria-busy="true">
+            <section class="metrics" aria-label="All-time analytics in USD equivalent" id="metrics">
+              <article class="metric">
+                <div class="metric-label"><span class="metric-icon" data-icon="revenue"></span><h2>Total revenue</h2></div>
+                <strong id="metric-revenue" class="metric-value skeleton">—</strong>
+                <span class="metric-detail">USD equivalent</span>
+              </article>
+              <article class="metric">
+                <div class="metric-label"><span class="metric-icon" data-icon="stack"></span><h2>Transactions</h2></div>
+                <strong id="metric-count" class="metric-value skeleton">—</strong>
+                <span class="metric-detail">Across all regions</span>
+              </article>
+              <article class="metric">
+                <div class="metric-label"><span class="metric-icon" data-icon="trend"></span><h2>Average deal</h2></div>
+                <strong id="metric-average" class="metric-value skeleton">—</strong>
+                <span class="metric-detail">USD equivalent</span>
+              </article>
+            </section>
+
+            <section class="card revenue-card" aria-labelledby="revenue-heading">
+              <div class="card-header"><div><h2 id="revenue-heading">Revenue over time</h2><p id="chart-period">Weekly revenue · USD equivalent</p></div>
+                <div class="segmented" role="group" aria-label="Revenue breakdown">
+                  <button class="ds-focus" id="show-weekly" type="button" aria-pressed="true">Weekly</button>
+                  <button class="ds-focus" id="show-regions" type="button" aria-pressed="false">By region</button>
+                </div>
+              </div>
+              <div class="plot skeleton" id="revenue-plot" role="group" aria-label="Weekly revenue"></div>
+            </section>
+
+            <section class="card transactions-card" id="transactions" aria-labelledby="transactions-heading">
+              <div class="card-header table-heading">
+                <div><h2 id="transactions-heading">Transactions</h2><p id="table-summary" role="status">Loading transactions…</p></div>
+                <button class="button text-button ds-focus" id="clear-filters" type="button" hidden>Clear filters</button>
+              </div>
+              <div class="filters" id="active-filters" aria-label="Active transaction filters" hidden></div>
+              <div class="table-scroll" role="region" aria-label="Sales transactions" tabindex="0">
+                <table>
+                  <thead><tr><th scope="col">Date</th><th scope="col">Customer name</th><th scope="col" class="numeric">Amount</th><th scope="col">Region</th><th scope="col">Sales rep</th></tr></thead>
+                  <tbody id="transaction-rows"></tbody>
+                </table>
+              </div>
+              <footer class="pagination">
+                <span id="page-count"></span>
+                <div><button type="button" class="icon-button ds-focus" id="previous-page" aria-label="Previous page" disabled><span data-icon="chevron-left"></span></button>
+                  <button type="button" class="icon-button ds-focus" id="next-page" aria-label="Next page" disabled><span data-icon="chevron-right"></span></button></div>
+              </footer>
+            </section>
+          </div>
+
+          <aside class="card assistant" id="assistant" aria-labelledby="assistant-heading">
+            <header class="assistant-header">
+              <span class="assistant-icon" data-icon="sparkles"></span>
+              <div><h2 id="assistant-heading">Sales assistant</h2><p>Explore deals and get live insights</p></div>
+            </header>
+            <div class="chat-scroll" id="chat-scroll">
+              <div id="chat-transcript" class="transcript" role="log" aria-label="Assistant conversation" aria-live="polite"></div>
+            </div>
+            <div class="chat-footer">
+              <form id="chat-form">
+                <div class="composer">
+                  <label class="visually-hidden" for="chat-input">Ask about your sales</label>
+                  <textarea class="ds-field" rows="1" maxlength="500" id="chat-input" placeholder="Ask about your sales…" required></textarea>
+                  <button type="submit" class="button primary send-button ds-focus" id="chat-send" aria-label="Send message"><span data-icon="arrow-up"></span></button>
+                </div>
+              </form>
+              <p class="composer-note"><span data-icon="filter"></span> Chat filters apply to the table.</p>
+              <p id="chat-status" class="visually-hidden" role="status"></p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <template id="transaction-template">
+        <form class="transaction-form" aria-label="New transaction">
+          <div class="form-fields">
+            <label class="form-field wide"><span>Customer name</span><input class="ds-field" name="customer" required maxlength="80" placeholder="e.g. Northstar Labs"></label>
+            <label class="form-field"><span>Amount</span><input class="ds-field" name="amount" required inputmode="decimal" maxlength="11" placeholder="0.00"></label>
+            <label class="form-field"><span>Currency</span><select class="ds-field" name="currency" required></select></label>
+            <label class="form-field"><span>Region</span><select class="ds-field" name="region" required></select></label>
+            <label class="form-field"><span>Sales rep</span><select class="ds-field" name="rep" aria-label="Sales representative" required></select></label>
+          </div>
+          <p class="form-error" role="alert" hidden></p>
+          <div class="form-footer">
+            <button type="button" class="button secondary ds-focus" data-cancel-transaction>Cancel</button>
+            <button type="submit" class="button primary ds-focus" disabled>Save transaction</button>
+          </div>
+        </form>
+      </template>
+    </main>
+  </div>
+</body>
+</html>
