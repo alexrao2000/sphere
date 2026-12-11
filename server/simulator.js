@@ -1,0 +1,47 @@
+import { randomUUID } from 'node:crypto';
+
+export function createSimulator({ sample, submit, delay = () => 5000 + Math.floor(Math.random() * 10001), warn = console.warn }) {
+  let running = false;
+  let timer;
+  let source = [];
+  let index = 0;
+
+  function schedule() {
+    timer = setTimeout(async () => {
+      if (!running || !source.length) return;
+      const outlier = ++index % 6 === 0;
+      const sampleRows = outlier ? source.filter(row => row.region === 'West' && row.currency === 'USD') : source;
+      const pool = sampleRows.length ? sampleRows : source;
+      const row = pool[Math.floor(Math.random() * pool.length)];
+      const factor = outlier ? 14 : 0.73 + Math.random() * 0.55;
+      const cents = Math.min(100_000_000, Math.max(100, Math.round(row.amountCents * factor / 100) * 100));
+      try {
+        await submit({
+          id: randomUUID(), customer: row.customer, amount: (cents / 100).toFixed(2),
+          currency: row.currency, region: row.region, rep: row.rep,
+        });
+      } catch {
+        warn('A simulated transaction could not be saved.');
+      } finally {
+        if (running && timer === current) schedule();
+      }
+    }, delay()).unref();
+    const current = timer;
+  }
+
+  return {
+    get running() { return running; },
+    setRunning(next) {
+      if (next === running) return false;
+      running = next;
+      if (next) {
+        source = sample();
+        schedule();
+      } else {
+        clearTimeout(timer);
+        timer = undefined;
+      }
+      return true;
+    },
+  };
+}

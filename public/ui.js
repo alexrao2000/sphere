@@ -1,9 +1,15 @@
 const icons = {
-  logo: '<path d="M4 16h4v5H4zM10 10h4v11h-4zM16 4h4v17h-4z" fill="currentColor" stroke="none"/>',
   overview: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
-  receipt: '<path d="M6 3h12a1 1 0 0 1 1 1v17l-3.5-2-3.5 2-3.5-2L5 21V4a1 1 0 0 1 1-1Z"/><path d="M9 8h6m-6 4h6"/>',
+  chat: '<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-9.5A7.5 7.5 0 0 1 10.5 4h2A7.5 7.5 0 0 1 20 11.5Z"/><path d="M8 10h7m-7 4h4"/>',
+  expand: '<path d="M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m13-5v4a1 1 0 0 1-1 1h-4"/>',
+  dock: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M11 11h10m-10 0v9"/>',
+  split: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16m3-11h1m-1 5h1"/>',
+  terminal: '<path d="m5 6 6 6-6 6m8 0h6"/>',
+  resize: '<path d="M6 14V6h8M6 6l8 8"/>',
   briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M3 13h18m-11 0v2h4v-2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  play: '<path d="m8 5 12 7-12 7V5z"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
   'chevron-right': '<path d="m9 18 6-6-6-6"/>',
   'chevron-left': '<path d="m15 18-6-6 6-6"/>',
   'arrow-up': '<path d="M12 19V5m-6 6 6-6 6 6"/>',
@@ -11,11 +17,13 @@ const icons = {
   revenue: '<circle cx="12" cy="12" r="9"/><path d="M15 8.5h-4.75a1.75 1.75 0 0 0 0 3.5h3.5a1.75 1.75 0 0 1 0 3.5H9M12 7v10"/>',
   stack: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>',
   trend: '<path d="m3 17 6-6 4 4 7-8m-5 0h5v5"/>',
+  people: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m0-15a3 3 0 0 1 0 6m5 9v-2a4 4 0 0 0-3-4"/>',
+  repeat: '<path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/>',
   sparkles: '<path d="M9.2 4.2 11 8.8l4.6 1.8-4.6 1.8-1.8 4.6-1.8-4.6-4.6-1.8 4.6-1.8 1.8-4.6ZM17.8 3l.8 2.3 2.4.9-2.4.9-.8 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3ZM17.5 13l1.2 3.2 3.3 1.3-3.3 1.2-1.2 3.3-1.2-3.3-3.3-1.2 3.3-1.3 1.2-3.2Z"/>',
   filter: '<path d="M3 5h18l-7 8v5l-4 2v-7L3 5Z"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.7 9a2.4 2.4 0 1 1 3.5 2.1c-.8.4-1.2.9-1.2 1.9m0 3h.01"/>',
   close: '<path d="m6 6 12 12M6 18 18 6"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
-  audio: '<path d="M3 10v4h4l5 4V6l-5 4H3Zm13-1a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/>',
   alert: '<path d="M12 22a2 2 0 0 0 2-2m-4 0a2 2 0 0 0 2 2m6-10a6 6 0 1 0-12 0c0 4-2 5-2 5h16s-2-1-2-5Z"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   right: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
@@ -45,9 +53,10 @@ export const shortDate = value => new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC', month: 'short', day: 'numeric',
 }).format(new Date(value));
 
-export const fullDate = value => new Intl.DateTimeFormat('en-US', {
-  timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric',
-}).format(new Date(value));
+const localTime = new Intl.DateTimeFormat('en-US', {
+  month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
+});
+export const localDateTime = value => localTime.format(new Date(value));
 
 const fieldLabels = { customer: 'Customer', rep: 'Rep', region: 'Region', currency: 'Currency' };
 
@@ -56,7 +65,13 @@ export function describeFilters(filters = {}) {
   for (const [key, label] of Object.entries(fieldLabels)) {
     if (filters[key]) parts.push({ keys: [key], label: `${label} · ${filters[key]}` });
   }
-  if (filters.from || filters.until) {
+  if (filters.from?.includes('T') || filters.until?.includes('T')) {
+    const label = [
+      filters.from && `From ${localDateTime(filters.from)}`,
+      filters.until && `Until ${localDateTime(filters.until)}`,
+    ].filter(Boolean).join(' · ');
+    parts.push({ keys: ['from', 'until'], label });
+  } else if (filters.from || filters.until) {
     const lastDay = filters.until ? new Date(Date.parse(filters.until) - 86400000) : null;
     const label = filters.from && lastDay && filters.from === lastDay.toISOString().slice(0, 10)
       ? shortDate(filters.from)

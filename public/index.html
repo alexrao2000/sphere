@@ -2,86 +2,101 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <meta name="theme-color" content="#e9effc">
   <title>Salesroom · Sales overview</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/icon.png">
   <link rel="stylesheet" href="/controls.css">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/atmosphere.css">
   <script defer src="/markdown-it.js"></script>
   <script type="module" src="/app.js"></script>
 </head>
 <body>
+  <div class="atmosphere" id="atmosphere" aria-hidden="true">
+    <div class="earth"></div>
+    <div class="atmosphere-stars"><i></i><i></i><i></i><i></i></div>
+  </div>
   <a class="skip-link ds-focus" href="#main-content">Skip to content</a>
-  <aside class="rail">
-    <a class="brand ds-focus" href="/" aria-label="Salesroom overview">
-      <span class="brand-icon" data-icon="logo"></span>
-      <span>Salesroom</span>
-    </a>
-    <nav aria-label="Workspace">
-      <a class="nav-link ds-focus" href="/" aria-current="page"><span data-icon="overview"></span><span>Overview</span></a>
-      <button class="nav-link ds-focus" type="button" data-open-transaction><span data-icon="receipt"></span><span>New transaction</span></button>
-    </nav>
-    <div class="workspace">
-      <span class="workspace-avatar" data-icon="briefcase"></span>
-      <div><strong>Sales workspace</strong><small>Synthetic data</small></div>
-    </div>
-  </aside>
-
   <div class="workspace-body">
     <header class="topbar">
-      <div class="breadcrumbs"><span>Workspace</span><span data-icon="chevron-right"></span><strong id="breadcrumb">Overview</strong></div>
-      <div class="connection" id="connection" role="status" data-state="loading"><span></span><span id="connection-label">Connecting</span></div>
+      <a class="brand ds-focus" href="/" data-workspace-link aria-label="Salesroom overview">
+        <img class="brand-icon" src="/icon.png" width="34" height="34" alt=""><span>Salesroom</span>
+      </a>
+      <nav class="top-tabs" aria-label="Workspace">
+        <a class="nav-link ds-focus" href="/" data-workspace-link aria-current="page"><span class="tab-light" aria-hidden="true"></span>Overview</a>
+        <a class="nav-link ds-focus" href="/chat" data-workspace-link><span class="tab-light" aria-hidden="true"></span>Chat</a>
+      </nav>
+      <div class="topbar-actions">
+        <button class="icon-button ds-focus" type="button" id="toggle-atmosphere" aria-label="Background effects" aria-pressed="true" title="Background effects" data-help-topic="background effects"><span data-icon="sparkles"></span></button>
+        <button class="icon-button ds-focus" type="button" id="open-tour" aria-label="Quick tour" aria-controls="tour" aria-expanded="false" title="Quick tour"><span data-icon="help"></span></button>
+        <p class="connection" id="connection" role="status" hidden>Reconnecting to the sales feed…</p>
+        <span class="visually-hidden" id="insight-status" role="status"></span>
+      </div>
     </header>
 
     <main id="main-content" tabindex="-1">
       <section id="overview-page" aria-labelledby="overview-title">
         <header class="page-title">
-          <div><h1 id="overview-title" tabindex="-1">Sales overview</h1><p>Revenue, transactions, and changes across your pipeline.</p></div>
+          <h1 id="overview-title" tabindex="-1">Sales overview</h1>
           <div class="page-actions">
-            <button class="button secondary assistant-jump ds-focus" type="button" id="assistant-jump"><span data-icon="sparkles"></span><span>Assistant</span></button>
-            <button class="button primary ds-focus" type="button" data-open-transaction><span data-icon="plus"></span><span>New transaction</span></button>
+            <button class="button secondary ds-focus" type="button" id="simulation-toggle" aria-pressed="false" data-help-topic="sales simulation" disabled><span data-icon="play"></span><span>Simulate sales</span></button>
+            <span class="visually-hidden" id="simulation-status" role="status"></span>
+            <button class="button primary ds-focus" type="button" id="new-transaction" aria-controls="chat-popover" data-help-topic="the new transaction button"><span data-icon="plus"></span><span>New transaction</span></button>
           </div>
         </header>
-        <div class="dashboard-layout">
-          <div class="dashboard-main" id="dashboard-content" aria-busy="true">
-            <section class="metrics" aria-label="All-time analytics in USD equivalent" id="metrics">
-              <article class="metric">
-                <div class="metric-label"><span class="metric-icon" data-icon="revenue"></span><h2>Total revenue</h2></div>
-                <strong id="metric-revenue" class="metric-value skeleton">—</strong>
-                <span class="metric-detail">USD equivalent</span>
-              </article>
-              <article class="metric">
-                <div class="metric-label"><span class="metric-icon" data-icon="stack"></span><h2>Transactions</h2></div>
-                <strong id="metric-count" class="metric-value skeleton">—</strong>
-                <span class="metric-detail">Across all regions</span>
-              </article>
-              <article class="metric">
-                <div class="metric-label"><span class="metric-icon" data-icon="trend"></span><h2>Average deal</h2></div>
-                <strong id="metric-average" class="metric-value skeleton">—</strong>
-                <span class="metric-detail">USD equivalent</span>
-              </article>
-            </section>
+        <div class="dashboard-layout" id="dashboard-content" aria-busy="true">
+          <section class="metric-section" aria-label="Regional sales metrics">
+            <div class="region-toolbar">
+              <div id="region-tabs" class="region-tabs" role="group" aria-label="Sales region"></div>
+              <div class="region-arrows">
+                <button type="button" class="icon-button ds-focus" id="previous-metrics" aria-label="Previous region"><span data-icon="chevron-left"></span></button>
+                <button type="button" class="icon-button ds-focus" id="next-metrics" aria-label="Next region"><span data-icon="chevron-right"></span></button>
+              </div>
+            </div>
+            <div class="region-rail" id="metrics" tabindex="0" role="region" aria-label="Swipe through regional metrics">
+              <div class="region-slide card" aria-label="All regions"><div class="metric-loading skeleton"></div></div>
+            </div>
+          </section>
+          <aside class="globe-stage" id="globe-stage" aria-label="Regional navigation">
+            <div class="globe-grab ds-focus" id="globe" tabindex="0" role="group" aria-describedby="globe-help">
+              <canvas width="300" height="300" aria-hidden="true"></canvas>
+            </div>
+            <p id="globe-help">Drag the globe to switch regions</p>
+          </aside>
 
             <section class="card revenue-card" aria-labelledby="revenue-heading">
-              <div class="card-header"><div><h2 id="revenue-heading">Revenue over time</h2><p id="chart-period">Weekly revenue · USD equivalent</p></div>
-                <div class="segmented" role="group" aria-label="Revenue breakdown">
-                  <button class="ds-focus" id="show-weekly" type="button" aria-pressed="true">Weekly</button>
-                  <button class="ds-focus" id="show-regions" type="button" aria-pressed="false">By region</button>
+              <div class="card-header"><div><h2 id="revenue-heading" data-help-topic="the sales activity chart">Sales activity</h2><p id="chart-period">Revenue · USD equivalent</p></div>
+                <div class="segmented" id="chart-views" role="group" aria-label="Chart type">
+                  <button class="ds-focus" data-chart-view="bar" type="button" aria-pressed="true">Bar</button>
+                  <button class="ds-focus" data-chart-view="line" type="button" aria-pressed="false">Line</button>
+                  <button class="ds-focus" data-chart-view="table" type="button" aria-pressed="false">Table</button>
                 </div>
               </div>
-              <div class="plot skeleton" id="revenue-plot" role="group" aria-label="Weekly revenue"></div>
+              <div class="chart-controls" aria-label="Chart data">
+                <label>Metric <select class="ds-field" id="chart-metric"><option value="revenue">Revenue</option><option value="count">Transactions</option><option value="average">Average deal</option></select></label>
+                <label>Group by <select class="ds-field" id="chart-group"><option value="week">Week</option><option value="month">Month</option><option value="region">Region</option></select></label>
+                <label>Date range <select class="ds-field" id="chart-period-select"><option value="4">Last 4 weeks</option><option value="12" selected>Last 12 weeks</option><option value="year">Year to date</option><option value="all">All time</option></select></label>
+                <label>Region <select class="ds-field" id="chart-region"><option value="">All regions</option></select></label>
+              </div>
+              <div class="plot skeleton" id="revenue-plot" role="group" aria-label="Sales activity chart"></div>
+              <div class="chart-readout">
+                <output id="chart-readout"></output>
+                <button class="button text-button ds-focus" id="chart-view-sales" type="button" hidden>Show transactions</button>
+                <button class="button text-button ds-focus" id="chart-ask" type="button" hidden>Ask chat</button>
+              </div>
             </section>
 
+          <section class="chat-split" id="chat-split" aria-labelledby="assistant-heading" hidden></section>
             <section class="card transactions-card" id="transactions" aria-labelledby="transactions-heading">
               <div class="card-header table-heading">
-                <div><h2 id="transactions-heading">Transactions</h2><p id="table-summary" role="status">Loading transactions…</p></div>
+                <div><h2 id="transactions-heading" data-help-topic="the transaction table">Transactions</h2><p id="table-summary" role="status">Loading transactions…</p></div>
                 <button class="button text-button ds-focus" id="clear-filters" type="button" hidden>Clear filters</button>
               </div>
               <div class="filters" id="active-filters" aria-label="Active transaction filters" hidden></div>
               <div class="table-scroll" role="region" aria-label="Sales transactions" tabindex="0">
                 <table>
-                  <thead><tr><th scope="col">Date</th><th scope="col">Customer name</th><th scope="col" class="numeric">Amount</th><th scope="col">Region</th><th scope="col">Sales rep</th></tr></thead>
+                  <thead><tr><th scope="col" title="Your local time">Date &amp; time</th><th scope="col">Customer name</th><th scope="col" class="numeric">Amount</th><th scope="col">Region</th><th scope="col">Sales rep</th></tr></thead>
                   <tbody id="transaction-rows"></tbody>
                 </table>
               </div>
@@ -91,29 +106,38 @@
                   <button type="button" class="icon-button ds-focus" id="next-page" aria-label="Next page" disabled><span data-icon="chevron-right"></span></button></div>
               </footer>
             </section>
-          </div>
+        </div>
+      </section>
 
-          <aside class="card assistant" id="assistant" aria-labelledby="assistant-heading">
-            <header class="assistant-header">
-              <span class="assistant-icon" data-icon="sparkles"></span>
-              <div><h2 id="assistant-heading">Sales assistant</h2><p>Explore deals and get live insights</p></div>
-            </header>
+      <section class="chat-page" id="chat-page" hidden>
+          <div class="assistant" id="assistant" data-chat-state="empty">
+            <header class="assistant-header"><div class="chat-track assistant-toolbar">
+              <span class="assistant-icon" data-icon="terminal"></span>
+              <h1 class="assistant-title" id="assistant-heading" tabindex="-1">Sales assistant</h1>
+              <div class="assistant-actions">
+                <button class="bare-icon ds-focus" type="button" id="expand-assistant" aria-label="Expand to full chat" title="Expand to full chat"><span data-icon="expand"></span></button>
+                <button class="bare-icon ds-focus" type="button" id="split-assistant" aria-label="Show chat beside dashboard" title="Show chat beside dashboard"><span data-icon="split"></span></button>
+                <button class="bare-icon ds-focus" type="button" id="dock-assistant" aria-label="Return to chat popover" title="Return to chat popover" hidden><span data-icon="dock"></span></button>
+                <button class="bare-icon ds-focus" type="button" id="close-assistant" aria-label="Close chat" title="Close chat"><span data-icon="close"></span></button>
+              </div>
+            </div></header>
             <div class="chat-scroll" id="chat-scroll">
-              <div id="chat-transcript" class="transcript" role="log" aria-label="Assistant conversation" aria-live="polite"></div>
+              <div id="chat-transcript" class="chat-track transcript" role="log" aria-label="Assistant conversation" aria-live="polite"></div>
             </div>
-            <div class="chat-footer">
+            <div class="chat-footer"><div class="chat-track">
+              <h2 class="chat-greeting" id="chat-greeting">What would you like to see?</h2>
               <form id="chat-form">
                 <div class="composer">
                   <label class="visually-hidden" for="chat-input">Ask about your sales</label>
                   <textarea class="ds-field" rows="1" maxlength="500" id="chat-input" placeholder="Ask about your sales…" required></textarea>
-                  <button type="submit" class="button primary send-button ds-focus" id="chat-send" aria-label="Send message"><span data-icon="arrow-up"></span></button>
+                  <button type="submit" class="button primary send-button ds-focus" id="chat-send" aria-label="Send message" disabled><span data-icon="arrow-up"></span></button>
                 </div>
               </form>
-              <p class="composer-note"><span data-icon="filter"></span> Chat filters apply to the table.</p>
+              <div class="suggestions" id="chat-suggestions"></div>
+              <div class="composer-note"><button class="chat-table-link ds-focus" type="button" id="view-transactions">View transactions <span data-icon="right"></span></button></div>
               <p id="chat-status" class="visually-hidden" role="status"></p>
-            </div>
-          </aside>
-        </div>
+            </div></div>
+          </div>
       </section>
 
       <template id="transaction-template">
@@ -134,5 +158,17 @@
       </template>
     </main>
   </div>
+  <section class="chat-popover" id="chat-popover" aria-labelledby="assistant-heading" hidden>
+    <button class="chat-resize ds-focus" id="resize-assistant" type="button" aria-label="Resize chat" aria-describedby="resize-help" title="Drag or use the arrow keys to resize"><span data-icon="resize"></span></button>
+    <span class="visually-hidden" id="resize-help">Use the arrow keys to move the top left corner. Press Enter to reset the size.</span>
+  </section>
+  <section class="tour-card" id="tour" aria-labelledby="tour-heading" hidden>
+    <header><p id="tour-step"></p><button class="icon-button ds-focus" type="button" id="tour-dismiss" aria-label="Dismiss tour"><span data-icon="close"></span></button></header>
+    <h2 id="tour-heading" tabindex="-1"></h2><p id="tour-text"></p>
+    <footer><button class="button text-button ds-focus" type="button" id="tour-back">Back</button><button class="button primary ds-focus" type="button" id="tour-next">Next</button></footer>
+  </section>
+  <button class="button primary chat-launcher ds-focus" type="button" id="open-assistant" aria-label="Open sales assistant" aria-controls="chat-popover" aria-expanded="false" title="Open sales assistant">
+    <span data-icon="chat"></span><span class="chat-badge" id="chat-badge" aria-hidden="true" hidden></span>
+  </button>
 </body>
 </html>

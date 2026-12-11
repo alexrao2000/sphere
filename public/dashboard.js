@@ -1,45 +1,18 @@
-import { byId, compactMoney, describeFilters, fullDate, getStored, icon, money, putStored, safe, shortDate } from './ui.js';
+import { byId, describeFilters, localDateTime, getStored, icon, money, putStored, safe } from './ui.js';
+import { createChart } from './chart.js';
+import { bindContextSource } from './context-drag.js';
+import { createRegionNavigator } from './regions.js';
 import { matchesTransaction } from './filters.js';
 
 const pageSize = 7;
 const integer = new Intl.NumberFormat('en-US');
 
-function renderWeekly(weeks) {
-  const max = Math.max(...weeks.map(week => week.revenueCents), 1);
-  const step = 10 ** Math.floor(Math.log10(max / 3));
-  const top = Math.ceil(max / (3 * step)) * 3 * step;
-  return `<div class="chart-grid">
-    <div class="chart-axis" aria-hidden="true">${[1, 2 / 3, 1 / 3, 0].map(fraction => `<span>${compactMoney(fraction * top)}</span>`).join('')}</div>
-    <div class="chart-columns">
-      ${weeks.map((week, index) => {
-        const value = money(week.revenueCents);
-        const label = shortDate(week.date);
-        const height = Math.max(1, (week.revenueCents / top) * 100);
-        return `<div class="chart-column">
-          <div class="bar-area"><div class="bar ds-focus ${index === weeks.length - 1 ? 'current' : ''}" tabindex="0"
-            role="img" aria-label="${label} week · ${value}" style="--height:${height}%">
-            <span class="bar-tooltip">${label} · ${value}</span></div></div>
-          <span class="chart-label ${index % 2 ? 'alternate' : ''}">${label}</span>
-        </div>`;
-      }).join('')}
-    </div>
-  </div>`;
-}
-
-function renderRegions(regions) {
-  const sorted = Object.entries(regions).sort((a, b) => b[1] - a[1]);
-  const max = Math.max(...sorted.map(([, total]) => total), 1);
-  return `<div class="region-plot">${sorted.map(([region, total]) => `
-    <div class="region-row"><strong>${safe(region)}</strong><div class="region-track" aria-hidden="true">
-    <div style="--width:${(total / max) * 100}%"></div></div><span>${money(total)}</span></div>
-  `).join('')}</div>`;
-}
-
 export function createDashboard() {
   let latest = null;
   let filters = getStored(sessionStorage, 'salesroom.filters', {});
-  let mode = getStored(sessionStorage, 'salesroom.chart', 'weekly');
   let page = 0;
+  let visibleRows = [];
+  const askAbout = detail => document.dispatchEvent(new CustomEvent('salesroom:ask-about', { detail }));
 
   function renderTable() {
     if (!latest) return;
@@ -64,10 +37,11 @@ export function createDashboard() {
       const remainingChip = [...byId('active-filters').children].find(chip => chip.dataset.filterKeys === activeChipKey);
       (remainingChip ?? byId('active-filters').firstElementChild ?? byId('transactions-heading')).focus();
     }
-    byId('transaction-rows').innerHTML = filtered.slice(start, end).map(row => `
+    visibleRows = filtered.slice(start, end);
+    byId('transaction-rows').innerHTML = visibleRows.map((row, index) => `
       <tr>
-        <td class="table-date"><time datetime="${safe(row.date)}">${fullDate(row.date)}</time></td>
-        <td class="customer-cell">${safe(row.customer)}</td>
+        <td class="table-date"><time datetime="${safe(row.date)}" title="${safe(row.date)}">${localDateTime(row.date)}</time></td>
+        <td class="customer-cell"><button type="button" class="customer-context ds-focus" data-sale-index="${index}" title="Ask chat about ${safe(row.customer)}">${safe(row.customer)}</button></td>
         <td class="numeric amount-cell">${money(row.amountCents, row.currency, 2)} <small>${safe(row.currency)}</small></td>
         <td><span class="region-tag" data-region="${safe(row.region)}">${safe(row.region)}</span></td>
         <td class="rep-cell">${safe(row.rep)}</td>
@@ -76,22 +50,6 @@ export function createDashboard() {
     byId('page-count').textContent = filtered.length ? `${start + 1}–${end} of ${integer.format(filtered.length)}` : '0 transactions';
     byId('previous-page').disabled = page === 0;
     byId('next-page').disabled = page >= pages - 1;
-  }
-
-  function renderChart() {
-    if (!latest) return;
-    const plot = byId('revenue-plot');
-    const weekly = mode !== 'regions';
-    const { weeks, regions } = latest.analytics;
-    byId('show-weekly').setAttribute('aria-pressed', weekly);
-    byId('show-regions').setAttribute('aria-pressed', !weekly);
-    byId('revenue-heading').textContent = weekly ? 'Revenue over time' : 'Revenue by region';
-    byId('chart-period').textContent = weekly ? 'Last 12 weeks · USD equivalent' : 'All transactions · USD equivalent';
-    plot.setAttribute('aria-label', weekly ? 'Weekly revenue' : 'Revenue by region');
-    const activeBar = [...plot.querySelectorAll('.bar')].indexOf(document.activeElement);
-    plot.classList.remove('skeleton');
-    plot.innerHTML = weekly ? renderWeekly(weeks) : renderRegions(regions);
-    if (activeBar >= 0) plot.querySelectorAll('.bar')[activeBar]?.focus();
   }
 
   function setFilters(next) {
@@ -114,30 +72,39 @@ export function createDashboard() {
     const keys = button.dataset.filterKeys.split(',');
     setFilters(Object.fromEntries(Object.entries(filters).filter(([key]) => !keys.includes(key))));
   });
-  for (const [id, value] of [['show-weekly', 'weekly'], ['show-regions', 'regions']]) {
-    byId(id).addEventListener('click', () => {
-      mode = value;
-      putStored(sessionStorage, 'salesroom.chart', mode);
-      renderChart();
-    });
+  const navigator = createRegionNavigator({
+    onChange: region => chart.setRegion(region),
+    onAsk: askAbout,
+  });
+  const chart = createChart({
+    onRegionChange: navigator.sync,
+    onFilter(next) {
+      setFilters(next);
+      const heading = byId('transactions-heading');
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'start' });
+    },
+    onAsk: askAbout,
+  });
+  const table = byId('transaction-rows');
+  function saleContext(target) {
+    const row = visibleRows[Number(target.closest('[data-sale-index]')?.dataset.saleIndex)];
+    return row && { question: 'Show transactions', scope: ` for ${row.customer} in ${row.region}` };
   }
+  bindContextSource(table, saleContext, askAbout);
+  table.addEventListener('click', event => {
+    const context = saleContext(event.target);
+    if (context) askAbout(context);
+  });
 
   return {
     setFilters,
     hasFilters: () => Object.keys(filters).length > 0,
     update(snapshot) {
       latest = snapshot;
-      for (const [id, text] of [
-        ['metric-revenue', money(snapshot.analytics.revenueCents)],
-        ['metric-count', integer.format(snapshot.analytics.count)],
-        ['metric-average', money(snapshot.analytics.averageCents)],
-      ]) {
-        const element = byId(id);
-        element.classList.remove('skeleton');
-        element.textContent = text;
-      }
+      chart.update(snapshot);
+      navigator.update(snapshot.analytics, chart.region());
       byId('dashboard-content').setAttribute('aria-busy', 'false');
-      renderChart();
       renderTable();
     },
   };

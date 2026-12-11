@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { detectDrift, summarize, usdCents } from './sales.js';
+import { detectDrift, driftWindow, summarize, usdCents } from './sales.js';
 import { matchesTransaction } from '../shared/filters.js';
 
 const columns = 'id, customer, amount_cents AS amountCents, currency, region, rep, date';
@@ -35,7 +35,7 @@ export function openStore(filename) {
   const insertRow = db.prepare('INSERT INTO transactions (id, customer, amount_cents, currency, region, rep, date) VALUES (?, ?, ?, ?, ?, ?, ?)');
   const getRow = db.prepare(`SELECT ${columns} FROM transactions WHERE id = ?`);
   const listRows = db.prepare(`SELECT ${columns} FROM transactions ORDER BY date DESC, rowid DESC`);
-  const sampleRows = db.prepare('SELECT amount_cents AS amountCents FROM transactions WHERE region = ? AND currency = ? ORDER BY date DESC, rowid DESC LIMIT 15');
+  const sampleRows = db.prepare('SELECT amount_cents AS amountCents FROM transactions WHERE region = ? AND currency = ? ORDER BY date DESC, rowid DESC LIMIT ?');
   const insertInsight = db.prepare('INSERT INTO insights (id, date, payload) VALUES (?, ?, ?)');
   const listInsights = db.prepare('SELECT payload FROM insights ORDER BY date DESC, rowid DESC LIMIT 30');
   const listAliases = db.prepare('SELECT field, alias, value FROM aliases WHERE scope = ?');
@@ -81,6 +81,7 @@ export function openStore(filename) {
     snapshot(now) {
       const transactions = listRows.all();
       return {
+        asOf: now.toISOString(),
         transactions,
         analytics: summarize(transactions, now),
         insights: listInsights.all().reverse().map(row => JSON.parse(row.payload)),
@@ -92,7 +93,22 @@ export function openStore(filename) {
       const currency = filters.currency || 'USD';
       const useNative = Boolean(filters.currency);
       if (metric === 'count') return { metric, count: rows.length };
-      const revenue = rows.reduce((total, row) => total + (useNative ? row.amountCents : usdCents(row)), 0);
+      if (metric === 'reps') return { metric, count: new Set(rows.map(row => row.rep)).size };
+      if (metric === 'repeat') {
+        const customers = new Set(), repeat = new Set();
+        for (const row of rows) {
+          const customer = row.customer.toLowerCase();
+          if (customers.has(customer)) repeat.add(customer);
+          customers.add(customer);
+        }
+        return { metric, count: repeat.size };
+      }
+      const amounts = rows.map(row => useNative ? row.amountCents : usdCents(row));
+      if (metric === 'largest') {
+        const cents = amounts.reduce((largest, amount) => Math.max(largest, amount), 0);
+        return { metric, cents, count: rows.length, currency, usdEquivalent: !useNative };
+      }
+      const revenue = amounts.reduce((total, amount) => total + amount, 0);
       const cents = metric === 'average' && rows.length ? Math.round(revenue / rows.length) : revenue;
       return { metric, cents, count: rows.length, currency, usdEquivalent: !useNative };
     },
@@ -102,7 +118,7 @@ export function openStore(filename) {
         const fields = ['customer', 'amountCents', 'currency', 'region', 'rep'];
         return { transaction: existing, duplicate: true, conflict: fields.some(field => existing[field] !== transaction[field]) };
       }
-      const insight = detectDrift(transaction, sampleRows.all(transaction.region, transaction.currency));
+      const insight = detectDrift(transaction, sampleRows.all(transaction.region, transaction.currency, driftWindow));
       insert(transaction);
       if (insight) insertInsight.run(insight.id, insight.date, JSON.stringify(insight));
       return { transaction, insight, duplicate: false };

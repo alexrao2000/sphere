@@ -4,21 +4,36 @@ import { createAgent } from './agent.js';
 import { createSeed } from './seed.js';
 import { openStore } from './store.js';
 import { currencies, parseCents, rates, regions } from './sales.js';
+import { noTelemetry } from './telemetry/index.js';
+import { createSimulator } from './simulator.js';
 
 const paths = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/chat', ['index.html', 'text/html; charset=utf-8']],
   ['/transactions/new', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/atmosphere.js', ['atmosphere.js', 'text/javascript; charset=utf-8']],
+  ['/globe.js', ['globe.js', 'text/javascript; charset=utf-8']],
+  ['/regions.js', ['regions.js', 'text/javascript; charset=utf-8']],
+  ['/context-drag.js', ['context-drag.js', 'text/javascript; charset=utf-8']],
+  ['/tour.js', ['tour.js', 'text/javascript; charset=utf-8']],
   ['/dashboard.js', ['dashboard.js', 'text/javascript; charset=utf-8']],
+  ['/chart.js', ['chart.js', 'text/javascript; charset=utf-8']],
+  ['/chart-data.js', ['../shared/chart-data.js', 'text/javascript; charset=utf-8']],
+  ['/money.js', ['../shared/money.js', 'text/javascript; charset=utf-8']],
   ['/filters.js', ['../shared/filters.js', 'text/javascript; charset=utf-8']],
   ['/transactions.js', ['transactions.js', 'text/javascript; charset=utf-8']],
   ['/chat.js', ['chat.js', 'text/javascript; charset=utf-8']],
+  ['/chat-layout.js', ['chat-layout.js', 'text/javascript; charset=utf-8']],
   ['/chat-stream.js', ['chat-stream.js', 'text/javascript; charset=utf-8']],
   ['/markdown-it.js', ['../node_modules/markdown-it/dist/browser/markdown-it.umd.min.js', 'text/javascript; charset=utf-8']],
   ['/ui.js', ['ui.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
+  ['/atmosphere.css', ['atmosphere.css', 'text/css; charset=utf-8']],
   ['/controls.css', ['controls.css', 'text/css; charset=utf-8']],
   ['/icon.png', ['icon.png', 'image/png']],
+  ['/earth.jpg', ['earth.jpg', 'image/jpeg']],
+  ['/blue-marble.jpg', ['blue-marble.jpg', 'image/jpeg']],
 ]);
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -104,12 +119,18 @@ function validateTransaction(body, store, now) {
   return { id: body.id, customer, amountCents, currency: body.currency, region: body.region, rep: body.rep, date: now.toISOString() };
 }
 
-export async function createApp({ filename = ':memory:', model = null, clock = () => new Date(), onSeed = () => {} } = {}) {
+export async function createApp({
+  filename = ':memory:', model = null, clock = () => new Date(), onSeed = () => {}, telemetry = noTelemetry, simulationDelay,
+} = {}) {
   const store = openStore(filename);
   try {
     if (!store.seedSource()) {
       onSeed();
-      store.seed(await createSeed(model, clock()));
+      await telemetry.run('seed', async record => {
+        const seed = await createSeed(model, clock());
+        store.seed(seed);
+        record({ count: seed.rows.length });
+      });
     }
   } catch (error) {
     store.close();
@@ -118,7 +139,12 @@ export async function createApp({ filename = ':memory:', model = null, clock = (
 
   const clients = new Set();
   const agent = createAgent({ store, model, clock });
-  const snapshot = () => store.snapshot(clock());
+  const simulator = createSimulator({
+    sample: () => store.snapshot(clock()).transactions,
+    submit: body => recordSale(body, 'simulator'),
+    delay: simulationDelay,
+  });
+  const snapshot = () => ({ ...store.snapshot(clock()), simulationRunning: simulator.running });
 
   function update() {
     const frame = `event: snapshot\ndata: ${JSON.stringify(snapshot())}\n\n`;
@@ -126,6 +152,17 @@ export async function createApp({ filename = ':memory:', model = null, clock = (
       if (client.writableLength > 256_000) client.destroy();
       else client.write(frame);
     }
+  }
+
+  function recordSale(body, source) {
+    return telemetry.run('transaction', record => {
+      const transaction = validateTransaction(body, store, clock());
+      const result = store.add(transaction);
+      if (result.conflict) throw new RequestError(409, 'That transaction ID was used for a different sale.');
+      if (!result.duplicate) update();
+      record({ source, duplicate: result.duplicate, drift: Boolean(result.insight) });
+      return result;
+    });
   }
 
   const server = createServer(async (req, res) => {
@@ -150,11 +187,14 @@ export async function createApp({ filename = ':memory:', model = null, clock = (
         return;
       }
       if (req.method === 'POST' && path === '/api/transactions') {
-        const transaction = validateTransaction(await readJson(req), store, clock());
-        const result = store.add(transaction);
-        if (result.conflict) throw new RequestError(409, 'That transaction ID was used for a different sale.');
-        if (!result.duplicate) update();
+        const result = await recordSale(await readJson(req), 'form');
         return json(res, result.duplicate ? 200 : 201, result);
+      }
+      if (req.method === 'POST' && path === '/api/simulation') {
+        const { running } = await readJson(req);
+        if (typeof running !== 'boolean') throw new RequestError(400, 'Set running to true or false.');
+        if (simulator.setRunning(running)) update();
+        return json(res, 200, { running: simulator.running });
       }
       if (req.method === 'POST' && path === '/api/chat') {
         const { scope, message, replyTo } = await readJson(req);
@@ -163,7 +203,11 @@ export async function createApp({ filename = ':memory:', model = null, clock = (
             (replyTo !== undefined && (typeof replyTo !== 'string' || !uuid.test(replyTo)))) {
           throw new RequestError(400, 'Send a browser ID and a message of 1–500 characters.');
         }
-        const answer = () => agent.ask(scope, message.trim(), replyTo);
+        const answer = () => telemetry.run('chat', async record => {
+          const reply = await agent.ask(scope, message.trim(), replyTo);
+          record({ outcome: reply.kind, confidence: reply.confidence });
+          return reply;
+        });
         if (req.headers.accept?.includes('text/event-stream')) return await streamChat(res, answer);
         return json(res, 200, await answer());
       }
@@ -194,6 +238,7 @@ export async function createApp({ filename = ':memory:', model = null, clock = (
     server,
     async close() {
       clearInterval(heartbeat);
+      simulator.setRunning(false);
       for (const client of clients) client.end();
       if (server.listening) {
         await new Promise(resolve => {

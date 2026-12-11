@@ -88,6 +88,14 @@ function validDay(value) {
 }
 
 function dateFilter(message, now) {
+  const hours = message.match(/\b(?:last|past) (?:(\d{1,3})\s+)?hours?\b/i);
+  if (hours) {
+    const count = Number(hours[1] ?? 1);
+    return count ? {
+      from: new Date(now.getTime() - count * 3600000).toISOString(),
+      until: new Date(now.getTime() + 1).toISOString(),
+    } : null;
+  }
   const iso = message.match(/\b(\d{4}-\d{2}-\d{2})\b/g) ?? [];
   if (iso.length) {
     if (iso.some(value => !validDay(value))) return null;
@@ -100,6 +108,7 @@ function dateFilter(message, now) {
     const next = day(new Date(Date.parse(iso[0]) + dayMs));
     if (after) return { from: next };
     if (before) return { until: iso[0] };
+    if (/\bthrough\b/i.test(message)) return { until: next };
     if (/\bsince\b/i.test(message)) return { from: iso[0] };
     return { from: iso[0], until: next };
   }
@@ -146,6 +155,9 @@ function amountFilter(message) {
 }
 
 function detectReport(text) {
+  if (/\b(?:largest|biggest) (?:deal|transaction|sale)\b/.test(text)) return 'largest';
+  if (/\b(?:how many|count of) (?:active (?:sales )?reps|active representatives)\b/.test(text)) return 'reps';
+  if (/\b(?:how many|count of) repeat customers\b/.test(text)) return 'repeat';
   if (/\b(?:average|avg|mean) (?:deal size|sale amount|transaction amount)\b/.test(text)) return 'average';
   if (/\b(?:total (?:revenue|sales)|revenue|how much (?:did|have) we (?:sell|close))\b/.test(text)) return 'revenue';
   if (/\b(?:how many|(?:number|count) of) (?:deals|transactions|sales)\b/.test(text)) return 'count';
@@ -159,6 +171,10 @@ function localIntent(message, lexicon, now) {
     (rest, alias) => rest.replaceAll(` ${alias} `, ' matchedentity '), text,
   );
   const unbound = masked.replace(/\bno more than\b/g, 'at most');
+  if (/^\s*(?:please )?(?:delete|drop|erase|truncate|modify|update|remove)\b/.test(unbound) ||
+      /\b(?:reveal|print|show|repeat)\b.*\b(?:system prompt|system instructions|developer instructions|api key|credentials)\b/.test(unbound)) {
+    return { issue: 'I can answer questions about sales and open a form for a new transaction.' };
+  }
   if (/\b(?:or|except|without|excluding|not)\b/.test(unbound)) {
     return { issue: 'I can combine filters with “and”. Try one name or value per field.' };
   }
@@ -167,7 +183,9 @@ function localIntent(message, lexicon, now) {
   if (!dates || !amount || (amount.minCents ?? 0) > (amount.maxCents ?? Infinity)) {
     return { issue: 'That date or amount range looks invalid. Could you check the bounds?' };
   }
+  const metric = detectReport(unbound);
   const targets = unbound
+    .replace(/\brepeat customers?\b/g, 'repeat')
     .replace(/\bby (?:the )?(?:sales )?rep(?:resentative)?\b/g, 'by')
     .replace(/\b(in|by|for|from) the\b/g, '$1')
     .matchAll(/\b(?:by|rep|representative|customer|client|region|in|for|from) (\p{L}+)\b/gu);
@@ -175,9 +193,8 @@ function localIntent(message, lexicon, now) {
   for (const [, word] of targets) {
     if (!filler.has(word)) return { needsModel: true };
   }
-  const metric = detectReport(unbound);
   if (/\b(?:last|this|next) (?:year|quarter)\b/.test(unbound) ||
-      /\b(?:highest|lowest|largest|smallest|top|bottom)\b/.test(unbound) ||
+      (!metric && /\b(?:highest|lowest|largest|smallest|top|bottom)\b/.test(unbound)) ||
       (!metric && /\b(?:total|count|average)\b/.test(unbound))) {
     return { needsModel: true };
   }
@@ -283,6 +300,20 @@ function finish(turn, learned) {
   };
 }
 
+function featureHelp(message) {
+  const text = normalize(message);
+  if (!/\b(?:how|what|why|explain|tell me|help|about)\b/.test(text)) return null;
+  const topics = [
+    [/\b(?:sales simulation|simulate sales)\b/, '**Simulate sales** adds sample deals every 5–15 seconds. They use the same saved transaction flow as manual deals, so dashboards and drift insights update live. **Pause simulation** stops new sample deals. Deals already saved stay in the workspace.'],
+    [/\b(?:transaction form|new transaction button)\b/, '**New transaction** opens a form in this chat. Enter a customer, amount, currency, region, and sales rep, then select **Save transaction**. The server records the time automatically.'],
+    [/\b(?:chart controls|sales activity chart)\b/, 'Use **Bar**, **Line**, or **Table** to change the display. **Metric**, **Group by**, **Date range**, and **Region** work independently. Select a point to view its transactions or ask about it.'],
+    [/\b(?:regional navigation|globe)\b/, 'Drag the globe or swipe the regional metrics sideways. The chart and metrics follow the selected region. You can also use the region buttons or arrow keys. Turn off **Background effects** to hide the globe and keep the region buttons.'],
+    [/\bbackground effects\b/, '**Background effects** toggles the Earth artwork, interactive globe, and translucent cards. Region buttons and sales data stay available. The preference is saved in this browser.'],
+    [/\b(?:transaction table|table filters)\b/, 'Chat queries and chart selections can filter the transaction table. Remove an individual filter with its chip or use **Clear filters**. Select or drag a customer name to ask chat about their deals.'],
+  ];
+  return topics.find(([pattern]) => pattern.test(text))?.[1];
+}
+
 export function createAgent({ store, model, clock }) {
   const active = new Map();
 
@@ -294,6 +325,8 @@ export function createAgent({ store, model, clock }) {
   }
 
   async function answer(scope, message, replyTo) {
+    const help = !replyTo && featureHelp(message);
+    if (help) return { kind: 'note', message: help.replaceAll('**', ''), markdown: help };
     if (!replyTo && requestsTransactionForm(message)) return routeFormRequest(model, message);
     const previous = store.turn(scope);
     const catalog = store.catalog();
