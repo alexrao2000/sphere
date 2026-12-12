@@ -4,9 +4,9 @@ import { noTelemetry } from './telemetry/index.js';
 
 const run = promisify(execFile);
 
-function traceModel(model, { telemetry, provider, requestedModel }) {
+function traceModel(model, { telemetry, provider, requestedModel, reasoningEffort }) {
   return input => telemetry.run('model', record => {
-    record({ provider, requestedModel, schema: input.schemaName });
+    record({ provider, requestedModel, reasoningEffort, schema: input.schemaName });
     return model(input, record);
   });
 }
@@ -48,6 +48,57 @@ export function openAIModel({
   }, { telemetry, provider: 'openai', requestedModel: name });
 }
 
+const deliberation = /\b(?:prioriti[sz]\w*|reconcil\w*|compar\w*|conflicts?|trade[- ]?offs?|dependencies)\b/i;
+
+export function openAIAutoModel({
+  key = process.env.OPENAI_API_KEY,
+  baseUrl = process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
+  request = fetch,
+  telemetry = noTelemetry,
+} = {}) {
+  if (!key && !process.env.OPENAI_BASE_URL) return null;
+  const headers = { 'content-type': 'application/json' };
+  if (key) headers.authorization = `Bearer ${key}`;
+
+  return async input => {
+    const { schemaName, schema, instructions, input: data, timeoutMs, maxTokens = 800 } = input;
+    const prompt = data.query ?? data.question ?? '';
+    const effort = prompt.length > 700 || deliberation.test(prompt) ? 'medium' : 'low';
+    const signal = AbortSignal.timeout(timeoutMs);
+
+    function attempt(name, reasoningEffort) {
+      return traceModel(async (_input, record) => {
+        const response = await request(`${baseUrl.replace(/\/$/, '')}/responses`, {
+          method: 'POST', headers, signal,
+          body: JSON.stringify({
+            model: name, store: false, instructions, input: JSON.stringify(data),
+            reasoning: { effort: reasoningEffort },
+            max_output_tokens: Math.max(maxTokens, reasoningEffort === 'medium' ? 2400 : 1500),
+            text: { format: { type: 'json_schema', name: schemaName, strict: true, schema } },
+          }),
+        });
+        if (!response.ok) throw new Error(`Model request returned HTTP ${response.status}.`);
+        const { status, incomplete_details: incomplete, output, model, usage } = await response.json();
+        record({ responseModel: model, inputTokens: usage?.input_tokens, outputTokens: usage?.output_tokens });
+        if (status === 'incomplete' && incomplete?.reason === 'max_output_tokens') {
+          record({ fallbackReason: 'output_limit' });
+          return null;
+        }
+        const content = output?.filter(item => item.type === 'message').flatMap(item => item.content) ?? [];
+        const text = content.filter(part => part.type === 'output_text').map(part => part.text).join('');
+        if (status !== 'completed' || !text || content.some(part => part.type === 'refusal')) {
+          throw new Error('Model did not return a complete structured response.');
+        }
+        return { data: JSON.parse(text) };
+      }, { telemetry, provider: 'openai', requestedModel: name, reasoningEffort })(input);
+    }
+
+    const result = await attempt('gpt-6-luna', effort) ?? await attempt('gpt-5.4-mini', 'low');
+    if (!result) throw new Error('Both Auto models reached their output limits.');
+    return result.data;
+  };
+}
+
 function claudeCliModel(telemetry) {
   return traceModel(async ({ schema, instructions, input, timeoutMs }, record) => {
     let stdout;
@@ -76,5 +127,6 @@ function claudeCliModel(telemetry) {
 }
 
 export function configuredModel(telemetry) {
-  return process.env.MODEL_PROVIDER === 'claude-cli' ? claudeCliModel(telemetry) : openAIModel({ telemetry });
+  if (process.env.MODEL_PROVIDER === 'claude-cli') return claudeCliModel(telemetry);
+  return process.env.OPENAI_MODEL === 'auto' ? openAIAutoModel({ telemetry }) : openAIModel({ telemetry });
 }

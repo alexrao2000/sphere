@@ -18,7 +18,7 @@ try {
     app.server.once('error', reject);
     app.server.listen(port, '127.0.0.1', resolve);
   });
-  console.log(`Salesroom is ready at http://127.0.0.1:${port}`);
+  console.log(`Sphere is ready at http://127.0.0.1:${port}`);
 } catch (error) {
   console.error(`Startup failed: ${error.message}`);
   if (app) await app.close();

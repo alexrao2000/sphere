@@ -6,6 +6,8 @@ import { openStore } from './store.js';
 import { currencies, parseCents, rates, regions } from './sales.js';
 import { noTelemetry } from './telemetry/index.js';
 import { createSimulator } from './simulator.js';
+import { marketByName, markets } from '../shared/markets.js';
+import { validChatFiles } from '../shared/chat-files.js';
 
 const paths = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -14,6 +16,7 @@ const paths = new Map([
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/atmosphere.js', ['atmosphere.js', 'text/javascript; charset=utf-8']],
   ['/globe.js', ['globe.js', 'text/javascript; charset=utf-8']],
+  ['/earth-renderer.js', ['earth-renderer.js', 'text/javascript; charset=utf-8']],
   ['/regions.js', ['regions.js', 'text/javascript; charset=utf-8']],
   ['/context-drag.js', ['context-drag.js', 'text/javascript; charset=utf-8']],
   ['/tour.js', ['tour.js', 'text/javascript; charset=utf-8']],
@@ -21,19 +24,30 @@ const paths = new Map([
   ['/chart.js', ['chart.js', 'text/javascript; charset=utf-8']],
   ['/chart-data.js', ['../shared/chart-data.js', 'text/javascript; charset=utf-8']],
   ['/money.js', ['../shared/money.js', 'text/javascript; charset=utf-8']],
+  ['/markets.js', ['../shared/markets.js', 'text/javascript; charset=utf-8']],
+  ['/shared/markets.js', ['../shared/markets.js', 'text/javascript; charset=utf-8']],
+  ['/country-locations.js', ['../shared/country-locations.js', 'text/javascript; charset=utf-8']],
+  ['/shared/country-locations.js', ['../shared/country-locations.js', 'text/javascript; charset=utf-8']],
+  ['/geography.js', ['../shared/geography.js', 'text/javascript; charset=utf-8']],
+  ['/shared/geography.js', ['../shared/geography.js', 'text/javascript; charset=utf-8']],
   ['/filters.js', ['../shared/filters.js', 'text/javascript; charset=utf-8']],
   ['/transactions.js', ['transactions.js', 'text/javascript; charset=utf-8']],
   ['/chat.js', ['chat.js', 'text/javascript; charset=utf-8']],
+  ['/chat-composer.js', ['chat-composer.js', 'text/javascript; charset=utf-8']],
+  ['/chat-files.js', ['../shared/chat-files.js', 'text/javascript; charset=utf-8']],
+  ['/chat-conversation.js', ['../shared/chat-conversation.js', 'text/javascript; charset=utf-8']],
   ['/chat-layout.js', ['chat-layout.js', 'text/javascript; charset=utf-8']],
   ['/chat-stream.js', ['chat-stream.js', 'text/javascript; charset=utf-8']],
   ['/markdown-it.js', ['../node_modules/markdown-it/dist/browser/markdown-it.umd.min.js', 'text/javascript; charset=utf-8']],
   ['/ui.js', ['ui.js', 'text/javascript; charset=utf-8']],
+  ['/tooltips.js', ['tooltips.js', 'text/javascript; charset=utf-8']],
+  ['/searchable-select.js', ['searchable-select.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   ['/atmosphere.css', ['atmosphere.css', 'text/css; charset=utf-8']],
   ['/controls.css', ['controls.css', 'text/css; charset=utf-8']],
   ['/icon.png', ['icon.png', 'image/png']],
-  ['/earth.jpg', ['earth.jpg', 'image/jpeg']],
   ['/blue-marble.jpg', ['blue-marble.jpg', 'image/jpeg']],
+  ['/starfield.jpg', ['starfield.jpg', 'image/jpeg']],
 ]);
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -55,16 +69,16 @@ function json(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-async function readJson(req) {
+async function readJson(req, limit = 8192) {
   if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
     throw new RequestError(415, 'Send an application/json request.');
   }
-  if (Number(req.headers['content-length']) > 8192) throw new RequestError(413, 'Request is too large.');
+  if (Number(req.headers['content-length']) > limit) throw new RequestError(413, 'Request is too large.');
   const chunks = [];
   let bytes = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     bytes += chunk.length;
-    if (bytes > 8192) {
+    if (bytes > limit) {
       req.resume();
       throw new RequestError(413, 'Request is too large.');
     }
@@ -91,7 +105,10 @@ async function streamChat(response, handle) {
   streamEvent(response, 'status', { message: 'Interpreting…' });
   try {
     const reply = await handle();
-    streamEvent(response, 'interpretation', { confidence: reply.confidence, markdown: Boolean(reply.markdown) });
+    streamEvent(response, 'interpretation', {
+      confidence: reply.confidence, filters: reply.filters, trace: reply.trace,
+      markdown: Boolean(reply.markdown), tool: reply.tool,
+    });
     const characters = Array.from(reply.markdown ?? reply.message);
     for (let index = 0; index < characters.length; index += 22) {
       streamEvent(response, 'delta', { text: characters.slice(index, index + 22).join('') });
@@ -116,7 +133,9 @@ function validateTransaction(body, store, now) {
   if (!currencies.includes(body.currency)) throw new RequestError(400, 'Choose a supported currency.');
   if (!regions.includes(body.region)) throw new RequestError(400, 'Choose a region.');
   if (!store.catalog().reps.some(rep => rep.name === body.rep)) throw new RequestError(400, 'Choose a sales representative.');
-  return { id: body.id, customer, amountCents, currency: body.currency, region: body.region, rep: body.rep, date: now.toISOString() };
+  const country = body.country ?? null;
+  if (country !== null && country !== '' && !marketByName.has(country)) throw new RequestError(400, 'Choose a supported country.');
+  return { id: body.id, customer, amountCents, currency: body.currency, region: body.region, rep: body.rep, country, date: now.toISOString() };
 }
 
 export async function createApp({
@@ -169,7 +188,7 @@ export async function createApp({
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
       if (req.method === 'GET' && path === '/api/catalog') {
-        return json(res, 200, { ...store.catalog(), currencies, regions, rates });
+        return json(res, 200, { ...store.catalog(), currencies, regions, rates, countries: markets.map(market => market.name) });
       }
       if (req.method === 'GET' && path === '/api/snapshot') return json(res, 200, snapshot());
       if (req.method === 'GET' && path === '/api/events') {
@@ -197,16 +216,25 @@ export async function createApp({
         return json(res, 200, { running: simulator.running });
       }
       if (req.method === 'POST' && path === '/api/chat') {
-        const { scope, message, replyTo } = await readJson(req);
+        const { scope, message, replyTo, conversationId, files = [] } = await readJson(req, 98_304);
         if (typeof scope !== 'string' || !uuid.test(scope) || typeof message !== 'string' ||
             !message.trim() || message.length > 500 ||
-            (replyTo !== undefined && (typeof replyTo !== 'string' || !uuid.test(replyTo)))) {
+            (replyTo !== undefined && (typeof replyTo !== 'string' || !uuid.test(replyTo))) ||
+            (conversationId !== undefined && (typeof conversationId !== 'string' || !uuid.test(conversationId)))) {
           throw new RequestError(400, 'Send a browser ID and a message of 1–500 characters.');
         }
-        const answer = () => telemetry.run('chat', async record => {
-          const reply = await agent.ask(scope, message.trim(), replyTo);
-          record({ outcome: reply.kind, confidence: reply.confidence });
-          return reply;
+        if (!validChatFiles(files)) throw new RequestError(400, 'Attach up to three small text or data files.');
+        const answer = () => telemetry.run('chat', async (record, traceId) => {
+          const startedAt = performance.now();
+          const reply = await agent.ask(scope, message.trim(), replyTo, conversationId, files);
+          const durationMs = Math.round(performance.now() - startedAt);
+          record({
+            outcome: reply.kind, confidence: reply.confidence, tool: reply.tool,
+            attachmentCount: files.length, followUp: Boolean(replyTo), learned: Boolean(reply.learned),
+            route: reply.trace?.route,
+          });
+          if (!reply.trace) return reply;
+          return { ...reply, trace: { ...reply.trace, durationMs, ...(traceId && { id: traceId }) } };
         });
         if (req.headers.accept?.includes('text/event-stream')) return await streamChat(res, answer);
         return json(res, 200, await answer());

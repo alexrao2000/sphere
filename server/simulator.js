@@ -18,7 +18,7 @@ export function createSimulator({ sample, submit, delay = () => 5000 + Math.floo
       try {
         await submit({
           id: randomUUID(), customer: row.customer, amount: (cents / 100).toFixed(2),
-          currency: row.currency, region: row.region, rep: row.rep,
+          currency: row.currency, region: row.region, rep: row.rep, country: row.country,
         });
       } catch {
         warn('A simulated transaction could not be saved.');

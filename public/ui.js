@@ -1,16 +1,29 @@
 const icons = {
+  file: '<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 13h6m-6 4h6"/>',
+  paperclip: '<path d="m8 12 6-6a3 3 0 0 1 4 4l-8 8a4.5 4.5 0 0 1-6-6l8-8m-4 8-1.5 1.5a1.5 1.5 0 0 0 2 2L15 9"/>',
+  history: '<path d="M4 4v5h5M4.5 9A8 8 0 1 1 4 15m8-7v5l3 2"/>',
+  search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/>',
+  grip: '<path d="M9 5h.01m6 0h.01M9 12h.01m6 0h.01M9 19h.01m6 0h.01" stroke-width="3"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13 13 0 0 0 0 18m0-18a13 13 0 0 1 0 18"/>',
+  'North America': '<path fill="currentColor" stroke="none" d="m2 6 4-2 3 1 4-2 5 1 4 3-3 3-2 3-4 1-2 3 3 3-1 1-4-3-2-4-4-3 1-2-2-1z"/>',
+  'South America': '<path fill="currentColor" stroke="none" d="m6 3 5 1 3 3 5 2-1 5-4 3-2 5-2-2v-4l-3-3-1-3-2-3z"/>',
+  Europe: '<path fill="currentColor" stroke="none" d="m4 8 3-2 2 2-1 3H4zm6-2 3-4 3 1-2 5 3 2 5-1-1 4-4 1-1 4-2-1-1-3-3 1-2 4-5-1 1-4 4-1 2-3z"/>',
+  Africa: '<path fill="currentColor" stroke="none" d="m6 3 7 1 3 3 3 1 2 3-3 2-2 5-3 4-3-2-1-5-5-1-2-4 2-5zm14 13 1 1-1 4-2 1z"/>',
+  Asia: '<path fill="currentColor" stroke="none" d="m2 7 4-2 5 1 2-3 8 2 2 3-4 2-1 3-3 2 1 4-2 2-2-4-2-2-3 2-1-4-4-1z"/>',
+  Oceania: '<path fill="currentColor" stroke="none" d="m3 10 4-2 2-2 3 2 2-3 2 5 2 3-2 5-3 1-4-3-5 2-2-4zm19 5 1 3-2 3-2-1z"/>',
+  Antarctica: '<path fill="currentColor" stroke="none" d="m2 11 3-1 2 2 4-3 5 1 3-2 3 3-2 2-1 4-4-1-3 2-4-1-2-3-3 1z"/>',
   overview: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
-  chat: '<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-9.5A7.5 7.5 0 0 1 10.5 4h2A7.5 7.5 0 0 1 20 11.5Z"/><path d="M8 10h7m-7 4h4"/>',
+  julie: '<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-9.5A7.5 7.5 0 0 1 10.5 4h2A7.5 7.5 0 0 1 20 11.5Z"/><path d="M8.5 10.3h.01m5.9 0h.01" stroke-width="2.5"/><path d="M8.5 13.4q3 3.6 5.9 0"/>',
   expand: '<path d="M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m13-5v4a1 1 0 0 1-1 1h-4"/>',
   dock: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M11 11h10m-10 0v9"/>',
   split: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16m3-11h1m-1 5h1"/>',
-  terminal: '<path d="m5 6 6 6-6 6m8 0h6"/>',
   resize: '<path d="M6 14V6h8M6 6l8 8"/>',
   briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M3 13h18m-11 0v2h4v-2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   play: '<path d="m8 5 12 7-12 7V5z"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
   'chevron-right': '<path d="m9 18 6-6-6-6"/>',
+  'chevron-down': '<path d="m6 9 6 6 6-6"/>',
   'chevron-left': '<path d="m15 18-6-6 6-6"/>',
   'arrow-up': '<path d="M12 19V5m-6 6 6-6 6 6"/>',
   'arrow-left': '<path d="M19 12H5m6-6-6 6 6 6"/>',
@@ -45,8 +58,8 @@ export function money(cents, currency = 'USD', fraction = 0) {
   }).format(cents / 100);
 }
 
-export const compactMoney = cents => new Intl.NumberFormat('en-US', {
-  style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1,
+export const compactMoney = (cents, currency = 'USD') => new Intl.NumberFormat('en-US', {
+  style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1,
 }).format(cents / 100);
 
 export const shortDate = value => new Intl.DateTimeFormat('en-US', {
@@ -58,7 +71,7 @@ const localTime = new Intl.DateTimeFormat('en-US', {
 });
 export const localDateTime = value => localTime.format(new Date(value));
 
-const fieldLabels = { customer: 'Customer', rep: 'Rep', region: 'Region', currency: 'Currency' };
+const fieldLabels = { customer: 'Customer', rep: 'Rep', region: 'Region', continent: 'Continent', country: 'Country', currency: 'Currency' };
 
 export function describeFilters(filters = {}) {
   const parts = [];

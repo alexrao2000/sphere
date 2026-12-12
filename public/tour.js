@@ -2,8 +2,8 @@ import { byId, getStored, putStored } from './ui.js';
 
 const stops = [
   {
-    title: 'Switch regions',
-    text: 'Drag the globe or swipe the metrics sideways. The metrics and chart follow the selected region.',
+    title: 'Browse continents',
+    text: 'Drag Earth or swipe the metrics to browse continents. Choose a country pin to filter the dashboard. The U.S. pin also reveals its sales territories.',
     target: 'globe',
     fallback: 'region-tabs',
   },
@@ -14,7 +14,7 @@ const stops = [
   },
   {
     title: 'Ask about a number',
-    text: 'Select a point and choose Ask chat, or drag the point into the chat. The assistant drafts a question you can edit.',
+    text: 'Select a point and choose Ask chat, or drag it into chat. The component appears above the composer, where you can type your question or send it as is.',
     target: 'revenue-plot',
   },
   {

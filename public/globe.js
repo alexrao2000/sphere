@@ -1,105 +1,269 @@
-const longitudes = { '': -108, West: -125, Central: -96, East: -64, International: 24 };
-const radians = Math.PI / 180;
+import { createEarthRenderer } from './earth-renderer.js';
+import { bindContextSource } from './context-drag.js';
+import { countriesWithRevenue, marketByName } from '../shared/markets.js';
 
-function closestAngle(from, to) {
-  return from + ((to - from + 540) % 360) - 180;
+const continentCenters = {
+  'North America': [-102, 38], 'South America': [-59, -15], Europe: [16, 50],
+  Africa: [20, 5], Asia: [103, 38], Oceania: [147, -24], Antarctica: [0, -75],
+};
+const usa = 'United States';
+const usTerritories = ['West', 'Central', 'East'];
+const idleDelayMs = 5_000;
+const radians = Math.PI / 180;
+const clampPitch = pitch => Math.min(82, Math.max(-82, pitch));
+
+export function normalizeLongitude(longitude) {
+  return ((longitude + 180) % 360 + 360) % 360 - 180;
 }
 
-function project(canvas, texture) {
-  const context = canvas.getContext('2d');
-  const source = document.createElement('canvas');
-  source.width = texture.naturalWidth;
-  source.height = texture.naturalHeight;
-  const sourceContext = source.getContext('2d');
-  sourceContext.drawImage(texture, 0, 0);
-  const { data: pixels } = sourceContext.getImageData(0, 0, source.width, source.height);
-  const size = canvas.width;
-  const picture = context.createImageData(size, size);
-  const azimuth = new Float32Array(size * size);
-  const row = new Uint32Array(size * size);
-  const shade = new Float32Array(size * size);
-  const tilt = 23 * radians;
-  for (let i = 0; i < size * size; i += 1) {
-    const x = (i % size + .5 - size / 2) / (size / 2 - 1);
-    const y = (size / 2 - Math.floor(i / size) - .5) / (size / 2 - 1);
-    const depth = 1 - x * x - y * y;
-    if (depth <= 0) continue;
-    const z = Math.sqrt(depth);
-    const latitude = Math.asin(y * Math.cos(tilt) + z * Math.sin(tilt));
-    azimuth[i] = Math.atan2(x, z * Math.cos(tilt) - y * Math.sin(tilt)) / (2 * Math.PI) * source.width;
-    row[i] = Math.min(source.height - 1, Math.floor((.5 - latitude / Math.PI) * source.height)) * source.width;
-    shade[i] = Math.min(1.1, .53 + Math.max(0, -.45 * x + .37 * y + .75 * z) * .56);
-    picture.data[i * 4 + 3] = Math.min(255, 2450 * z);
+export function continentAt(longitude, latitude) {
+  const pitch = latitude * radians;
+  let closest;
+  let nearest = -Infinity;
+  for (const [continent, [x, y]] of Object.entries(continentCenters)) {
+    const angle = y * radians;
+    const score = Math.sin(pitch) * Math.sin(angle) + Math.cos(pitch) * Math.cos(angle) * Math.cos((longitude - x) * radians);
+    if (score > nearest) {
+      closest = continent;
+      nearest = score;
+    }
+  }
+  return closest;
+}
+
+export function projectMarket(market, longitude, latitude) {
+  const delta = (market.longitude - longitude) * radians;
+  const phi = market.latitude * radians;
+  const camera = latitude * radians;
+  const east = Math.cos(phi) * Math.sin(delta);
+  const north = Math.sin(phi) * Math.cos(camera) - Math.cos(phi) * Math.cos(delta) * Math.sin(camera);
+  const depth = Math.sin(phi) * Math.sin(camera) + Math.cos(phi) * Math.cos(delta) * Math.cos(camera);
+  return { x: (1 + east) * 50, y: (1 - north) * 50, front: depth > .25 };
+}
+
+export function createGlobe({ onContinent, onCountry, onTerritory, onAsk }) {
+  const earth = document.getElementById('earth');
+  const control = document.getElementById('globe');
+  const hint = control.closest('.globe-tools');
+  const markerLayer = document.getElementById('country-markers');
+  const territoryControls = document.getElementById('us-territory-controls');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const markers = new Map();
+  let selectedCountry = '';
+
+  function makeMarker(market, territory) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = territory ? 'territory-marker ds-focus' : 'country-marker ds-focus';
+    const label = territory ? `U.S. ${territory}` : market.name;
+    button.title = label;
+    button.textContent = territory || market.code;
+    button.setAttribute('aria-label', `Filter ${label}`);
+    button.setAttribute('aria-pressed', 'false');
+    button.hidden = !territory;
+    (territory ? territoryControls : markerLayer).append(button);
+    const scope = territory ? ` in ${territory} and in ${usa}` : ` in ${market.name}`;
+    bindContextSource(button, () => ({ question: 'Total revenue', scope, label, icon: 'globe' }), onAsk, { touch: true });
+    button.addEventListener('click', () => territory ? onTerritory(territory) : onCountry(market.name));
+    return { market, button };
+  }
+  const territories = usTerritories.map(name => ({ ...makeMarker({ name: usa }, name), name }));
+
+  let longitude = -108;
+  let latitude = 23;
+  let renderer;
+  let frame = 0;
+  let previousFrame = 0;
+  let lastPaint = 0;
+  let visible = false;
+  let idleAt = 0;
+  let idleTimer = 0;
+  let gesture = null;
+  let coast = null;
+  let destination = null;
+  const texture = new Image();
+
+  function paint() {
+    renderer.draw(normalizeLongitude(longitude), latitude);
+    for (const { market, button } of markers.values()) {
+      const point = projectMarket(market, longitude, latitude);
+      button.hidden = !point.front;
+      if (button.hidden) continue;
+      button.style.left = `${point.x}%`;
+      button.style.top = `${point.y}%`;
+    }
+    const usPin = markers.get(usa)?.button;
+    const showTerritories = selectedCountry === usa && usPin && !usPin.hidden;
+    territoryControls.hidden = !showTerritories;
+    hint.toggleAttribute('data-territories', Boolean(showTerritories));
+    if (showTerritories) {
+      territoryControls.style.left = usPin.style.left;
+      territoryControls.style.top = usPin.style.top;
+    }
   }
 
-  return longitude => {
-    const shift = (.5 + ((((longitude % 360) + 360) % 360) / 360)) * source.width;
-    for (let i = 0; i < azimuth.length; i += 1) {
-      if (!shade[i]) continue;
-      const offset = (row[i] + (Math.floor(azimuth[i] + shift) % source.width)) * 4;
-      picture.data[i * 4] = pixels[offset] * shade[i];
-      picture.data[i * 4 + 1] = pixels[offset + 1] * shade[i];
-      picture.data[i * 4 + 2] = pixels[offset + 2] * shade[i];
-    }
-    context.putImageData(picture, 0, 0);
-  };
-}
+  function resize() {
+    const width = earth.clientWidth;
+    visible = width > 0;
+    if (!visible || !renderer) return;
+    renderer.resize(width);
+    paint();
+    schedule();
+  }
 
-export function createGlobe(onNavigate) {
-  const globe = document.getElementById('globe');
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  let angle = longitudes[''];
-  let target = angle;
-  let frame = 0;
-  let draw = null;
-  let gesture = null;
-  const texture = new Image();
   texture.addEventListener('load', () => {
-    draw = project(globe.querySelector('canvas'), texture);
-    draw(angle);
+    renderer = createEarthRenderer(earth, texture);
+    resize();
   });
   texture.src = '/blue-marble.jpg';
+  new ResizeObserver(resize).observe(earth);
 
-  function advance() {
+  function schedule() {
+    if (!frame && renderer && visible && !document.hidden) frame = requestAnimationFrame(advance);
+  }
+
+  function pauseSpin() {
+    clearTimeout(idleTimer);
+    idleAt = performance.now() + idleDelayMs;
+    idleTimer = setTimeout(schedule, idleDelayMs);
+  }
+
+  function navigate() {
+    onContinent(continentAt(longitude, latitude));
+  }
+
+  function advance(now) {
     frame = 0;
-    const distance = target - angle;
-    angle += motion.matches || Math.abs(distance) < .2 ? distance : distance * .18;
-    draw?.(angle);
-    if (angle !== target) frame = requestAnimationFrame(advance);
+    const elapsed = previousFrame ? Math.min(42, now - previousFrame) : 0;
+    previousFrame = now;
+    const idle = selectedCountry !== usa && !gesture && !coast && !destination && !motion.matches && now >= idleAt;
+    if (coast) {
+      longitude += coast.x * elapsed;
+      latitude = clampPitch(latitude + coast.y * elapsed);
+      const decay = Math.exp(-elapsed / 130);
+      coast.x *= decay;
+      coast.y *= decay;
+      navigate();
+      if (Math.hypot(coast.x, coast.y) < .008) {
+        coast = null;
+        pauseSpin();
+      }
+    } else if (destination) {
+      const dx = destination.longitude - longitude, dy = destination.latitude - latitude;
+      const settled = motion.matches || Math.hypot(dx, dy) < .12;
+      longitude += settled ? dx : dx * .24;
+      latitude += settled ? dy : dy * .24;
+      if (settled) destination = null;
+    } else if (idle) {
+      longitude += elapsed * .0016;
+    }
+    if (!idle || now - lastPaint >= renderer.idleFrameMs) {
+      paint();
+      lastPaint = now;
+    }
+    if (idle || coast || destination) schedule();
+    else previousFrame = 0;
   }
 
-  function turn(to) {
-    target = to;
-    if (!frame) frame = requestAnimationFrame(advance);
+  document.addEventListener('visibilitychange', () => {
+    previousFrame = 0;
+    schedule();
+  });
+  motion.addEventListener('change', () => { if (motion.matches) coast = null; schedule(); });
+
+  function start(event) {
+    if (event.button !== 0 || gesture || event.target.closest('.country-marker, .territory-controls')) return;
+    pauseSpin();
+    coast = destination = null;
+    gesture = {
+      id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp,
+      left: longitude, top: latitude, vx: 0, vy: 0, moved: false,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    earth.dataset.grabbing = '';
   }
 
-  globe.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || gesture) return;
-    gesture = { id: event.pointerId, start: event.clientX, offset: 0, angle: target };
-    globe.setPointerCapture(event.pointerId);
-    globe.dataset.grabbing = '';
-  });
-  globe.addEventListener('pointermove', event => {
+  function move(event) {
     if (gesture?.id !== event.pointerId) return;
-    gesture.offset = event.clientX - gesture.start;
-    if (!motion.matches) turn(gesture.angle - gesture.offset * .4);
-  });
-  globe.addEventListener('lostpointercapture', event => {
+    const dx = event.clientX - gesture.x, dy = event.clientY - gesture.y;
+    if (!gesture.moved && Math.hypot(dx, dy) < 4) return;
+    const nextLongitude = gesture.left - dx * .59;
+    const nextLatitude = clampPitch(gesture.top + dy * .48);
+    const dt = Math.max(12, event.timeStamp - gesture.time);
+    const velocity = (delta, previous) => Math.max(-.17, Math.min(.17, (delta / dt + previous) / 2));
+    gesture.vx = velocity(nextLongitude - longitude, gesture.vx);
+    gesture.vy = velocity(nextLatitude - latitude, gesture.vy);
+    gesture.time = event.timeStamp;
+    if (!gesture.moved) hint.dataset.dismissed = '';
+    gesture.moved = true;
+    longitude = nextLongitude;
+    latitude = nextLatitude;
+    navigate();
+    schedule();
+  }
+
+  function finish(event) {
     if (gesture?.id !== event.pointerId) return;
-    const { angle: start, offset } = gesture;
+    if (event.type === 'pointerup' && gesture.moved && !motion.matches && event.timeStamp - gesture.time < 90) {
+      if (Math.hypot(gesture.vx, gesture.vy) > .012) coast = { x: gesture.vx, y: gesture.vy };
+    }
     gesture = null;
-    delete globe.dataset.grabbing;
-    if (Math.abs(offset) < 28 || !onNavigate(-Math.sign(offset))) turn(start);
-  });
-  globe.addEventListener('pointercancel', () => {
-    if (gesture) turn(gesture.angle);
-    gesture = null;
-    delete globe.dataset.grabbing;
-  });
-  globe.addEventListener('keydown', event => {
-    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    delete earth.dataset.grabbing;
+    pauseSpin();
+    schedule();
+  }
+
+  for (const surface of [earth, control]) {
+    surface.addEventListener('pointerdown', start);
+    surface.addEventListener('pointermove', move);
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) surface.addEventListener(type, finish);
+  }
+
+  const arrows = { ArrowLeft: [-25, 0], ArrowRight: [25, 0], ArrowUp: [0, 20], ArrowDown: [0, -20] };
+  control.addEventListener('keydown', event => {
+    const delta = arrows[event.key];
+    if (!delta) return;
     event.preventDefault();
-    onNavigate(event.key === 'ArrowRight' ? 1 : -1);
+    pauseSpin();
+    coast = destination = null;
+    longitude += delta[0];
+    latitude = clampPitch(latitude + delta[1]);
+    navigate();
+    schedule();
   });
-  return region => turn(closestAngle(angle, longitudes[region] ?? longitudes['']));
+
+  return {
+    updateMarkets(transactions) {
+      const available = countriesWithRevenue(transactions);
+      for (const [name, { button }] of markers) {
+        if (available.has(name)) continue;
+        button.remove();
+        markers.delete(name);
+      }
+      for (const name of available) {
+        if (!markers.has(name)) markers.set(name, makeMarker(marketByName.get(name)));
+      }
+      const usPin = markers.get(usa)?.button;
+      if (usPin && usPin.nextElementSibling !== territoryControls) usPin.after(territoryControls);
+      if (renderer && visible) paint();
+    },
+    select(country, region) {
+      selectedCountry = country;
+      earth.toggleAttribute('data-us-selected', country === usa);
+      for (const [name, { button }] of markers) button.setAttribute('aria-pressed', String(country === name));
+      for (const { name, button } of territories) button.setAttribute('aria-pressed', String(country === usa && region === name));
+      schedule();
+    },
+    orient(continent, country = '', hold = true) {
+      const market = marketByName.get(country);
+      const [x, y] = continentCenters[continent] ?? [-108, 23];
+      if (hold) pauseSpin();
+      coast = null;
+      destination = {
+        longitude: longitude + normalizeLongitude((market?.longitude ?? x) - longitude),
+        latitude: market?.latitude ?? y,
+      };
+      schedule();
+    },
+  };
 }

@@ -115,7 +115,7 @@ export function createReplyPreview({ paint, metadata }) {
     receive(type, event) {
       if (type === 'interpretation') {
         markdown = event.markdown;
-        metadata(event.confidence);
+        metadata(event);
       }
       if (type === 'delta') {
         target.push(...Array.from(event.text));

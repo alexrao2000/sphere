@@ -9,7 +9,11 @@ import { BasicTracerProvider, BatchSpanProcessor } from '@opentelemetry/sdk-trac
 const type = 'langfuse.observation.type';
 const operations = {
   seed: { type: 'span', fields: { count: 'salesroom.seed.transaction_count' } },
-  chat: { type: 'span', fields: { outcome: 'salesroom.chat.outcome', confidence: 'salesroom.chat.confidence' } },
+  chat: { type: 'span', fields: {
+    outcome: 'salesroom.chat.outcome', confidence: 'salesroom.chat.confidence', tool: 'salesroom.chat.tool',
+    attachmentCount: 'salesroom.chat.attachment_count', followUp: 'salesroom.chat.follow_up',
+    learned: 'salesroom.chat.learned', route: 'salesroom.chat.route',
+  } },
   transaction: { fields: {
     source: 'salesroom.transaction.source', duplicate: 'salesroom.transaction.duplicate', drift: 'salesroom.transaction.drift',
   } },
@@ -19,6 +23,8 @@ const operations = {
       schema: 'salesroom.model.schema',
       provider: 'gen_ai.provider.name',
       requestedModel: 'gen_ai.request.model',
+      reasoningEffort: 'salesroom.model.reasoning_effort',
+      fallbackReason: 'salesroom.model.fallback_reason',
       responseModel: 'gen_ai.response.model',
       inputTokens: 'gen_ai.usage.input_tokens',
       outputTokens: 'gen_ai.usage.output_tokens',
@@ -32,7 +38,7 @@ class AgentSpanProcessor extends BatchSpanProcessor {
   }
 }
 
-function endpoint(value, suffix = '') {
+export function endpoint(value, suffix = '') {
   const url = new URL(value);
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
     throw new Error('Invalid trace destination');
@@ -41,9 +47,13 @@ function endpoint(value, suffix = '') {
   return url.toString();
 }
 
-function langfuseExporter({ url, publicKey, secretKey }, warn) {
-  const target = endpoint(url, '/api/public/otel/v1/traces');
-  const authorization = 'Basic ' + Buffer.from(`${publicKey}:${secretKey}`).toString('base64');
+export function langfuseAuthorization({ publicKey, secretKey }) {
+  return 'Basic ' + Buffer.from(`${publicKey}:${secretKey}`).toString('base64');
+}
+
+function langfuseExporter(config, warn) {
+  const target = endpoint(config.url, '/api/public/otel/v1/traces');
+  const authorization = langfuseAuthorization(config);
   let reported = false;
   return {
     export(spans, complete) {
@@ -106,6 +116,26 @@ export function openTelemetry({ collector, collectorBase, langfuse, serviceName,
   const context = new AsyncLocalStorage();
 
   return {
+    recordRegression(experiment, result) {
+      const end = Date.now();
+      const attributes = {
+        [type]: 'span',
+        'langfuse.environment': 'regression',
+        'langfuse.experiment.id': experiment.id,
+        'langfuse.experiment.name': experiment.name,
+        'langfuse.experiment.dataset.id': experiment.dataset,
+        'langfuse.experiment.item.id': result.id,
+        'langfuse.experiment.item.expected_output': JSON.stringify({ passed: true }),
+        'langfuse.observation.input': JSON.stringify({ check: result.name }),
+        'langfuse.observation.output': JSON.stringify({ passed: result.passed }),
+      };
+      const span = tracer.startSpan(result.name, { attributes, startTime: end - result.durationMs }, ROOT_CONTEXT);
+      const ids = span.spanContext();
+      span.setAttribute('langfuse.experiment.item.root_observation_id', ids.spanId);
+      if (!result.passed) span.setStatus({ code: SpanStatusCode.ERROR });
+      span.end(end);
+      return { traceId: ids.traceId, observationId: ids.spanId };
+    },
     async run(operation, work) {
       const spec = operations[operation];
       const attributes = spec.type ? { [type]: spec.type } : {};
@@ -123,7 +153,8 @@ export function openTelemetry({ collector, collectorBase, langfuse, serviceName,
       };
 
       try {
-        return await context.run(trace.setSpan(context.getStore() || ROOT_CONTEXT, span), () => work(record));
+        return await context.run(trace.setSpan(context.getStore() || ROOT_CONTEXT, span),
+          () => work(record, span.spanContext().traceId));
       } catch (error) {
         if (Number.isInteger(error?.status)) span.setAttribute('http.response.status_code', error.status);
         span.setStatus({ code: SpanStatusCode.ERROR });

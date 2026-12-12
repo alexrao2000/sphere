@@ -1,4 +1,5 @@
 import { api, byId, icon, money } from './ui.js';
+import { createSearchableSelect } from './searchable-select.js';
 
 let catalogRequest = null;
 function getCatalog() {
@@ -21,19 +22,17 @@ function statusCard(container, entry) {
   const card = document.createElement('div');
   card.className = 'transaction-result';
   const mark = document.createElement('span');
-  const text = document.createElement('div');
   mark.className = 'transaction-result-icon';
   mark.innerHTML = icon(entry.status === 'saved' ? 'check' : 'close');
   const title = document.createElement('strong');
   title.textContent = entry.status === 'saved' ? 'Transaction saved' : 'Form closed';
-  text.append(title);
+  card.append(mark, title);
   if (entry.transaction) {
-    const { customer, amountCents, currency, region, rep } = entry.transaction;
+    const { customer, amountCents, currency, region, rep, country } = entry.transaction;
     const detail = document.createElement('p');
-    detail.textContent = `${customer} · ${money(amountCents, currency, 2)} ${currency} · ${region} · ${rep}`;
-    text.append(detail);
+    detail.textContent = [customer, `${money(amountCents, currency, 2)} ${currency}`, region, country, rep].filter(Boolean).join(' · ');
+    card.append(detail);
   }
-  card.append(mark, text);
   container.replaceChildren(card);
 }
 
@@ -47,22 +46,30 @@ export function mountTransaction(container, entry, onChange) {
   const error = form.querySelector('.form-error');
   const cancel = form.querySelector('[data-cancel-transaction]');
   const save = form.querySelector('button[type=submit]');
-  const { customer, amount, currency, region, rep } = form.elements;
+  const { customer, amount, currency, region, rep, country } = form.elements;
   const values = entry.values ?? {};
   customer.value = values.customer ?? '';
   amount.value = values.amount ?? '';
   container.replaceChildren(form);
+  const selects = [currency, region, rep, country];
+  for (const select of selects) select.disabled = true;
+  const pickers = selects.map(createSearchableSelect);
+  function syncPickers() { for (const sync of pickers) sync(); }
 
   async function loadOptions() {
     error.hidden = true;
     try {
       const catalog = await getCatalog();
-      setOptions(currency, catalog.currencies);
+      setOptions(currency, catalog.currencies, 'Choose currency');
       setOptions(region, catalog.regions, 'Choose region');
       setOptions(rep, catalog.reps.map(person => person.name), 'Choose rep');
-      currency.value = entry.values?.currency || 'USD';
+      setOptions(country, catalog.countries, 'Choose country (optional)');
+      currency.value = entry.values?.currency ?? 'USD';
       region.value = entry.values?.region || '';
       rep.value = entry.values?.rep || '';
+      country.value = entry.values?.country || '';
+      for (const select of selects) select.disabled = false;
+      syncPickers();
       save.disabled = false;
     } catch {
       error.hidden = false;
@@ -87,7 +94,7 @@ export function mountTransaction(container, entry, onChange) {
   }
 
   form.addEventListener('input', () => {
-    entry.values = Object.fromEntries(new FormData(form));
+    entry.values = { ...entry.values, ...Object.fromEntries(new FormData(form)) };
     error.hidden = true;
     onChange();
   });
@@ -103,6 +110,7 @@ export function mountTransaction(container, entry, onChange) {
     onChange();
     error.hidden = true;
     for (const control of form.elements) control.disabled = true;
+    syncPickers();
     save.textContent = 'Saving…';
     try {
       const { transaction } = await api('/api/transactions', { ...values, id: entry.attempt.id });
@@ -111,6 +119,7 @@ export function mountTransaction(container, entry, onChange) {
       error.textContent = failure.message;
       error.hidden = false;
       for (const control of form.elements) control.disabled = false;
+      syncPickers();
       save.textContent = 'Save transaction';
     }
   });

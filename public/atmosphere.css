@@ -1,7 +1,30 @@
-.atmosphere { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+html:has(body[data-atmosphere=on]) { background-color: #10213c; }
+.atmosphere {
+  position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  background: linear-gradient(120deg, #516a984a, #222c4912 65%), #112340 url("/starfield.jpg") center / cover no-repeat;
+}
 .earth {
-  position: absolute; inset: -18px;
-  background: linear-gradient(110deg, #edf3fff2 0%, #e6edffbd 42%, #dbe9ff77 100%), url("/earth.jpg") center 55% / cover;
+  position: absolute; inset-block-start: 50%; inset-inline-end: -13vw;
+  inline-size: clamp(635px, 76vw, 1190px); aspect-ratio: 1;
+  transform: translateY(-46%); border-radius: 50%;
+  background: radial-gradient(circle at 26% 20%, #6998ce, #294774 69%, #182c54);
+  box-shadow: 0 0 1px 1px #d9e9ff, 0 0 22px 8px #a1c5ff83, 0 0 72px 18px #8aaff469;
+  pointer-events: auto; cursor: grab; touch-action: pan-y; user-select: none;
+}
+.earth canvas { display: block; inline-size: 100%; block-size: 100%; border-radius: inherit; }
+.earth::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(128deg, #e0ebff6b, transparent 61%);
+  box-shadow: inset 0 0 18px #bbd9ff61, inset -10px -14px 38px #151e3b53;
+}
+.earth[data-grabbing] { cursor: grabbing; }
+body[data-view=chat] .earth { pointer-events: none; }
+body[data-view=chat] .atmosphere::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, #081426d6 0%, #0a1830c7 39%, #0a18306b 69%, #0a183010 100%);
+}
+@media (max-width: 899px) {
+  body[data-view=chat] .atmosphere::after { background: #0b172da8; }
 }
 .atmosphere-stars {
   position: absolute; inset: 0;
@@ -19,3 +42,38 @@
 
 body[data-atmosphere=off] { background: #edf1fc; }
 body[data-atmosphere=off] .card { background: #f8faff; backdrop-filter: none; }
+body[data-atmosphere=on] :is(.brand, .page-title h1) { color: #f2f6ff; text-shadow: 0 1px 7px #122246a0; }
+body[data-atmosphere=on] .region-tabs button:not([aria-pressed=true], :hover) { color: #eef4ff; text-shadow: 0 1px 5px #14203e85; }
+body[data-atmosphere=on] .card { --muted: #344467; }
+@media (max-width: 820px) {
+  .earth { inline-size: clamp(445px, 94vw, 765px); inset-inline-end: -19vw; inset-block-start: 32%; transform: translateY(-42%); }
+  body[data-view=overview] .earth[data-us-selected] { inset-block-start: clamp(180px, 32vw, 255px); transform: translateY(-50%); }
+}
+@media (max-width: 820px) and (prefers-reduced-motion: no-preference) {
+  .earth { transition: inset-block-start 220ms ease-out, transform 220ms ease-out; }
+}
+
+#country-markers { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
+.country-marker {
+  position: absolute; translate: -50% -50%; pointer-events: auto; touch-action: none;
+  width: 27px; height: 27px; border: 1px solid #c4dbff; border-radius: 50%; padding: 0;
+  background: #183d75d9; color: white; font-size: 9px; font-weight: 750; cursor: pointer;
+  box-shadow: 0 2px 10px #102c6188;
+}
+.country-marker:is(:hover, :focus-visible, [aria-pressed=true]) { z-index: 1; background: #e0efff; color: #173968; }
+.territory-controls {
+  position: absolute; translate: -50% 20px; z-index: 2; pointer-events: auto;
+  display: flex; gap: 3px; padding: 4px; border: 1px solid #b6c9f5b5; border-radius: 999px;
+  background: #152a4fbb; backdrop-filter: blur(12px);
+}
+.territory-controls::before {
+  content: ""; position: absolute; bottom: 100%; left: 50%; width: 1px; height: 7px;
+  background: #b6c9f5b5; pointer-events: none;
+}
+.territory-marker {
+  min-height: 30px; padding-inline: 10px; border: 1px solid transparent; border-radius: 999px;
+  color: #edf3ff; background: transparent; font-size: 12px; font-weight: 650; white-space: nowrap;
+}
+.territory-marker:is(:hover, :focus-visible, [aria-pressed=true]) { color: #173968; background: #e0efff; }
+.earth, .globe-control { touch-action: none; }
+body[data-view=chat] #country-markers { display: none; }
