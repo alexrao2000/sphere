@@ -55,6 +55,23 @@ Open [Sphere](http://127.0.0.1:4310). An authenticated Claude CLI is an alternat
 
 Run `npm run typecheck` and `npm test` to check types, build the browser bundle, and run the Node suite. To run the focused browser checks, install Chromium with `npx playwright install chromium` and run `npm run test:ui`. GitHub runs the type, build, and Node check automatically. The Playwright workflow is manual. [Repository specification](docs/README.md)
 
+## Agent Evaluation
+
+We run the same requests and sample data through two setups. **Julie** uses Sphere’s planner, conversation history, memory, and approval checks. **Direct Luna** chooses from comparable tools through native function calling. Both use GPT-6 Luna at medium effort for each model call in this benchmark. In the app, Julie can answer some turns locally and the default Auto provider can vary effort or use a fallback.
+
+| Cases | Total | Julie Passed | Direct Luna Passed |
+| --- | ---: | ---: | ---: |
+| Live-suite cases | 33 | 33 | 23 |
+| Multi-turn follow-ups | 32 | 32 | 23 |
+| Additional comparison cases | 13 | 13 | 12 |
+| **All cases** | 78 | 78 | 58 |
+
+In the benchmark run measured without other live suites running, both passed 58 cases and Julie passed the other 20. On the cases both passed, median reply time was 2.25 s for Julie and 6.22 s for direct Luna. Each case time sums the wait for its replies. Using shared passes keeps cases that ended early from skewing the timing. Across all cases, Julie made 118 model calls and direct Luna made 334.
+
+Both passed all seven advanced sales prompts in the live suite. Their median times on that set were 9.64 s for Julie and 7.27 s for direct Luna.
+
+Run `npm run eval:baseline` for the paired comparison. Run `npm run eval:live`, `npm run eval:followups`, and `npm run eval:browser` to check the application’s behavior separately. [Evaluation setup and methodology](docs/build-and-operation.md#direct-model-baseline)
+
 ## Assumptions and Limitations
 
 - Sphere is a shared demo workspace. Chat history and corrections are scoped to the browser session. The workspace has no account-based access controls.

@@ -141,6 +141,31 @@ function preserveRestatedRevenue(question: string, text: string, context: Return
   return `${text} The exact revenue was ${formatted}.`;
 }
 
+function outsideScopeMessage(request: string, proposedTopic: unknown) {
+  const clean = (text: string) => text.replace(/[\\`*_<>[\]|]/g, '').replace(/\s+/g, ' ').trim();
+  const topic = typeof proposedTopic === 'string' ? clean(proposedTopic) : '';
+  const words = normalizeIntent(topic);
+  const userWording = clean(request);
+  const grounded = words && topic.length <= 90 && ` ${normalizeIntent(userWording)} `.includes(` ${words} `);
+  const subject = grounded ? topic : userWording.length <= 90 ? userWording : userWording.slice(0, 89).trimEnd() + '…';
+  return subject
+    ? `I can’t help with “${subject}” in Sphere. I work with recorded sales and transaction workflows.`
+    : 'I work with recorded sales and transaction workflows in Sphere.';
+}
+
+const approveOutcome = /\b(?:approv\w*|accept\w*|confirm\w*|appl(?:y|ies|ied|ying))\b/i;
+const declineOutcome = /\b(?:declin\w*|reject\w*|cancel\w*|den(?:y|ied|ial))\b/i;
+
+function hasDecisionBranches(diagram: ChatDiagram) {
+  if (!('rows' in diagram)) return false;
+  const labels = new Map(diagram.rows.flat().map(({ id, label }) => [id, label]));
+  return [...Map.groupBy(diagram.links, link => link.from).values()].some(links => {
+    const outcomes = links.map(link => labels.get(link.to) ?? '');
+    return outcomes.some((label, index) => approveOutcome.test(label) &&
+      outcomes.some((other, otherIndex) => index !== otherIndex && declineOutcome.test(other)));
+  });
+}
+
 export async function answerFollowUp(model: Model | null | undefined, message: string, context: ReturnType<typeof followUpContext>, {
   allowHandoff = false, previousResult, lastExchange, parsedDateHint, draft, reps, pendingCountry, pendingRegion, draftExchange, reviewDraft, telemetry = noTelemetry,
 }: FollowUpOptions = {}): Promise<FollowUpResult> {
@@ -156,7 +181,9 @@ export async function answerFollowUp(model: Model | null | undefined, message: s
   const handoffs = !allowHandoff ? []
     : diagramRequested ? ['sales_query']
       : ['sales_overview', 'sales_query', ...(draft ? ['transaction_draft', 'draft_review'] : [])];
-  const workflowQuestion = asksAboutTransactionWorkflow(message);
+  const decisionDiagram = diagramRequested && /\b(?:transaction|edit|change|draft|sale|deal)s?\b/i.test(message) &&
+    approveOutcome.test(message) && declineOutcome.test(message) && /\b(?:or|versus|vs)\b/i.test(message);
+  const workflowQuestion = decisionDiagram || asksAboutTransactionWorkflow(message);
   const methodQuestion = asksAboutAnalysisMethod(message);
   const expandExplanation = asksForElaboration(message) && Boolean(context || lastExchange || previousResult);
   const responseSchema = {
@@ -183,6 +210,7 @@ export async function answerFollowUp(model: Model | null | undefined, message: s
         methodQuestion && 'Explaining a measure, calculation, or decision rule in sales is in scope. Answer a conceptual question directly. If the question refers to an earlier result, use its documented method and values. Only hand off to the sales tools when additional recorded data is needed.',
         expandExplanation && 'Expand the nearest relevant explanation. Preserve the earlier scope and facts. If the earlier explanation has no diagram and the user asks to expand a calculation, workflow, or decision rule with multiple steps, include a diagram that shows how the steps lead to the result. Put the main takeaway in message and the sequence in diagram, especially when another paragraph would repeat the earlier answer. If a diagram was already shown, add a useful detail instead of repeating it verbatim. For a simple fact or definition that does not need a sequence, answer in text.',
         diagramRequested && 'The user wants a diagram. If they give only the format or refer to “that”, use the nearest relevant explanation or result already in the conversation. If the previous reply asked what to diagram, read the new message as the subject unless it clearly changes the task. When the subject is genuinely missing, use needs_context and ask what the diagram should show. Name the competing subjects if there is a real ambiguity. Only hand off to sales_query when generating the visual requires fresh sales data. Do not send an explanation of a prior method to the sales planner.',
+        decisionDiagram && 'Show the decision once and connect it to separate, side-by-side approval and decline outcomes. Neither action follows the other.',
         suppliedDiagramSubject && 'You just asked what the diagram should show. Unless the current message clearly starts a different task, treat it as the user’s answer to that question. Use their topic to create the diagram. A topic named without a date range or filters is enough for a conceptual diagram. State a reasonable assumption if helpful. Ask again only if the new message still gives no identifiable subject.',
         'For an in-scope explanation of how a sales concept or a Sphere workflow works, include a diagram if the user asks for one or if showing the steps makes it clearer. Keep the main answer in message. For a diagram, supply a title of up to 72 characters, two to six rows, and links between neighboring rows. Each row contains one to three cards, up to 12 cards overall. Use short labels (48 characters max) and optional plain-text detail (120 characters max, null when unnecessary). Assign unique lowercase IDs beginning with a letter. Each link connects one card to a card in the next row by ID. Connect every card. Set both to true only if the relationship goes in both directions. For a sequence, use exactly one card per row. Place cards side by side only for genuinely distinct branches or parallel relationships supported by the explanation. For a decision, label each branch with the real condition. Never invent branches or extra steps for visual variety. Use established app behavior or general sales concepts. Set diagram to null for other replies and for sales handoffs. Never expose internal architecture or imply that a step has been executed.',
         (context || previousResult) && !draft && 'If the user asks what to investigate or check next based on a sales result, give a concrete next check grounded in that result and say what it could reveal. Name the customer or rep if the check concerns a specific deal with those details. Use sales_query only if you need additional recorded sales facts to recommend a check.',
@@ -205,7 +233,7 @@ export async function answerFollowUp(model: Model | null | undefined, message: s
         draft && 'Country and sales territory are separate fields. The sales territories are West, East, Central, and International. A country or a colloquial place name is a relevant draft detail even when Julie just asked for the sales territory. Set values.country to the canonical English country name when the place is clear. If a place term plausibly means a specific country but could mean something else, use transaction_draft and return countryClarification with the exact place phrase as alias and the candidate country name. Leave values.country null until confirmed. If no country is plausible, ask what the user means by the place they supplied. Never treat a client name as a place unless the user identifies it as one. Use countryClarification null when no country choice is needed.',
         draft && 'If the user is supplying a territory in a US context, reason from the location to the broad field value. The western US, including its northwestern and southwestern areas, is West. The eastern US, including its northeastern and southeastern areas, is East. The Midwest and central US are Central. Use International when that is the territory the user means. Apply a clear geographical equivalent and disclose the selected territory. Country alone does not identify a sales territory. A vague or cross-territory location needs a focused question, not a guessed field value.',
         draft && 'When a colloquial location needs a territory choice, or the user wants to confirm their terminology, return transaction_draft with regionClarification using the exact phrase as alias. Set candidate to West, East, Central, or International when there is a likely choice, or null when multiple territories are plausible. Leave values.region null until the user confirms. A confirmed alias is remembered for that browser. Use at most one location clarification, with null in each unused clarification field.',
-        'Reserve out_of_scope for clearly unrelated or unsupported tasks. In message, name the specific subject or operation the user asked for, then explain why that is outside Sphere’s sales and transaction role. Name the topic instead of just calling it a general-knowledge question. Do not answer the unrelated question. When needs_context applies, put the clarifying question in message.',
+        'Reserve out_of_scope for clearly unrelated or unsupported tasks. For out_of_scope, copy only a short subject or operation verbatim from the user’s request into message. Sphere will explain the limit. Do not supply the unrelated answer or a separate explanation. When needs_context applies, put the clarifying question in message.',
       ].filter(Boolean).join(' '),
       input: { query: message, previous: context, ...(suppliedDiagramSubject && { requestedDiagramSubject: message }), ...(lastExchange ? { lastExchange } : {}), ...(previousResult ? { previousResult } : {}), ...(parsedDateHint ? { parsedDateHint } : {}),
         ...(draft && { draft, nextDraftQuestion: draftQuestion(draft), reps, pendingCountry, pendingRegion, draftExchange }) },
@@ -236,6 +264,10 @@ export async function answerFollowUp(model: Model | null | undefined, message: s
           (proposal.diagram != null || diagramRequested) && !isChatDiagram(proposal.diagram)) {
         return { issues: ['Return a diagram with a short title, two to six rows, and links connecting all cards in neighboring rows by their unique IDs. If the subject is unclear, ask what to diagram. If new sales data is needed, hand off.'] };
       }
+      if (decisionDiagram && ['answer', 'draft_answer'].includes(status) &&
+          isChatDiagram(proposal.diagram) && !hasDecisionBranches(proposal.diagram)) {
+        return { issues: ['Connect the same decision card to separate approval and decline cards on the next row. Label the outcomes with the actions the user asked about.'] };
+      }
       if (handoffs.includes(status) || (status === 'answer' && replyText(proposal)) || (['draft_answer', 'identity'].includes(status) && message)) return { value: proposal };
       if (status === 'needs_context' && message.endsWith('?') &&
           (!draft || normalizeIntent(message) !== normalizeIntent(draftQuestion(draft)))) {
@@ -256,7 +288,7 @@ export async function answerFollowUp(model: Model | null | undefined, message: s
       if (status === 'out_of_scope' && (workflowQuestion || methodQuestion) && !previous) return { value: proposal,
         issues: [workflowQuestion ? 'A request to explain the normal approval or reversal process is supported. Distinguish explaining the workflow from executing it.'
           : 'Explain the meaning or method of a supported sales calculation. Distinguish explaining a measure from running a new analysis.'] };
-      if (status === 'out_of_scope' && !draft && message) return { value: proposal };
+      if (status === 'out_of_scope' && !draft) return { value: proposal };
       if (status === 'out_of_scope' && draft && message && previous?.status === 'out_of_scope') return { value: proposal };
       const draftReview = diagramRequested ? undefined : previous?.draftReview ?? reviewDraft?.();
       return {
@@ -283,8 +315,8 @@ export async function answerFollowUp(model: Model | null | undefined, message: s
       reasonCode: 'needs_context', ...(diagramRequested && { topic: diagramSubjectTopic }),
       trace: { route: 'Conversation follow-up', reason: 'Asked which subject or result the user meant.' } };
     }
-    if (result?.status === 'out_of_scope' && messageText) {
-      return { kind: 'note', message: messageText, reasonCode: 'out_of_scope',
+    if (result?.status === 'out_of_scope') {
+      return { kind: 'note', message: outsideScopeMessage(message, result.message), reasonCode: 'out_of_scope',
         trace: { route: 'Request limits', reason: 'Identified a clearly unrelated task or unsupported operation.' } };
     }
     if (result?.status && ['answer', 'identity', 'identity_change'].includes(result.status) && messageText) {

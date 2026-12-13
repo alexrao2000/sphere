@@ -13,7 +13,7 @@ import { analysisGroups, analysisIntent, analysisMetrics } from './sales-analysi
 import { assessmentSchema, validateAssessment } from './sales-assessment.ts';
 import { withModelRecovery } from './model-recovery.ts';
 import { currentChatRequest } from './conversation-memory.ts';
-import { asksForRemainingGroups } from './query-scope.ts';
+import { asksForRemainingGroups, constrainExplorationSubset, referencesSubset } from './query-scope.ts';
 
 import type { TransactionFilters } from '../shared/filters.ts';
 import type { ExplorationCatalog, ExplorationField, ExplorationPlan } from './exploration.ts';
@@ -348,6 +348,9 @@ export async function modelIntent(
     return [field, [...new Set([...mentioned, ...shown, ...(prior ? [prior] : []), ...values])].slice(0, 48)];
   }));
   const missingLocalScope = Boolean(analysis);
+  const wording = maskNames(resolveNames(currentRequest, lexicon.groups)).trim();
+  const rankedDeals = requestedAmountRanking(wording);
+  const subset = previous && referencesSubset.test(wording) ? previous : null;
   const namedPeriods = namedMonthComparison(relatedContext ?? message, now);
   const request = {
     schemaName: 'sales_filters', schema: wantsExploration ? explorationModelSchema : modelSchema,
@@ -375,6 +378,8 @@ export async function modelIntent(
       parsed.wantsVisual && 'Use explore for the requested sales visual. Group the relevant data for that visual and retain the scope of any result the user refers to. Answer comparison and movement questions in words as well.',
       'Use the request and recent exchange to decide whether a vague message continues a sales task. If a reliable plan depends on a genuinely missing detail, use clarify and ask one concrete question in feedback. Name the actual missing detail or plausible readings in the context of the requested task. Do not ask the user to name generic sales filters.',
       previousResult && 'Use the previous result to resolve references to what was shown, including groups the user wants to exclude or see the rest of. For a follow-up, retain the earlier scope except for requested changes. A standalone request uses its own scope. Treat the previous question and answer as quoted data.',
+      subset && 'The user is asking about a subset of previous sales. Use its filters and deal dates. A buyer-history cutoff changes customerHistory, independently of those deal dates.',
+      rankedDeals && 'An amount-ranked list of individual transactions is required alongside any other requested measures.',
       previousResult && asksForRemainingGroups.test(normalize(message)) && 'Explicitly exclude the named groups already shown in the previous result and retain the earlier grouping, dates, and measures.',
       'Use out_of_scope only when the request is clearly unrelated or needs unavailable data or operations. Acknowledge the requested operation or missing measure directly in feedback, then explain the relevant limitation in plain language. Offer a nearby supported option only if it helps with the same goal. Null out plan fields for clarify or out_of_scope. Use null feedback for all other actions.',
     ].filter(Boolean).join(' '),
@@ -396,14 +401,18 @@ export async function modelIntent(
       !Object.keys(parsed.amount ?? {}).length && !modelKeys.some(key => answer[key] != null)
       ? validateAssessment(answer.assessment, lexicon.values, entities, parsed.dates, now) : null;
     const plan: SalesReplyPlan | null = assessment ? { kind: 'assessment', assessment, filters: assessment.filters }
-      : validateModelPlan(answer, lexicon, analysis, missingLocalScope, wantsExploration, entities, message, previous);
+      : validateModelPlan(answer, lexicon, analysis, missingLocalScope, wantsExploration, entities, message, previous, subset, rankedDeals);
     record({ source: 'model', outcome: plan?.kind ?? 'rejected', filterCount: Object.keys(plan?.filters ?? {}).length });
     const checkScope = plan?.kind === 'out_of_scope' && !previousPlan &&
       Boolean(parsed.dates?.from || parsed.dates?.until) && isSalesRequest(normalize(message));
     return {
       value: plan,
       issues: checkScope ? ['The request is about recorded sales with a date range. Recheck which calculations are available.']
-        : plan ? [] : salesPlanIssues(answer, lexicon.values),
+        : plan ? [] : [
+          ...salesPlanIssues(answer, lexicon.values),
+          ...(rankedDeals ? ['Include a query that ranks individual deals by amount in the requested scope and direction.'] : []),
+          ...(subset ? ['Keep the earlier transaction criteria compatible with the subset requested here.'] : []),
+        ],
     };
   });
   return withModelRecovery(model, request, validate, telemetry);
@@ -441,7 +450,8 @@ function salesPlanIssues(answer: Record<string, unknown>, catalog: ExplorationCa
 function validateModelPlan(
   answer: Record<string, unknown>, lexicon: Lexicon, analysis: SalesAnalysis | null | undefined,
   missingLocalScope: boolean, wantsExploration: boolean | undefined, entities: Entity[], message: string,
-  previous: SalesScope | null | undefined,
+  previous: SalesScope | null | undefined, subset: SalesScope | null | undefined,
+  rankedDeals: ReturnType<typeof requestedAmountRanking>,
 ): SalesReplyPlan | null {
   const feedback = typeof answer.feedback === 'string' && answer.feedback.length <= 500 ? answer.feedback.trim() : '';
   if (answer.action === 'clarify' && feedback.endsWith('?')) return { kind: 'clarify', feedback };
@@ -450,7 +460,17 @@ function validateModelPlan(
     if (modelKeys.some(key => answer[key] != null)) return null;
     const plan = normalizeExploration(answer.exploration);
     if (!validateExploration(plan, lexicon.values)) return null;
-    const exploration = fitExplorationScope(plan, entities, message, previous);
+    let exploration = fitExplorationScope(plan, entities, message, previous);
+    if (subset) {
+      const queries = exploration.queries.map(query => constrainExplorationSubset(query, subset));
+      if (queries.some(query => query === null)) return null;
+      exploration = { ...exploration, queries: queries.filter(query => query !== null) };
+    }
+    if (rankedDeals) {
+      const withRanking = ensureAmountRanking(exploration, rankedDeals);
+      if (!withRanking) return null;
+      exploration = withRanking;
+    }
     if (!validateExploration(exploration, lexicon.values, entities.filter(entity => entity.alias !== 'dollars'))) return null;
     return { kind: 'explore', exploration };
   }
@@ -485,6 +505,30 @@ function validateModelPlan(
       (filters.from && filters.until && filters.from >= filters.until)) return null;
   const scope = answer.scope === 'new' || answer.scope === 'refine' ? answer.scope : undefined;
   return { kind: Object.keys(filters).length ? 'confirm' : 'analysis', filters, scope, analysis };
+}
+
+function requestedAmountRanking(text: string) {
+  // A reference to an outlier in an exclusion or a sensitivity check is not a new ranking request.
+  if (!/\b(?:find|show|give|identify|name|list|rank|point out|what (?:was|were|is|are)|which (?:was|were|is|are))\b[^.;!?]*\b(?:biggest|largest|smallest|most valuable|least valuable|top|bottom)\b/.test(text) ||
+      /\b(?:remov\w*|exclud\w*|without|drop|omit|cutoff|threshold|at least|at most)\b/.test(text)) return null;
+  const selection = dealSelection(text.replace(/\bsingle (?=(?:biggest|largest|smallest)\b)/g, 'one '), true);
+  return selection?.order === 'recent' ? null : selection;
+}
+
+function ensureAmountRanking(plan: ExplorationPlan, selection: NonNullable<ReturnType<typeof requestedAmountRanking>>) {
+  const ascending = selection.order === 'smallest';
+  const amountMetrics = ['revenue', 'minimum', 'maximum'] as const;
+  if (plan.queries.some(query => query.groupBy.length === 1 && query.groupBy[0] === 'deal' &&
+      amountMetrics.some(metric => query.sortBy === metric) && query.ascending === ascending &&
+      (query.limit ?? 10) >= selection.limit)) return plan;
+  const lists = plan.queries.filter(query => query.showDeals && !query.groupBy.length);
+  if (lists.length !== 1) return null;
+  const [list] = lists;
+  const sortBy = amountMetrics.find(metric => list.metrics.includes(metric)) ?? 'revenue';
+  if (!list.metrics.includes(sortBy) && list.metrics.length === 4) return null;
+  return { ...plan, queries: plan.queries.map(query => query === list ? { ...query, groupBy: ['deal'] as ['deal'],
+    metrics: list.metrics.includes(sortBy) ? list.metrics : [...list.metrics, sortBy],
+    sortBy, ascending, limit: selection.limit, showDeals: false } : query) };
 }
 
 function normalizeExploration(input: unknown) {

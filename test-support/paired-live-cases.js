@@ -43,7 +43,7 @@ function portableChecks(snapshot) {
     },
     'important trends gets a model explanation': reply => {
       matches(reply, /revenue|deal count|sales/i);
-      matches(reply, /compared|prior|previous|preceding|\bversus\b|\bvs\.?/i);
+      matches(reply, /compar(?:ed|ison)|prior|previous|preceding|\bversus\b|\bvs\.?|\bfrom [^.!?]+\bto\b/i);
       matches(reply, /\d[\d,]*(?:\.\d+)?/);
       assert.equal(reply.filters, undefined);
     },

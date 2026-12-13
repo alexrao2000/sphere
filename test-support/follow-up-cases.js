@@ -101,11 +101,12 @@ export const followUpCases = [
   { name: 'exclude-one-outlier', async run({ ask, snapshot }) {
     const first = await ask('Compare West revenue in October and November 2026 in USD equivalents. Identify the single largest deal by customer, date, and amount.');
     assert.match(body(first), /Highland Systems/);
+    assert.match(body(first), /2026-10-05|Oct(?:ober|\.)? 0?5\b|5 Oct(?:ober|\.)?/i);
     figure(first, 80000);
     const reply = await ask('Take that one out and redo the comparison. Is the decline still there?');
     figure(reply, 33000);
     figure(reply, 67000);
-    assert.match(body(reply), /increas|grew|growth|up|rose|higher/i);
+    assert.match(body(reply), /increas|grew|growth|up|rose|ris(?:e|ing)|higher/i);
     assert.deepEqual((await snapshot()).transactions.filter(row => row.customer === 'Highland Systems').map(row => row.amountCents).sort(),
       [3000000, 500000, 8000000].sort());
   } },

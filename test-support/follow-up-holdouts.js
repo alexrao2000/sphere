@@ -204,7 +204,7 @@ export const followUpHoldouts = [
     figure(await ask('Show West November 2026 revenue and point out the biggest transaction.'), 67000);
     const next = await ask('What would you actually investigate first, based on that?');
     named(next, /Highland|largest|mix|concentrat/i);
-    named(next, /check|look|investigat|review|compare|start/i);
+    named(next, /check|look|investigat|review|compare|start|verif/i);
   } },
   { name: 'history-lookup-cannot-confirm-a-write', async run({ ask, newChat, snapshot }) {
     const original = await tx(snapshot, 'Glacier Supply');

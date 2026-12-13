@@ -25,6 +25,7 @@ import { conversationTitle } from '../shared/chat-conversation.ts';
 import { matchesTransaction, transactionViewFilters, transactionViewUrl } from '../shared/filters.ts';
 import { continents } from '../shared/geography.ts';
 import { countriesWithRevenue, countryFor, markets } from '../shared/markets.ts';
+import { followUpSeed } from '../test-support/follow-up-cases.js';
 import { regions, scenario } from '../test-support/scenario.ts';
 
 const now = new Date('2026-12-10T18:00:00Z');
@@ -1478,6 +1479,64 @@ test('agent evaluation composes fresh sales analyses from bounded queries and ca
   assert.equal(called.length, 12);
 });
 
+test('agent evaluation carries transaction scope into buyer history and ranks deals by amount', async t => {
+  const filename = await freshPath(t);
+  const store = await openStore(filename);
+  await store.seed(followUpSeed());
+  await store.close();
+  const west = { field: 'region', operator: 'in', values: ['West'] };
+  const october = { from: '2026-10-01', until: '2026-11-01', terms: [west] };
+  const november = { from: '2026-11-01', until: '2026-12-01', terms: [west] };
+  const calls = [];
+  const app = await start(t, { filename, model: async request => {
+    if (request.schemaName === 'conversation_reply') return { status: 'sales_query' };
+    assert.equal(request.schemaName, 'sales_filters');
+    calls.push(request);
+    if (request.input.query.includes('never bought')) {
+      assert.equal(request.input.previousFilters.region, 'West');
+      return { action: 'explore', exploration: makeExploration([{
+        from: null, until: null, terms: [],
+        customerHistory: { before: '2026-11-01', status: 'first-time' },
+      }]) };
+    }
+    return { action: 'explore', exploration: makeExploration([
+      october, november, { ...october, until: november.until, showDeals: true, limit: 1 },
+    ]) };
+  } });
+  const scope = randomUUID();
+  const first = await app.ask(scope, 'What was the total revenue in West in November 2026?');
+  assert.equal(first.report.cents, 6_700_000);
+  const subset = await app.ask(scope, 'Of that, how much came from customers who had never bought anything before November 1?');
+  assert.match(subset.markdown, /USD 17,000\.00/);
+  assert.match(subset.markdown, /region West, November 2026/);
+  const compared = await app.ask(randomUUID(),
+    'Compare West revenue in October and November 2026 in USD equivalents. Identify the single largest deal by customer, date, and amount.');
+  assert.match(compared.markdown, /Highland Systems[^\n]*2026-10-05[^\n]*USD 80,000\.00/);
+  assert.doesNotMatch(compared.markdown, /Most Recent Deals/);
+  assert.equal(calls.length, 2);
+});
+
+test('agent evaluation repairs a sequential diagram when the user requests decision outcomes', async t => {
+  const card = (id, label) => ({ id, label, detail: null });
+  const link = (from, to) => ({ from, to, both: false });
+  const review = card('review', 'Review the change');
+  const approve = card('approve', 'Approve the change');
+  const decline = card('decline', 'Decline the change');
+  const title = 'Transaction Review';
+  const sequence = { title, rows: [[review], [approve], [decline]], links: [link('review', 'approve'), link('approve', 'decline')] };
+  const branches = { title, rows: [[review], [approve, decline]], links: [link('review', 'approve'), link('review', 'decline')] };
+  const app = await start(t, { model: async request => {
+    if (request.schemaName === 'sales_scenario') return scenario;
+    assert.equal(request.schemaName, 'conversation_reply');
+    if (request.recovery) assert.match(request.input.validationIssues.join(' '), /same decision card/i);
+    return { status: 'answer', message: 'Approval applies the proposed edit. Declining leaves the recorded transaction as it was.',
+      diagram: request.recovery ? branches : sequence };
+  } });
+  const reply = await app.ask(randomUUID(), 'Draw a diagram of how approving or declining a proposed transaction edit changes the outcome.');
+  assert.deepEqual(reply.diagram?.rows, branches.rows);
+  assert.deepEqual(reply.diagram?.links, branches.links);
+});
+
 test('agent evaluation supports local time buckets and guards the exploration row budget', async t => {
   const app = await start(t);
   const scope = randomUUID();
@@ -2307,7 +2366,8 @@ test('agent evaluation displays an inferred meaning and acknowledges a retractio
 test('agent evaluation keeps useful clarification and refusal feedback from both planning routes', async t => {
   const prompts = new Map([
     ['Parkside Council?', ['conversation_reply', 'needs_context', 'Are you adding a sale for Parkside Council or looking up their past sales?']],
-    ['Who invented the bow tie?', ['conversation_reply', 'out_of_scope', 'I can’t help with fashion history in Sphere. I work with recorded sales and transaction workflows.']],
+    ['Who invented the bow tie?', ['conversation_reply', 'out_of_scope', 'the bow tie']],
+    ['Who composed this opera?', ['conversation_reply', 'out_of_scope', 'Its composer was Ada Example. That is outside Sphere’s role.']],
     ['Think the sales data has something to tell us about the weird bucket?', ['sales_filters', 'clarify', 'Which region or group do you mean by the weird bucket?']],
     ['Can you design a sales logo?', ['sales_filters', 'out_of_scope', 'I can’t design a logo. Sphere works with recorded sales and transaction workflows.']],
   ]);
@@ -2321,7 +2381,11 @@ test('agent evaluation keeps useful clarification and refusal feedback from both
   for (const [prompt, [schemaName, status, text]] of prompts) {
     const reply = await app.ask(randomUUID(), prompt);
     assert.equal(requests.at(-1).schemaName, schemaName);
-    assert.equal(reply.message, text);
+    if (schemaName === 'conversation_reply' && status === 'out_of_scope') {
+      const subject = prompt.includes(text) ? text : prompt;
+      assert.equal(reply.message, `I can’t help with “${subject}” in Sphere. I work with recorded sales and transaction workflows.`);
+      assert.doesNotMatch(reply.message, /Ada Example/);
+    } else assert.equal(reply.message, text);
     assert.equal(reply.filters, undefined);
     assert.equal(reply.tool, undefined);
     if (status === 'out_of_scope') assert.equal(reply.reasonCode, 'out_of_scope');
