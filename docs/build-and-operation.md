@@ -6,7 +6,7 @@ Generate these files from the contracts in this directory. Names in a row are re
 
 | Directory | Files and responsibilities |
 | --- | --- |
-| Root | `README.md` explains the use cases, local startup, provider-free seeding, checks and a few example prompts. Add `.env.example`, `.gitignore`, `package.json`, `package-lock.json`, `tsconfig.json` and `playwright.config.js`. |
+| Root | `README.md` explains the use cases, local startup, provider-free seeding, checks and a few example prompts. Add `Makefile`, `.env.example`, `.gitignore`, `package.json`, `package-lock.json`, `tsconfig.json` and `playwright.config.js`. |
 | `shared/` | `money.ts`, `dates.ts`, `filters.ts`, `country-locations.ts`, `geography.ts`, `markets.ts` define the shared sales domain. `chart-data.ts`, `chart-note-context.ts`, `chat-conversation.ts`, `chat-files.ts`, and `chat-visual.ts` provide portable computation and validation. |
 | `public/` shell | `index.html`, `app.ts`, `styles.css`, `controls.css`, `resize-edges.css`, `ui.ts`, `icon.tsx`, `icon.png`, `tooltips.ts`, `tour.ts`. |
 | `public/` dashboard | `dashboard.ts`, `regions.tsx`, `globe.ts`, `earth-renderer.ts`, `atmosphere.ts`, `atmosphere.css`, `blue-marble.jpg`, `starfield.jpg`, `chart.tsx`, `chart-plots.tsx`, `chart-notes.ts`, `chart-zoom.ts`, `transaction-table.tsx`, `panel-layout.ts`, `panel-order.ts`, `item-order.ts`, `resize-edges.ts`, `searchable-select.tsx`, `select-options.ts`, `context-drag.ts`. |
@@ -64,7 +64,7 @@ iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABBklEQVR4nGNgQAOSah4JQLweiN8D8X8q
 | `traces:backfill -- <path>` | Replay eligible chat spans from a metadata JSONL trace file to a configured Langfuse project, skipping existing observations. |
 | `build:vercel` | Produce a static Build Output API v3 tree with a same-origin API proxy. |
 
-Default `SPHERE_HOST=127.0.0.1` and `PORT=4310`. `DATABASE_URL` is required. In the example use `postgresql://localhost:5432/sphere` and leave API secrets blank. In an empty local database run `npm ci`, copy the example env file, set the database URL, run `npm run db:migrate`, then configure a model or run `npm run db:seed-demo`, and start dev. The root README should link the local overview and direct transaction form. Ignore actual env files, `.data/`, traces, `.build/`, `.vercel/`, `node_modules/`, `.DS_Store`, `test-results/`, and `playwright-report/`.
+Default `SPHERE_HOST=127.0.0.1` and `PORT=4310`. `DATABASE_URL` is required. In the example use `postgresql://localhost:5432/sphere` and leave API secrets blank. For the default local database, run `createdb sphere` once, then `make setup` and `make dev`. Set `DATABASE_URL` in `.env` before setup if you use another database. Run `make help` for build, database, and evaluation targets. The npm scripts remain available for passing arguments directly. The root README should link the local overview and direct transaction form. Ignore actual env files, `.data/`, traces, `.build/`, `.vercel/`, `node_modules/`, `.DS_Store`, `test-results/`, and `playwright-report/`.
 
 ## Provider contract and budgets
 

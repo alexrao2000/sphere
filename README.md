@@ -40,19 +40,17 @@ Julie monitors **average deal size by region and currency**. The metric shows wh
 
 ## Run Locally
 
-Use Node.js 24 or later and a running PostgreSQL instance. The example URL expects a local database named `sphere`. Set `DATABASE_URL` in your local `.env` and add `OPENAI_API_KEY` to enable model-assisted replies.
+Use Node.js 24 or later, Make, and a running PostgreSQL instance. Create a local database named `sphere` once.
 
 ```sh
-npm ci
 createdb sphere
-cp .env.example .env
-# Edit .env before continuing.
-npm run db:migrate
-npm run db:seed-demo
-npm run dev
+make setup
+make dev
 ```
 
-Open [Sphere](http://127.0.0.1:4310). The fresh database starts with fictional sales and empty chat history. Julie’s local lookups work with the demo data. An authenticated Claude CLI is an alternative model provider. Set `MODEL_PROVIDER=claude-cli` in `.env`.
+Open [Sphere](http://127.0.0.1:4310). Setup installs dependencies, creates `.env` if needed, applies the schema, and loads fictional sales into the local database. A fresh database has empty chat history. For a custom PostgreSQL connection, set `DATABASE_URL` in `.env` before running setup. Add `OPENAI_API_KEY` for model-assisted replies, or set `MODEL_PROVIDER=claude-cli` to use a signed-in Claude CLI.
+
+Use `make run` to build and start without file watching. Run `make help` for the full target list.
 
 ## Technical Approach
 
@@ -61,7 +59,7 @@ Open [Sphere](http://127.0.0.1:4310). The fresh database starts with fictional s
 - **Agent.** Local rules handle clear requests. A configured model interprets less direct wording and proposes bounded plans. The server validates fields and calculates figures from recorded sales. A transaction write requires user approval.
 - **Trade-off.** One server and full snapshots make reconnects simple at demo scale. A larger deployment would benefit from incremental updates and authorization for each account.
 
-Run `npm run typecheck` and `npm test` to check types, build the browser bundle, and run the Node suite. To run the focused browser checks, install Chromium with `npx playwright install chromium` and run `npm run test:ui`. GitHub runs the type, build, and Node check automatically. The Playwright workflow is manual. [Repository specification](docs/README.md)
+Run `make check` to check types, build the browser bundle, and run the Node suite. For focused browser checks, run `make browser-install` once, then `make test-ui`. GitHub runs the type, build, and Node check automatically. The Playwright workflow is manual. [Repository specification](docs/README.md)
 
 ## Agent Evaluation
 
@@ -80,7 +78,7 @@ We run the same requests and sample data through two setups. **Julie** uses Sphe
 
 ![Total estimated model cost across 78 attempts per setup. Direct Luna cost $0.0508 and Julie cost $0.0380.](docs/benchmark-total-cost.png)
 
-Run `npm run eval:baseline` for the paired comparison. Run `npm run eval:live`, `npm run eval:followups`, and `npm run eval:browser` to check the application’s behavior separately. [Evaluation setup and methodology](docs/build-and-operation.md#direct-model-baseline)
+Run `make eval` for provider-free checks or `make eval-browser` for the browser suite. With model credentials configured, use `make eval-live` and `make eval-followups` to check Julie and `make eval-baseline` for the paired comparison. [Evaluation setup and methodology](docs/build-and-operation.md#direct-model-baseline)
 
 ## Assumptions and Limitations
 
