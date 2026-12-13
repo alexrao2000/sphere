@@ -183,10 +183,8 @@ function validLookup(value: unknown): value is Lookup {
     validIndex(lookup.before) && validIndex(lookup.messageIndex) && validIndex(lookup.offset);
 }
 
-export function modelWithConversation(model: Model | null | undefined, access: ReturnType<typeof conversationAccess> | null | undefined, telemetry: Telemetry): Model | null | undefined {
-  if (!model || !access) return model;
-  const scopes = access.canReadOtherChats ? ['this_chat', 'saved_chats'] : ['this_chat'];
-  const lookupSchema = {
+export function historyLookupSchema(scopes: Lookup['scope'][]) {
+  return {
     type: ['object', 'null'], additionalProperties: false, required: ['scope', 'query', 'conversationId', 'before', 'messageIndex', 'offset'],
     properties: {
       scope: { type: 'string', enum: scopes }, query: { type: 'string', description: 'Short search terms or an empty string to read a page.' },
@@ -196,6 +194,12 @@ export function modelWithConversation(model: Model | null | undefined, access: R
       offset: { type: ['integer', 'null'], description: 'Use nextOffset to continue reading that message.' },
     },
   };
+}
+
+export function modelWithConversation(model: Model | null | undefined, access: ReturnType<typeof conversationAccess> | null | undefined, telemetry: Telemetry): Model | null | undefined {
+  if (!model || !access) return model;
+  const scopes: Lookup['scope'][] = access.canReadOtherChats ? ['this_chat', 'saved_chats'] : ['this_chat'];
+  const lookupSchema = historyLookupSchema(scopes);
   const results: Array<Awaited<ReturnType<typeof access.lookup>> | { status: string }> = [];
   const seen = new Set<string>();
   let recent: ReturnType<typeof recentPage> | undefined;

@@ -17,6 +17,7 @@
     "pretest": "npm run build",
     "test": "node --test",
     "eval:live": "node --env-file-if-exists=.env scripts/live-agent-regression.js",
+    "eval:baseline": "node --env-file-if-exists=.env scripts/compare-agent-baseline.js",
     "eval:followups": "node --env-file-if-exists=.env scripts/live-follow-up-regression.js",
     "traces:backfill": "node --env-file-if-exists=.env scripts/backfill-chat-traces.ts",
     "eval:langfuse": "node --env-file-if-exists=.env scripts/backend-regression.ts",

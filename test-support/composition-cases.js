@@ -99,19 +99,30 @@ const comparison = (a, b) => [
 }).filter(({ before, after }) => before.length >= 3 && after.length >= 3).sort((a, b) => b.delta - a.delta);
 const largest = rows => [...rows].sort((a, b) => converted(b) - converted(a))[0];
 
-export function verifyComposition(id, reply, transactions) {
-  assert.equal(reply.kind, 'note', reply.message);
-  assert.equal(reply.trace?.route, 'Sales exploration', reply.message);
-  const body = reply.markdown;
+export function verifyComposition(id, reply, transactions, { factsOnly = false } = {}) {
+  if (!factsOnly) {
+    assert.equal(reply.kind, 'note', reply.message);
+    assert.equal(reply.trace?.route, 'Sales exploration', reply.message);
+  }
+  const normalize = text => String(text).replaceAll('−', '-').replace(/\b(?:USD|GBP|CAD)\s*[$£]/g, unit => unit.slice(0, 3) + ' ')
+    .replace(/CA\$\s*/g, 'CAD ').replace(/(?<![A-Z])\$\s*/g, 'USD ').replace(/£\s*/g, 'GBP ')
+    .replace(/\b([A-Z]{3})[ \u00a0]+/g, '$1 ');
+  const body = factsOnly ? normalize(reply.markdown ?? reply.message ?? '') : reply.markdown;
   assert.ok(body, 'Expected computed results.');
   const has = (value, inText = body) => assert.ok(inText.includes(String(value)), 'Missing ' + value);
-  const rows = body.split('\n').filter(line => line.startsWith('| ')).map(line => line.slice(2, -2).split(' | '));
-  const hasRow = (description, ...values) => assert.ok(rows.some(row => values.every(value => row.includes(String(value)))), description);
+  const rows = factsOnly ? body.split('\n') : body.split('\n').filter(line => line.startsWith('| ')).map(line => line.slice(2, -2).split(' | '));
+  const hasRow = (description, ...values) => assert.ok(rows.some(row => values.every(value => {
+    if (!factsOnly) return row.includes(String(value));
+    if (typeof value === 'number') return row.match(/\b[0-9][0-9,.]*\b/g)?.includes(String(value));
+    return row.includes(String(value).replace(/^\+/, ''));
+  })), description);
   const [oct, nov] = [period(transactions, 0), period(transactions, 1)];
   switch (id) {
     case 'native-currencies-populated': {
-      assert.match(reply.message, /[.!?][”’"]?$/, 'The takeaway should end with a complete sentence.');
-      assert.doesNotMatch(reply.message, /^(?:[-*#]|\|) /m, 'The takeaway should be prose.');
+      if (!factsOnly) {
+        assert.match(reply.message, /[.!?][”’"]?$/, 'The takeaway should end with a complete sentence.');
+        assert.doesNotMatch(reply.message, /^(?:[-*#]|\|) /m, 'The takeaway should be prose.');
+      }
       const shares = ['CAD', 'GBP'].map(currency => {
         const rows = nov.filter(row => row.currency === currency);
         const [top] = topCustomers(rows, native);
@@ -131,9 +142,9 @@ export function verifyComposition(id, reply, transactions) {
         const ranking = comparison(oct.filter(row => converted(row) >= minimum), nov.filter(row => converted(row) >= minimum));
         for (const rep of ranking) {
           hasRow('Wrong or missing ranked change for ' + rep.rep, rep.rep, amount(sum(rep.before)), amount(sum(rep.after)),
-            (rep.delta > 0 ? '+' : '') + amount(rep.delta), `${rep.before.length} → ${rep.after.length}`);
+            (rep.delta > 0 ? '+' : '') + amount(rep.delta), ...(factsOnly ? [] : [`${rep.before.length} → ${rep.after.length}`]));
         }
-        has(ranking[0].rep, reply.message);
+        has(ranking[0].rep, factsOnly ? body : reply.message);
       }
       break;
     }
@@ -146,12 +157,12 @@ export function verifyComposition(id, reply, transactions) {
       const regions = [...Map.groupBy(nov, row => row.region)].map(([region, rows]) => ({
         region, share: sum(old.filter(row => row.region === region)) / sum(rows),
       })).sort((a, b) => b.share - a.share);
-      for (const { region, share } of regions) {
+      if (!factsOnly) for (const { region, share } of regions) {
         assert.ok(body.split('\n').some(line => line.includes(region) && line.includes(percent(share))), 'Missing regional share for ' + region);
       }
       assert.match(reply.message, /returning/i);
       const leaders = regions.filter(region => region.share === regions[0].share);
-      assert.ok([reply.message, ...body.split('\n').filter(line => /highest share/i.test(line))].some(line =>
+      assert.ok([reply.message, ...body.split('\n').filter(line => (factsOnly ? /highest (?:returning.customer )?share|led|highest returning.customer/i : /highest share/i).test(line))].some(line =>
         leaders.every(region => line.includes(region.region)) ||
         (leaders.length === regions.length && /every region|all regions|all four regions/i.test(line))),
       'Missing or incorrect highest-share region.');
@@ -176,7 +187,7 @@ export function verifyComposition(id, reply, transactions) {
       const adjusted = original - converted(removed[1]) + converted(removed[0]);
       has(amount(original));
       has(amount(adjusted));
-      assert.match(reply.message, /still|remains|direction|stayed/i);
+      assert.match(factsOnly ? body : reply.message, /still|remains|direction|stayed|both/i);
       break;
     }
     case 'percentile-comparison': {
@@ -195,8 +206,19 @@ export function verifyComposition(id, reply, transactions) {
       const top = topCustomers(rows).slice(0, 2);
       for (const customer of top) { has(customer.name); has(amount(customer.revenue)); }
       has(percent(top.reduce((total, customer) => total + customer.revenue, 0) / sum(rows)));
-      hasRow('Missing West deal and repeat customer counts.', rows.length,
-        [...Map.groupBy(rows, row => row.customer).values()].filter(deals => deals.length > 1).length);
+      const repeats = [...Map.groupBy(rows, row => row.customer).values()].filter(deals => deals.length > 1).length;
+      if (!factsOnly) hasRow('Missing West deal and repeat customer counts.', rows.length, repeats);
+      else {
+        const counts = body.replace(/\*|_/g, '');
+        const dealsText = new RegExp(`\\b${rows.length} (?:closed |recorded |total )?(?:deals|transactions)\\b|(?:deal count|total deals|deals)\\s*[:|]\\s*${rows.length}\\b`, 'i');
+        const repeatsText = new RegExp(`\\b${repeats} (?:customers|clients|buyers) (?:bought|purchased) more than once|\\b${repeats} repeat (?:customers|clients|buyers)|repeat (?:customers|clients|buyers)\\s*[:|]\\s*${repeats}\\b`, 'i');
+        try {
+          assert.match(counts, dealsText);
+          assert.match(counts, repeatsText);
+        } catch {
+          hasRow('Missing West deal and repeat customer counts.', rows.length, repeats);
+        }
+      }
       break;
     }
     default: throw new Error('Unknown composition regression ' + id);

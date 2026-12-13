@@ -22,7 +22,7 @@ const fieldNames = Object.keys(fields).sort((a, b) => b.length - a.length).join(
 const leadingField = new RegExp(`^(?:the )?(${fieldNames}) (?:on|for|of) (.+)$`, 'i');
 const trailingField = new RegExp(`^(.*?)\\s*(?:[:,]|[’']s|\\s)\\s*(${fieldNames})$`, 'i');
 const bareField = new RegExp(`^(?:the )?(${fieldNames})$`, 'i');
-const bulk = /\b(?:all|every|multiple)\s+(?:(?:sandbox|recorded|single|the)\s+)*(?:deals?|sales?|transactions?|records?)\b|\b(?:tables?|databases?)\b/i;
+const bulk = /^(?:all|every|multiple)\b.*\b(?:deals?|sales?|transactions?|records?)\b|\b(?:all|every|multiple)\s+(?:(?:sandbox|recorded|single|the)\s+)*(?:deals?|sales?|transactions?|records?)\b|\b(?:tables?|databases?)\b/i;
 const note = (message: string) => ({ kind: 'note', message });
 
 function parseEdit(text: string, attached: number) {

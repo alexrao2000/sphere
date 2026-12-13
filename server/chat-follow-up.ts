@@ -104,7 +104,7 @@ const schema = {
     },
   },
 };
-const diagramSchema = {
+export const diagramSchema = {
   type: ['object', 'null'], additionalProperties: false, required: ['title', 'rows', 'links'],
   properties: {
     title: { type: 'string' },

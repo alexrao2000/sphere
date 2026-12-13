@@ -60,6 +60,7 @@ iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABBklEQVR4nGNgQAOSah4JQLweiN8D8X8q
 | `typecheck`, `test`, `eval` | Run tsc without emission, build via pretest and run Node tests, or select Node agent evaluation by name. |
 | `test:ui`, `eval:browser` | Run Playwright cases tagged `@ui-regression`, or run the full browser suite with optional `.env`. |
 | `eval:live`, `eval:followups`, `eval:langfuse` | Run one-shot live-provider checks, multi-turn live-provider checks, or the local backend suite with Langfuse reporting. Require configured credentials for the respective live/export workflows. |
+| `eval:baseline` | Compare Julie with native model tool calling on the same synthetic cases. Accepts an optional case-name pattern. |
 | `traces:backfill -- <path>` | Replay eligible chat spans from a metadata JSONL trace file to a configured Langfuse project, skipping existing observations. |
 | `build:vercel` | Produce a static Build Output API v3 tree with a same-origin API proxy. |
 
@@ -89,3 +90,16 @@ Enable Langfuse forwarding with both `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_
 - `ui-regression.yml` is manual. Install Chromium with system dependencies and run `npm run test:ui` in a ten-minute job. Playwright uses one worker and a disposable fixture server.
 - `vercel-preview.yml` is manual and serialized. Build with an explicit origin-only HTTPS `SPHERE_API_ORIGIN`, validate the backend snapshot has a transactions array, deploy the prebuilt output with credentials from the preview environment, validate the HTTPS preview URL and add it to the job summary. Use the Vercel CLI pinned at 50.32.5. This workflow targets a preview environment with a separately running Node service and its own PostgreSQL database.
 - The preview builder emits `.vercel/output/config.json` version 3 and `static/` with the shell and the static allowlist from `server/web-files.ts`. Route `/api/*` to the configured backend, apply static security headers, rewrite the three page paths to the shell for GET/HEAD, then serve static files. The normal Node entry serves both browser and API directly.
+
+
+## Direct Model Baseline
+
+Run `npm run eval:baseline` with the OpenAI settings used for live evaluations. Filter by case name or group with `npm run eval:baseline -- 'memory|cross-chat'`. Set `SPHERE_BASELINE_EFFORT=low` or `high` to compare the same tasks at a different effort. Set `SPHERE_BASELINE_PARALLEL=1` for serial case timing, or use the default of two cases at a time. The two arms of each case run together.
+
+Both arms request Luna with the same effort and output allowance. Every case gets fresh in-memory databases seeded with identical sales for both arms. Both windows of a rolling sales comparison contain deals. The runner shares a bounded provider budget across the cases. The direct arm can make up to ten model calls per turn. The comparison uses synthetic data and sends no traces to the app's telemetry destination.
+
+Julie uses the chat API with real saved threads and browser cookies. The direct arm chooses native function calls and uses the same sales calculations, draft validation, transaction store, and scoped history reader. Its write tool requires an exact review and a later explicit confirmation. Its alias tool validates the user's correction against the catalog and saves it only for that browser. A new chat starts a fresh model conversation in either arm.
+
+The paired suite includes all prompts from `eval:live` and all cases from `eval:followups`, plus the additional baseline cases, including scoped memory and cross-chat retrieval. The seven composition prompts are shared between the live and paired runners. Some cases use a common rubric for reply content, calculations, or verified state because the portable comparison does not require Julie’s specific routes, timing, or response fields. Run the original live suites to check those application contracts and `npm test` and `npm run eval:browser` for deterministic and browser regressions.
+
+Each JSON line reports the case's check results, turn timings, provider calls, token counts, and cost when the provider reports it. Turn timing starts after test setup and ends when the reply arrives. For Julie, the output includes the duration of each provider stage. A final line reports pass counts and cases only one arm passed. Set `SPHERE_BASELINE_SHOW_REPLIES=1` to include synthetic replies for diagnosis. Repeat live comparisons before treating small differences as stable.
