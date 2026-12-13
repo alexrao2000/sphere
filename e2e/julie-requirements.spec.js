@@ -535,7 +535,11 @@ test('Julie reads a short client reply against a restored blank transaction form
   await expect(customer).toHaveValue('');
   const input = page.getByRole('textbox', { name: 'Ask about your sales' });
   await input.fill("It's for Northlake Port Authority.");
+  const reply = page.waitForResponse(response => new URL(response.url()).pathname === '/api/chat' && response.request().method() === 'POST');
   await input.press('Enter');
+  const frames = await (await reply).text();
+  const done = frames.split('\n\n').find(frame => frame.startsWith('event: done\n'));
+  expect(done, frames.slice(-1200)).toContain('"customer":"Northlake Port Authority"');
   await expect(customer).toHaveValue('Northlake Port Authority');
   await expect(page.getByRole('log').getByText(/What was the amount\?/)).toBeVisible();
   await expect(form).toHaveCount(1);

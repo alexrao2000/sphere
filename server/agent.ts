@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { asksForDiagram } from '../shared/chat-visual.ts';
 import { runExploration, validateExploration, type ExplorationPlan } from './exploration.ts';
 import { remainingExploration, type DisplayedGroups } from './exploration-intent.ts';
 import { boundedChatModel, ModelBudgetError } from './model-budget.ts';
@@ -9,8 +10,8 @@ import { answerInsight } from './insight-answer.ts';
 import { splitSupportedRequest } from './request-boundary.ts';
 import { noTelemetry, type Telemetry, type TraceRecorder } from './telemetry/index.ts';
 import { answerFiles } from './file-answer.ts';
-import { answerFollowUp, asksAboutAssistant, followUpContext, referencesReply } from './chat-follow-up.ts';
-import { featureHelp, transactionFormTopic } from './sphere-guide.ts';
+import { answerFollowUp, asksAboutAnalysisMethod, asksAboutAssistant, asksForElaboration, diagramSubjectTopic, followUpContext, referencesReply } from './chat-follow-up.ts';
+import { asksAboutTransactionWorkflow, featureHelp, transactionFormTopic } from './sphere-guide.ts';
 import { draftCountry, draftRegion, presentTransactionDraft, requestsDraftReview, requestsTransactionForm, reviewTransactionDraft, transactionDraftHelp, transactionFormReply, transactionFormTool, type TransactionDraft, type PendingLocation, type LocationProposal } from './transaction-draft.ts';
 import { answerSalesAnalysis, trendWithFreshness } from './sales-analysis.ts';
 import { runSalesAssessment } from './sales-assessment.ts';
@@ -42,12 +43,12 @@ type Catalog = Awaited<ReturnType<Store['catalog']>>;
 type Location = ReturnType<typeof draftCountry>;
 type DraftResult = ReturnType<typeof reviewTransactionDraft> & { location?: Location };
 type Recent = NonNullable<ReturnType<typeof followUpContext>>;
-type RestoreResult = (id: string) => Promise<ReturnType<typeof followUpContext>>;
+type RestoreResult = (id?: string) => Promise<ReturnType<typeof followUpContext>>;
 type AnswerOptions = {
   replyTo?: string | null; files?: ChatFile[]; readOnly?: boolean; relatedContext?: string;
   draft?: TransactionDraft; restoreResult?: RestoreResult | null; canReadOtherChats?: boolean;
 };
-type AgentTrace = { route: string; reason: string; id?: string; durationMs?: number; steps?: string[] };
+type AgentTrace = { route: string; reason: string; id?: string; durationMs?: number; steps?: string[]; approach?: string };
 export type AgentReply = Omit<HistoryEntry, 'kind' | 'message' | 'trace' | 'report'> & {
   kind: string; message: string; trace?: AgentTrace; report?: HistoryReport & { dealCount?: number };
   confidence?: string; learned?: LearnedAlias | null; listTransactions?: boolean; dealOrder?: string;
@@ -139,10 +140,10 @@ function reportActivity(reports: NonNullable<AgentReply['report']>[], filters: T
       : `Selected the ${deals.length} most recent by transaction date.`)].filter(value => typeof value === 'string');
 }
 
-export function createAgent({ store, model: provider, clock, telemetry = noTelemetry }: {
-  store: Store; model?: Model | null; clock: () => Date; telemetry?: Telemetry;
+export function createAgent({ store, model: provider, clock, telemetry = noTelemetry, modelCallsPerMinute }: {
+  store: Store; model?: Model | null; clock: () => Date; telemetry?: Telemetry; modelCallsPerMinute?: number;
 }) {
-  const chatModel = provider && boundedChatModel(provider);
+  const chatModel = provider && boundedChatModel(provider, modelCallsPerMinute);
   const active = new Set<string>();
 
   function resolved(turn: Turn, learned?: LearnedAlias | null, question?: string, previousExploration?: ExplorationPlan): Promise<AgentReply> {
@@ -263,6 +264,8 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
       if (insight) return insight;
     }
     const conversationContext = !replyTo ? await store.replyContext<Recent>(`${turnScope}:conversation-reply`) : null;
+    const wantsDiagram = asksForDiagram(message) || conversationContext?.topic === diagramSubjectTopic;
+    const wantsProcessExplanation = wantsDiagram || asksAboutTransactionWorkflow(message) || asksAboutAnalysisMethod(message);
     if (!replyTo && asksAboutAssistant(normalized)) {
       if (!model) return { kind: 'note', topic: 'identity', message: assistantIntroduction };
       const identity = await answerFollowUp(model, message, conversationContext, { telemetry });
@@ -274,7 +277,7 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
     const pendingCountry = pendingRegion ? undefined : pendingLocation;
     if (!draft && pendingLocation) await store.rememberReply(draftScope, null);
     const lookingForHistoryControls = /^(?:please )?(?:how|where) (?:can|do) (?:i|we) (?:find|open|view|access|revisit|see)\b/.test(normalized);
-    const help = !replyTo && (!canReadOtherChats || lookingForHistoryControls) && featureHelp(message);
+    const help = !replyTo && !wantsProcessExplanation && (!canReadOtherChats || lookingForHistoryControls) && featureHelp(message);
     const draftGuide = draft && help && transactionFormTopic.test(normalized);
     if (!replyTo && draft && (asksForHelp(message) || (draftGuide && !model))) {
       return transactionDraftHelp(draft, pendingLocation);
@@ -282,6 +285,7 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
     if (help && !draftGuide) return withTrace({ kind: 'note', message: help.replaceAll('**', ''), markdown: help },
       'Sphere guide', 'Answered from Sphere’s built-in feature guide.', ['Looked up how this Sphere feature works.']);
     const recent = !replyTo ? await store.replyContext<Recent>(turnScope) : null;
+    const elaboratesReply = !draft && asksForElaboration(message) && Boolean(conversationContext || recent);
     async function salesOverview() {
       const turn: Turn = { id: randomUUID(), filters: {}, bindings: {}, modelInterpreted: true,
         analysis: { kind: 'trend', metric: 'revenue', noteworthy: true, freshOverview: true, since: recent?.salesObservedAt } };
@@ -330,7 +334,7 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
       };
       if (location && (location.standalone || !model)) return updateDraft(reviewDraft());
       if (model) {
-        const followUp = await answerFollowUp(model, message, recent, {
+        const followUp = await answerFollowUp(model, message, wantsDiagram ? conversationContext ?? recent : recent, {
           allowHandoff: true, draft, reps: catalog.reps.map(rep => rep.name), pendingCountry, pendingRegion,
           draftExchange: await store.replyContext(`${turnScope}:draft-reply`), reviewDraft, telemetry,
         });
@@ -341,7 +345,7 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
         plannedSalesQuery = followUp.handoff === 'sales_query';
       }
     }
-    if (!replyTo && !readOnly && !draft && requestsTransactionForm(message)) {
+    if (!replyTo && !readOnly && !draft && !wantsProcessExplanation && requestsTransactionForm(message)) {
       return runTool(transactionFormTool, () => openDraft(location => routeFormRequest(model, message, catalog, location)));
     }
     const prior = previous?.confirm || previous?.pending ? previous.prior ?? null : previous;
@@ -422,7 +426,7 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
     const comparesQuotedResult = Boolean(quoted?.answer);
     const parsed = await telemetry.run('agent.interpret', record => {
       const result = localIntent(message, lexicon, now, prior, scopeMode, relatedContext);
-      const interpretation = historyRequest || comparesQuotedResult ? { ...result, needsModel: true,
+      const interpretation = historyRequest || comparesQuotedResult || wantsProcessExplanation || elaboratesReply ? { ...result, needsModel: true,
         wantsExploration: comparesQuotedResult || result.wantsExploration, issue: undefined,
         ...(parsedDateHint && { dates: parsedDateHint }) } : result;
       record({ route: interpretation.issue ? 'limit' : interpretation.needsModel ? 'model' : interpretation.exploration ? 'exploration' : interpretation.analysis?.kind ?? 'transactions' });
@@ -443,11 +447,15 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
       const asksForInvestigation = /\b(?:investigate|look into|recommend(?:ation)?|what (?:should|would) (?:i|we|you) check)\b/.test(normalized);
       const newSalesScope = parsed.matches?.length || parsed.analysis || parsed.metrics?.length ||
         Object.keys(parsed.dates ?? {}).length || Object.keys(parsed.amount ?? {}).length;
-      let salesIntent = comparesQuotedResult || plannedSalesQuery || newSalesScope || isSalesRequest(normalized) ||
+      let salesIntent = comparesQuotedResult || plannedSalesQuery || parsed.wantsVisual || newSalesScope || isSalesRequest(normalized) ||
         relatedContext || (prior && scopeMode === 'refine');
-      if (!replyTo && model && !draft && !comparesQuotedResult &&
-          (historyRequest || (!newSalesScope && (!salesIntent || (recent && referencesReply.test(normalized)))))) {
-        const anchor = conversationContext?.topic === 'identity' ? conversationContext : recent ?? conversationContext;
+      let diagramContext: Recent | null | undefined;
+      if (!replyTo && (model || wantsDiagram) && !draft && !comparesQuotedResult &&
+          (historyRequest || wantsProcessExplanation || elaboratesReply || (!parsed.wantsVisual && !newSalesScope && (!salesIntent || (recent && referencesReply.test(normalized)))))) {
+        if (wantsDiagram) diagramContext = conversationContext ?? await restoreResult?.() ?? previousResult;
+        const anchor = wantsDiagram ? diagramContext ?? null
+          : conversationContext && (elaboratesReply || conversationContext.topic === 'identity')
+            ? conversationContext : recent ?? conversationContext;
         const followUp = await answerFollowUp(model, message, anchor, {
           allowHandoff: true, previousResult: previousResult !== anchor ? previousResult : null,
           lastExchange: conversationContext !== anchor ? conversationContext : null, parsedDateHint, telemetry,
@@ -464,11 +472,18 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
         await remember(turnScope, turn);
         return clarify(turn, ambiguous);
       }
+      const incompleteAnalysis = (reasonCode = 'analysis_incomplete') => withTrace({
+        kind: 'clarify', confidence: 'Low', reasonCode, message: wantsDiagram
+          ? 'I couldn’t put together the data needed for that diagram.'
+          : 'I couldn’t complete that sales request.',
+      }, 'Model interpretation', 'The analysis did not produce a validated result.');
       if (model) {
         try {
           const analyticalFollowUp = asksForInvestigation && previousResult && !draft;
           const intent = await modelIntent(model, message, lexicon, now,
-            analyticalFollowUp ? { ...parsed, wantsExploration: true } : parsed, previous, telemetry, previousResult);
+            wantsDiagram ? { ...parsed, wantsExploration: true, wantsVisual: true }
+              : analyticalFollowUp ? { ...parsed, wantsExploration: true } : parsed,
+            previous, telemetry, diagramContext?.topic === diagramSubjectTopic ? previousResult : diagramContext ?? previousResult);
           if (intent?.kind === 'clarify') return error(intent.feedback, 'Model interpretation', 'Asked for a detail needed to plan the sales request.');
           if (intent?.kind === 'out_of_scope') {
             return withTrace({ kind: 'note', message: intent.feedback, reasonCode: 'out_of_scope' },
@@ -507,22 +522,16 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
               message: 'Is that right?', choices: ['Apply', 'Cancel'],
             }, 'Model interpretation', 'The proposed filters passed validation. Model interpretations always require your approval.');
           }
-          return error(parsed.analysis ? 'I couldn’t resolve the scope of that analysis. Which customer, rep, region, or date range did you mean?'
-            : parsed.wantsExploration ? 'I couldn’t turn that wording into a reliable sales analysis. Try naming the groups, period, or measure you want to compare.'
-              : 'I couldn’t identify the sales records you meant. Which client, rep, territory, or date range should I use?',
-            'Model interpretation', 'The model did not return a validated sales plan.');
+          return incompleteAnalysis();
         } catch (error) {
           if (error instanceof ModelSpendLimitError) throw error;
           if (error instanceof ModelBudgetError) return withTrace({
-            kind: 'note', reasonCode: 'model_busy', message: 'I’m busy right now. Try this analysis again shortly.',
+            kind: 'note', reasonCode: 'model_busy', message: wantsDiagram ? 'I’m busy right now. Try asking for the diagram again shortly.' : 'I’m busy right now. Try this analysis again shortly.',
           }, 'Model interpretation', 'The analysis could not start yet.');
-          return withTrace({ kind: 'note', message: 'I couldn’t complete that analysis. You can retry or ask for a standard sales summary.',
-            reasonCode: 'model_unavailable' }, 'Model interpretation', 'The analysis did not complete.');
+          return incompleteAnalysis('model_unavailable');
         }
       }
-      return error(parsed.analysis ? 'I couldn’t resolve the scope of that analysis. Which customer, rep, region, or date range did you mean?'
-        : parsed.wantsExploration ? 'This combination needs a configured sales planner. I can still show standard sales trends, rankings, or matching deals.'
-          : 'Are you looking up a recorded sale, starting a new transaction, or asking for a sales analysis?');
+      return incompleteAnalysis('model_unavailable');
     }
 
     const local: ScopedQuery = { ...parsed, filters: parsed.filters ?? {}, bindings: parsed.bindings ?? {} };

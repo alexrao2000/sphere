@@ -1,10 +1,11 @@
 import { matchesTransaction, transactionViewUrl, type TransactionFilters } from '../shared/filters.ts';
 import { countryFor, continentFor } from '../shared/markets.ts';
-import { usdCents, type Transaction } from '../shared/money.ts';
+import { rates, usdCents, type Currency, type Transaction } from '../shared/money.ts';
 import { isIsoDay, isoDay, utcWeekStart } from '../shared/dates.ts';
 import { salesDisplayedGroups, salesEvidence, salesExecutionIssues, salesExploration, salesOpening } from './sales-explanation.ts';
 import { relatedSalesObservation } from './sales-observation.ts';
 import { asksForRemainingGroups } from './query-scope.ts';
+import { chatVisualKinds, type ChatVisual, type ChatVisualKind, type ChatVisualPoint } from '../shared/chat-visual.ts';
 
 import type { openStore } from './store.ts';
 import type { TraceRecorder } from './telemetry/index.ts';
@@ -25,7 +26,9 @@ export type ExplorationQuery = {
 };
 export type ExplorationReference = { query: number; row: number | string | null; metric: ExplorationMetric };
 export type ExplorationCalculation = { operation: (typeof operations)[number]; left: ExplorationReference; right: ExplorationReference };
-export type ExplorationPlan = { currency: string | null; summarize?: boolean | null; queries: ExplorationQuery[]; calculations: ExplorationCalculation[] };
+type ExplorationVisual = { kind: ChatVisualKind; query: number | null; metric: ExplorationMetric };
+export type ExplorationPlan = { currency: string | null; summarize?: boolean | null; visual?: ExplorationVisual | null;
+  queries: ExplorationQuery[]; calculations: ExplorationCalculation[] };
 export type ExplorationCatalog = Record<ExplorationField, string[]>;
 type Store = Pick<ReturnType<typeof openStore>, 'explorationRows'>;
 type Cohort = { query: ExplorationQuery; scope: string; parts: string[]; unit: string | null };
@@ -57,6 +60,11 @@ const measures = {
 };
 const monetary = new Set<ExplorationMetric>(['revenue', 'average', 'median', 'p90', 'minimum', 'maximum']);
 const metrics = Object.keys(measures) as ExplorationMetric[];
+const timeDimensions = ['day', 'week', 'month', 'quarter', 'year'] as const;
+export function requestsSalesVisual(text: string) {
+  return /\b(?:visuali[sz]e|plot|graph|chart|diagram|visuali[sz]ation)\b/i.test(text) &&
+    !/\b(?:chart notes?|what (?:is|does) (?:this|that|the) chart)\b/i.test(text);
+}
 const operations = ['share', 'change', 'difference', 'ratio', 'sum', 'group_change', 'group_delta', 'group_share', 'group_membership', 'revenue_drivers'] as const;
 const calculationActivity: Record<Exclude<(typeof operations)[number], 'group_change' | 'group_delta'>, string> = {
   share: 'Calculated the share of the total',
@@ -90,10 +98,12 @@ const querySchema = object({
   groupBy: many(oneOf(dimensions)), metrics: many(oneOf(metrics)), minDeals: nullable('integer'), minDealsBy: oneOf(['region'], true),
   sortBy: oneOf(metrics, true), ascending: { type: 'boolean' }, limit: nullable('integer'), showDeals: { type: 'boolean' },
 });
+const visualSchema = object({ kind: oneOf(chatVisualKinds), query: nullable('integer'), metric: oneOf(metrics) });
 const referenceSchema = object({ query: { type: 'integer' }, row: { type: ['integer', 'string', 'null'] }, metric: oneOf(metrics) });
 export const explorationSchema = {
   ...object({
     currency: oneOf(['USD', 'EUR', 'GBP', 'CAD'], true), summarize: nullable('boolean'),
+    visual: { ...visualSchema, type: ['object', 'null'] },
     queries: many(querySchema),
     calculations: many(object({ operation: oneOf(operations), left: referenceSchema, right: referenceSchema })),
   }),
@@ -111,6 +121,7 @@ export const explorationInstructions = [
   'share divides left by right as a percent, difference subtracts right from left, ratio divides, and sum adds. change computes percentage change. For changes over time put the later query on the left. group_change ranks by percent change; group_delta ranks by signed change in the metric’s units and reports both values. Both grouped operations require null rows. Set minDeals on both compared queries when the minimum applies in both periods. With minDealsBy null, minDeals applies to each group, including each rep when grouping by rep. Set minDealsBy region only when eligibility applies per region before grouping. revenue_drivers separates deal count and average deal size effects.',
   'Use group_membership to explain who entered or left a ranked list and why. Include both ranked queries, with the current ranking on the left, original on the right, matching dimensions and ranked measure, null row references, and each list’s original limit, scope, sort and cutoff. This operation distinguishes groups with no qualifying deals from those that were outranked.',
   'Set summarize true for a conclusion or comparison across multiple results. All calculated facts are retained in the answer. Use false or null for a simple lookup or single calculation.',
+  'Offer a visual when requested or when it clarifies a trend, comparison, or hierarchy. Select visual.kind, visual.metric from the chosen query metrics, and visual.query using the zero-based query index. Use line for one chronological grouping (day, week, month, quarter, or year), bar for categorical comparisons, and tree for nested groups with exactly two grouping fields. Use bar with query null to compare multiple cohort totals of the same measure and currency basis. Use null for visual if the results do not benefit from it. Never supply chart values yourself.',
   'Follow-ups change only the requested parts of the previous plan. A conditional fallback may inherit scope. Return typed query data only.',
 ];
 
@@ -168,15 +179,27 @@ function validQuery(query: ExplorationQuery, catalog: ExplorationCatalog, curren
     (query.limit === null || (validBound(query.limit, groupLimit) && query.limit > 0));
 }
 
+function validVisualPlan(visual: ExplorationVisual, queries: ExplorationQuery[], currency: string | null) {
+  if (!hasShape(visual, visualSchema) || !chatVisualKinds.includes(visual.kind) || !metrics.includes(visual.metric)) return false;
+  if (visual.query === null) return visual.kind === 'bar' && queries.length > 1 && queries.every(query =>
+    query.metrics.includes(visual.metric) && (!monetary.has(visual.metric) || effectiveCurrency(query, currency) === effectiveCurrency(queries[0], currency)));
+  const query = Number.isInteger(visual.query) ? queries[visual.query] : undefined;
+  if (!query || !query.metrics.includes(visual.metric) || !query.groupBy.length || query.groupBy.includes('deal')) return false;
+  if (visual.kind === 'tree') return query.groupBy.length === 2;
+  if (visual.kind === 'line') return query.groupBy.length === 1 && timeDimensions.some(field => field === query.groupBy[0]);
+  return true;
+}
+
 export function validateExploration(input: unknown, catalog: ExplorationCatalog,
   entities: readonly { field: string; value: string }[] = [],
 ): input is ExplorationPlan {
   if (!input || typeof input !== 'object') return false;
   const plan = input as ExplorationPlan;
-  if (!plan || !hasShape({ summarize: null, ...plan }, explorationSchema) || (plan.summarize != null && typeof plan.summarize !== 'boolean') || (plan.currency !== null && !catalog.currency.includes(plan.currency)) ||
+  if (!plan || !hasShape({ summarize: null, visual: null, ...plan }, explorationSchema) || (plan.summarize != null && typeof plan.summarize !== 'boolean') || (plan.currency !== null && !catalog.currency.includes(plan.currency)) ||
       !Array.isArray(plan.queries) || !plan.queries.length || plan.queries.length > queryLimit ||
       !plan.queries.every(query => validQuery(query, catalog, plan.currency)) ||
       !Array.isArray(plan.calculations) || plan.calculations.length > calculationLimit) return false;
+  if (plan.visual != null && !validVisualPlan(plan.visual, plan.queries, plan.currency)) return false;
   if (!entities.every(({ field, value }) => plan.queries.some(query => query.terms.some(term =>
     term.field === field && term.values.includes(value))) || (field === 'currency' && value === plan.currency))) return false;
 
@@ -713,6 +736,54 @@ function rankingActivity(
   ].filter(Boolean);
 }
 
+function timeValue(period: string) {
+  const quarter = period.match(/^(\d{4}) Q([1-4])$/);
+  return Date.parse(quarter ? `${quarter[1]}-${String(Number(quarter[2]) * 3 - 2).padStart(2, '0')}-01` : period);
+}
+
+function visualFor(plan: ExplorationPlan, results: Result[], names: Map<Result, string>, question?: string): ChatVisual | undefined {
+  const explicit = requestsSalesVisual(question ?? '');
+  const query = results.findIndex(result => !result.limited && result.groups.length && !result.query.groupBy.includes('deal'));
+  const fallback = results[query];
+  const kind = /\bdiagram\b/i.test(question ?? '') && fallback?.query.groupBy.length === 2 ? 'tree'
+    : fallback?.query.groupBy.length === 1 && timeDimensions.some(field => field === fallback.query.groupBy[0]) ? 'line' : 'bar';
+  const fullTimeSeries = kind === 'line' && results.length === 1 && fallback.groups.length >= 3 &&
+    !fallback.limited && fallback.groupCount === fallback.groups.length;
+  const rankedGroups = kind === 'bar' && results.length === 1 && fallback?.query.groupBy.length === 1 &&
+    fallback.query.sortBy !== null && fallback.groups.length >= 3;
+  const selection = plan.visual ?? ((explicit || fullTimeSeries || rankedGroups) && { kind, query: query < 0 ? null : query,
+    metric: fallback?.query.sortBy ?? fallback?.query.metrics[0] ?? plan.queries[0].metrics[0] } as const);
+  if (!selection || !validVisualPlan(selection, plan.queries, plan.currency)) return;
+  const { metric } = selection;
+  const result = selection.query === null ? undefined : results[selection.query];
+  if (result?.limited) return;
+  const points: ChatVisualPoint[] = [];
+  if (result) {
+    for (const group of result.groups) {
+      const value = group.values[metric];
+      if (value == null) continue;
+      const labels: string[] = JSON.parse(group.key);
+      if (selection.kind === 'tree') points.push({ group: labels[0], label: labels[1], value });
+      else if (selection.kind === 'line') points.push({ label: labels[0], time: timeValue(labels[0]), value });
+      else points.push({ label: labels.join(' · '), value });
+    }
+  } else {
+    for (const cohort of results) {
+      const value = cohort.total?.[metric];
+      if (value != null) points.push({ label: names.get(cohort) ?? cohort.scope, value });
+    }
+  }
+  if (!points.length || (selection.kind === 'line' && points.some(point => !Number.isFinite(point.time)))) return;
+  if (selection.kind === 'line') points.sort((a, b) => a.time! - b.time!);
+  const unit = result ? result.unit : results[0].unit;
+  const currency = (Object.keys(rates) as Currency[]).find(code => code === unit) ?? 'USD';
+  const by = result ? result.query.groupBy.map(dimensionName).join(' and ') : 'scope';
+  return { kind: selection.kind, title: `${heading(measures[metric])} by ${heading(by)}`,
+    scope: result?.scope ?? 'Comparison of the scopes shown', points,
+    ...(monetary.has(metric) && { currency, usdEquivalent: !unit }),
+    ...(result?.groupCount !== undefined && result.groupCount > result.groups.length && { truncated: true }) };
+}
+
 export async function runExploration(store: Store, plan: ExplorationPlan, now: Date, record: TraceRecorder, question?: string, previous?: ExplorationPlan | null) {
   const cutoff = new Date(now.getTime() + 1).toISOString();
   const baseline = rankingBaseline(plan, previous);
@@ -770,6 +841,7 @@ export async function runExploration(store: Store, plan: ExplorationPlan, now: D
     if (mixedUnits) specific.push(result.unit ? `recorded ${result.unit}` : 'USD equivalents');
     return [result, label(specific.join(', ') || 'All matching sales')];
   }));
+  const visual = visualFor(plan, results, cohortNames, question);
   const shareComparisons = compareShares(plan.calculations, results, cohortNames);
   const cohorts = Map.groupBy(eligible, result => cohortNames.get(result) ?? result.scope);
   const cohortMetrics = [...new Set(eligible.flatMap(result => result.query.metrics))];
@@ -875,6 +947,7 @@ export async function runExploration(store: Store, plan: ExplorationPlan, now: D
     ? relatedSalesObservation(read.rows, Boolean(read.unit), read.query) : undefined;
   return {
     relatedObservation,
+    ...(visual && { visual }),
     ...(displayedGroups && { [salesDisplayedGroups]: displayedGroups }),
     ...(rankingLead && { [salesOpening]: rankingLead }),
     ...(!directAnswer && (plan.summarize || issues.length) && { [salesEvidence]: evidence, [salesExploration]: { shareComparisons } }),
@@ -887,7 +960,8 @@ export async function runExploration(store: Store, plan: ExplorationPlan, now: D
       return `${[...metrics].join(', ')} (${constraint})`;
     }),
     markdown: [directAnswer || rankingLead, sharedScope, !directAnswer && summary, ...calculations, ...shareComparisons,
-      ...details, scope, links && `### Source Transactions\n\n${links}`].filter(Boolean).join('\n\n'),
+      ...details, (requestsSalesVisual(question ?? '') && !visual) && 'There are no comparable results for a chart in this scope.',
+      scope, links && `### Source Transactions\n\n${links}`].filter(Boolean).join('\n\n'),
     trace: { route: 'Sales exploration', steps: activity, reason: `Ran ${queryCount} bounded read-only sales queries and ${findings.length + shareComparisons.length} derived calculations. The transaction table was left as-is.` },
   };
 }

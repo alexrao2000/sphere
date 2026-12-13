@@ -36,7 +36,7 @@ function scopeLabel(scopes: string[]) {
   return periodLabel(scopes);
 }
 
-export function activityScope(interpretation: readonly string[] = []) {
+export function activityScopeText(interpretation: readonly string[] = []) {
   const groups = new Map<string, Set<string>>();
   for (const item of interpretation) {
     const match = /^(.*?) \((.+)\)$/.exec(item);
@@ -45,12 +45,6 @@ export function activityScope(interpretation: readonly string[] = []) {
     if (match) scopes.add(match[2]);
     groups.set(label, scopes);
   }
-  return [...groups].map(([label, scopes]) => ({
-    label: measureLabel(label),
-    detail: scopes.size ? scopeLabel([...scopes]) : '',
-  }));
-}
-
-export function activityScopeText(interpretation?: readonly string[]) {
-  return activityScope(interpretation).map(({ label, detail }) => detail ? `${label}. ${detail}` : label);
+  return [...groups].map(([label, scopes]) => scopes.size
+    ? `${measureLabel(label)} for ${scopeLabel([...scopes])}` : measureLabel(label));
 }

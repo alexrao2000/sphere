@@ -16,6 +16,7 @@ import { createSandbox } from './sandbox.ts';
 import { markets } from '../shared/markets.ts';
 import { maxChatMessageLength, validChatFiles } from '../shared/chat-files.ts';
 import { validChartNotes, type ChartNoteContext } from '../shared/chart-note-context.ts';
+import { isChatDiagram } from '../shared/chat-visual.ts';
 import { activeTransactionDraft, validTransactionDraft, type TransactionDraft } from './transaction-draft.ts';
 import { approvalDecision, matchesReviewedDraft, parseReviewedDraft } from './transaction-approval.ts';
 
@@ -29,12 +30,12 @@ import type { TransactionFilters } from '../shared/filters.ts';
 type Sale = ReturnType<typeof saleInput.parse>;
 type ApprovalAction = 'approve' | 'cancel' | 'undo';
 type PendingApproval = { id: string; sale: Sale; decision?: undefined } | { id: string; decision: 'approve' | 'undo'; sale?: undefined };
-type ChatTrace = { route: string; reason: string; durationMs?: number; id?: string; steps?: string[] };
+type ChatTrace = { route: string; reason: string; durationMs?: number; id?: string; steps?: string[]; approach?: string };
 type AgentReply = {
   kind: string; message: string; markdown?: string; confidence?: string; tool?: string; choices?: string[];
   filters?: TransactionFilters; interpretation?: string[]; trace?: ChatTrace; sandboxPlan?: HistoryEntry['sandboxPlan'];
   presentDraft?: boolean; approvalId?: string; reasonCode?: string; topic?: string; learned?: unknown;
-  chartNotes?: Pick<ChartNoteContext, 'total' | 'excerpts'>;
+  chartNotes?: Pick<ChartNoteContext, 'total' | 'excerpts'>; diagram?: HistoryEntry['diagram'];
 };
 type StoredHistory = Awaited<ReturnType<ReturnType<typeof openStore>['history']['read']>>;
 type UndoStatus = ReturnType<ReturnType<typeof openStore>['transactionUndoStatus']>;
@@ -47,6 +48,7 @@ type AppOptions = {
   telemetry?: Telemetry;
   simulationDelay?: () => number;
   exposeTraceIds?: boolean;
+  modelCallsPerMinute?: number;
 };
 
 const insightThreadId = '00000000-0000-4000-8000-000000000001';
@@ -83,6 +85,17 @@ function validThread(value: unknown): value is StoredThread {
 
 const reviewStatuses = ['applied', 'review_undo', 'undo_stale', 'undone', 'undo_unavailable'];
 
+function compatibleDiagram(diagram: NonNullable<HistoryEntry['diagram']>) {
+  if (!isChatDiagram(diagram) || !('rows' in diagram)) return diagram;
+  const steps = diagram.rows.map(row => {
+    const [card] = row;
+    const step = row.length === 1 ? [card.label, card.detail].filter(Boolean).join(' — ')
+      : row.map(card => card.label).join(' / ');
+    return step.length <= 160 ? step : step.slice(0, 159).trimEnd() + '…';
+  });
+  return { ...diagram, steps };
+}
+
 async function publicHistory(history: StoredHistory, showTraceIds: boolean, undoStatus: (id: string) => UndoStatus) {
   const statuses = new Map<string, UndoStatus>();
   function statusFor(id: unknown) {
@@ -96,6 +109,7 @@ async function publicHistory(history: StoredHistory, showTraceIds: boolean, undo
   async function publicEntry(entry: HistoryEntry | null) {
     if (!entry) return entry;
     const reply = { ...entry };
+    if (reply.diagram) reply.diagram = compatibleDiagram(reply.diagram);
     if (!showTraceIds && reply.trace?.id !== undefined) {
       const { id, ...trace } = reply.trace;
       reply.trace = trace;
@@ -189,7 +203,7 @@ async function streamChat(response: ServerResponse, handle: () => Promise<AgentR
 
 export async function createApp({
   database, model = null, createModel, clock = () => new Date(), onSeed = () => {}, telemetry = noTelemetry,
-  simulationDelay, exposeTraceIds = false,
+  simulationDelay, exposeTraceIds = false, modelCallsPerMinute,
 }: AppOptions) {
   const store = openStore(database);
   try {
@@ -208,7 +222,7 @@ export async function createApp({
   }
 
   const clients = new Set<ServerResponse>();
-  const agent = createAgent({ store, model, clock, telemetry });
+  const agent = createAgent({ store, model, clock, telemetry, modelCallsPerMinute });
   const titleChat = createChatTitles(store.history, model);
   const sandbox = createSandbox(store, clock);
   const simulator = createSimulator({
@@ -467,7 +481,7 @@ export async function createApp({
               kind: 'note', message: notes.excerpts.length ? 'Here are the saved chart notes.' : 'There are no saved chart notes for that scope.',
               trace: { route: 'Chart notes', reason: 'Looked up saved notes for the requested chart scope.' },
             } : await agent.ask(scope, text, replyTo, conversationId, files, previousTopic, draft,
-              loadThread && (async (turnId: string) => storedResultContext((await loadThread()).entries, turnId)),
+              loadThread && (async (turnId?: string) => storedResultContext((await loadThread()).entries, turnId)),
               session && conversationAccess(store.history, session.id, conversationId, loadThread, text)));
             if (!reply) throw new Error('The agent did not return a reply.');
             await offerApproval(reply, draft, key, draftAttemptId);
@@ -499,6 +513,7 @@ export async function createApp({
             draftSource: draft && (restoredDraft ? 'chat_history' : 'request'),
           });
           const publicTraceId = showTraceIds ? traceId : undefined;
+          if (reply.diagram) reply.diagram = compatibleDiagram(reply.diagram);
           if (!reply.trace && !publicTraceId) return reply;
           const trace = reply.trace ?? { route: 'Conversation', reason: 'Answered directly in chat.' };
           return { ...reply, trace: { ...trace, durationMs, ...(publicTraceId && { id: publicTraceId }) } };

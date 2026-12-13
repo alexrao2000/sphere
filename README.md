@@ -53,7 +53,7 @@ Open [Sphere](http://127.0.0.1:4310). An authenticated Claude CLI is an alternat
 - **Agent.** Local rules handle clear requests. A configured model interprets less direct wording and proposes bounded plans. The server validates fields and calculates figures from recorded sales. A transaction write requires user approval.
 - **Trade-off.** One server and full snapshots make reconnects simple at demo scale. A larger deployment would benefit from incremental updates and authorization for each account.
 
-Run `npm run typecheck` and `npm test` to check types, build the browser bundle, and run the Node suite. To run the focused browser checks, install Chromium with `npx playwright install chromium` and run `npm run test:ui`. GitHub runs the type, build, and Node check automatically. The Playwright workflow is manual. [Architecture and agent design](docs/AGENT_DESIGN.md) · [Agent behavior](docs/AGENT_BEHAVIOR_SPEC.md) · [Evaluation](docs/AGENT_EVAL_SPEC.md)
+Run `npm run typecheck` and `npm test` to check types, build the browser bundle, and run the Node suite. To run the focused browser checks, install Chromium with `npx playwright install chromium` and run `npm run test:ui`. GitHub runs the type, build, and Node check automatically. The Playwright workflow is manual. [Repository specification](docs/README.md)
 
 ## Assumptions and Limitations
 

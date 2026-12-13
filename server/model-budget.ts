@@ -8,13 +8,13 @@ type BudgetedRequest = {
   chat?: boolean;
 };
 
-export function boundedChatModel<Request extends BudgetedRequest, Result>(provider: (request: Request) => Result) {
+export function boundedChatModel<Request extends BudgetedRequest, Result>(provider: (request: Request) => Result, callsPerMinute = 30) {
   const started: number[] = [];
   let inFlight = 0;
   return async (request: Request) => {
     const now = performance.now();
     while (started.length && started[0] <= now - 60_000) started.shift();
-    if (inFlight >= 3 || started.length >= 30) throw new ModelBudgetError('Chat model budget is busy.');
+    if (inFlight >= 3 || started.length >= callsPerMinute) throw new ModelBudgetError('Chat model budget is busy.');
     started.push(now);
     inFlight += 1;
     try {

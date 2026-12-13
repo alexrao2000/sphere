@@ -1,7 +1,7 @@
 import { continentFor, countryFor } from './markets.ts';
 import type { Transaction } from './money.ts';
 
-const transactionIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const transactionIdPattern = /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
 const rowKeys = ['rep', 'region', 'customer', 'currency'] as const;
 const dimensionKeys = [...rowKeys, 'continent', 'country'] as const;
 const dateKeys = ['from', 'until'] as const;

@@ -58,7 +58,7 @@ export function regionalRanking(text: string, periods: Dates[] | null | undefine
 export function needsExploration(text: string, periodComparison: boolean) {
   return /\b(?:median|percentile|p90|share|pct|percent|concentration|distribution|time series|seasonality|correlat\w*|variance|mix|cohorts?|proportion|percentage of|how much of|what fraction|outliers?|top decile)\b/.test(text) ||
     (/\b(?:top|bottom) (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:sales )?(?:reps|representatives|customers|clients|regions|countries)\b/.test(text) &&
-      /\b(?:worth|priced|minimum value|cutoff|amount threshold)\b/.test(text)) ||
+      /\b(?:worth|priced|minimum value|cutoff|amount threshold|(?:gap|difference) (?:between|from)|contribut\w* to)\b/.test(text)) ||
     /\b(?:dropped out|stop(?:ped)? qualifying|outranked|fell off|new to the ranking|left the ranking)\b/.test(text) ||
     /\b(?:or|except|without|excluding|not|don t)\b/.test(text) ||
     /\bby (?:region|continent|country|rep|customer|currency)s? and (?:by )?(?:region|continent|country|rep|customer|currency)s?\b/.test(text) ||

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { isChatDiagram } from '../shared/chat-visual.ts';
 import { createAgent } from '../server/agent.ts';
 import { followUpContext, storedResultContext } from '../server/chat-follow-up.ts';
 import { makeExploration, runExploration, validateExploration } from '../server/exploration.ts';
@@ -52,6 +53,25 @@ test('agent evaluation composes named groups, native currencies, and comparable 
   plan.calculations = [{ operation: 'difference', left: ref(0, 'revenue', 'Juniper Tools'), right: ref(0, 'revenue', 'Delta Works') }];
   assert.equal(validateExploration(plan, catalog), true);
   assert.match((await runExploration(store, plan, now, () => {})).markdown, /Juniper Tools.*CAD 65,000\.00.*higher than.*Delta Works/);
+});
+
+test('agent evaluation builds charts from measured values and rejects incompatible chart inputs', async t => {
+  const store = await openFixture(t);
+  const ranked = makeExploration([{ ...november, unit: 'native', terms: [term('currency', 'CAD')],
+    groupBy: ['customer'], sortBy: 'revenue', limit: 1 }]);
+  ranked.visual = { kind: 'bar', query: 0, metric: 'revenue' };
+  const catalog = { currency: ['CAD', 'GBP'], customer: (await store.catalog()).customers };
+  assert.equal(validateExploration(ranked, catalog), true);
+  const reply = await runExploration(store, ranked, now, () => {});
+  assert.deepEqual(reply.visual.points, [{ label: 'Juniper Tools', value: 9_300_000 }]);
+  assert.equal(reply.visual.currency, 'CAD');
+  assert.equal(reply.visual.truncated, true);
+  ranked.visual.kind = 'line';
+  assert.equal(validateExploration(ranked, catalog), false);
+
+  const compared = makeExploration(['CAD', 'GBP'].map(currency => ({ ...november, unit: 'native', terms: [term('currency', currency)] })));
+  compared.visual = { kind: 'bar', query: null, metric: 'revenue' };
+  assert.equal(validateExploration(compared, catalog), false);
 });
 
 test('agent evaluation describes concentration with one readable scope and both underlying amounts', async t => {
@@ -112,6 +132,59 @@ test('agent evaluation plans a follow-up from the groups displayed in the last s
   assert.deepEqual(input.previousExploration.queries, previous.queries);
 });
 
+test('agent evaluation validates diagram links without dropping saved linear diagrams', () => {
+  const node = id => ({ id, label: id, detail: null });
+  const flow = { title: 'Review', rows: [[node('review')], [node('approve'), node('decline')]],
+    links: [{ from: 'review', to: 'approve', both: false }, { from: 'review', to: 'decline', both: false }] };
+  assert.equal(isChatDiagram(flow), true);
+  assert.equal(isChatDiagram({ title: 'Review', steps: ['Review the change', 'Confirm the change'] }), true);
+  assert.equal(isChatDiagram({ ...flow, links: [flow.links[0]] }), false);
+  const invalid = [
+    { from: 'decline', to: 'review', both: false },
+    { from: 'review', to: 'missing', both: false },
+    { from: 'review', to: 'approve', both: true },
+  ];
+  for (const link of invalid) assert.equal(isChatDiagram({ ...flow, links: [...flow.links, link] }), false);
+});
+
+test('agent evaluation diagrams a saved explanation after a failed reply, or asks for the subject', async t => {
+  const store = await openFixture(t);
+  const subject = 'How do you flag unusually large deals?';
+  const request = 'Could you draw a diagram?';
+  const explanation = { kind: 'note', markdown: 'Use the interquartile range to set the upper cutoff.',
+    trace: { route: 'Conversation follow-up' } };
+  const diagram = { title: 'Flagging Unusually Large Deals', steps: [
+    'Find the lower and upper quartiles.', 'Multiply their difference by 1.5.',
+    'Add that amount to the upper quartile to get the cutoff.',
+  ] };
+  const failure = { kind: 'clarify', trace: { route: 'Model interpretation' }, message: 'Try naming the groups or period.' };
+  const entries = [{ kind: 'user', message: subject }, explanation, { kind: 'user', message: request }, failure];
+  const requests = [];
+  const agent = createAgent({ store, clock: () => now, model: async ({ schemaName, input }) => {
+    requests.push({ schemaName, input });
+    if (input.previous?.question === subject || input.query === 'How the outlier cutoff is calculated') {
+      return { status: 'answer', message: 'Here is how the cutoff works.', diagram };
+    }
+    return { status: 'needs_context', message: 'What would you like the diagram to show?' };
+  } });
+
+  const scope = randomUUID(), conversationId = randomUUID();
+  await store.rememberReply(`${scope}:${conversationId}`, followUpContext(request, failure));
+  const retry = await agent.ask(scope, request, undefined, conversationId, [], undefined, undefined,
+    id => storedResultContext(entries, id));
+  assert.deepEqual(retry.diagram, diagram);
+  assert.match(requests[0].input.previous.answer, /interquartile range/);
+
+  const newScope = randomUUID();
+  const clarification = await agent.ask(newScope, request);
+  assert.equal(clarification.reasonCode, 'needs_context');
+  assert.match(clarification.message, /diagram to show\?$/);
+  const completed = await agent.ask(newScope, 'How the outlier cutoff is calculated');
+  assert.equal(requests[2].input.previous.answer, clarification.message);
+  assert.deepEqual(completed.diagram, diagram);
+  assert.deepEqual(requests.map(item => item.schemaName), Array(3).fill('conversation_reply'));
+});
+
 test('agent evaluation reads prior buyers across scopes and trims individual deals by converted size', async t => {
   const store = await openFixture(t);
   const lexicon = vocabulary(await store.catalog(), []);
@@ -143,12 +216,14 @@ test('agent evaluation grounds the reporting unit and orders grouped changes fro
   const agent = createAgent({ store, clock: () => now, model: async ({ schemaName, input }) => {
     if (schemaName !== 'sales_answer') return { action: 'explore', exploration: plan };
     return input.question.includes('checklist') ? { layout: 'checklist', answer: '- Review Avery Lane’s largest deals.\n- Compare the deal mix across periods.' }
-      : { layout: 'summary', answer: 'Avery Lane led the ranking' };
+      : { layout: 'summary', answer: 'Avery Lane led the ranking',
+        approach: 'I required qualifying deals in both months so the same minimum applied to every rep.' };
   } });
   const question = 'Rank sales reps by the dollar change in revenue from October to November 2026 for deals worth at least USD 20,000 after conversion. Only include reps with 3 qualifying deals in each period.';
   const reply = await agent.ask(randomUUID(), question);
   assert.equal(reply.trace.route, 'Sales exploration');
   assert.equal(reply.message, 'Avery Lane led the ranking.');
+  assert.equal(reply.trace.approach, 'I required qualifying deals in both months so the same minimum applied to every rep.');
   assert.match(reply.markdown, /\| Avery Lane \| USD 68,580\.00 \| USD 91,440\.00 \| \+USD 22,860\.00 \| 3 → 3 \|/);
   assert.match(reply.markdown, /at least 20,000 USD equivalent per deal/);
   assert.ok(reply.trace.steps.includes('Required at least 3 qualifying deals per sales rep in each period.'));

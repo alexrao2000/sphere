@@ -7,9 +7,16 @@ import { join } from 'node:path';
 import { createApp, openStore } from '../test-support/database.js';
 import { configuredModel } from '../server/model.ts';
 import { publishRegression, regressionConfigured } from '../server/telemetry/regression.ts';
+import { isChatDiagram } from '../shared/chat-visual.ts';
 import { usdCents } from '../shared/money.ts';
+import { isoDay, utcWeekStart } from '../shared/dates.ts';
 import { scenario } from '../test-support/scenario.ts';
 import { comprehensivePrompt, compositionPrompts, compositionSeed, verifyComposition } from '../test-support/composition-cases.js';
+
+function diagramCards(diagram) {
+  assert.ok(isChatDiagram(diagram) && Array.isArray(diagram.rows), 'Julie should return connected cards');
+  return diagram.rows.flat().map(({ label, detail }) => [label, detail].filter(Boolean).join(' '));
+}
 
 const publish = process.env.SPHERE_REPORT_TO_LANGFUSE === '1';
 const selected = process.argv[2]?.toLowerCase();
@@ -63,6 +70,131 @@ async function runLive() {
     const topThreeShare = amounts.slice(0, 3).reduce((sum, value) => sum + value, 0) / amounts.reduce((sum, value) => sum + value, 0);
     const expectedShare = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 2 }).format(topThreeShare);
     const cases = [
+      {
+        name: 'live automatic visual for a weekly peak',
+        prompt: 'How has weekly revenue moved over the past six weeks? Point out when it peaked.',
+        modelCalls: [0, 1, 2, 3, 4],
+        verify(reply) {
+          assert.equal(reply.kind, 'note');
+          assert.equal(reply.visual?.kind, 'line');
+          assert.equal(reply.visual.usdEquivalent, true);
+          const { points } = reply.visual;
+          assert.ok(points.length >= 3 && points.length <= 7);
+          assert.ok(points.every((point, i) => i === 0 || point.time > points[i - 1].time));
+          const weeks = Map.groupBy(snapshot.transactions, row => isoDay(utcWeekStart(new Date(row.date))));
+          for (const point of points.slice(1, -1)) {
+            const actual = (weeks.get(point.label) ?? []).reduce((sum, row) => sum + usdCents(row), 0);
+            assert.equal(point.value, actual, `Revenue for the week of ${point.label}`);
+          }
+        },
+      },
+      {
+        name: 'live automatic diagram for transaction approval and undo',
+        prompt: 'I’m new here. Walk me through what happens between a proposed transaction edit and undoing an approved change.',
+        modelCalls: [1, 2],
+        async verify(reply, _ask, _previous, baseUrl) {
+          assert.equal(reply.kind, 'note');
+          assert.equal(reply.reasonCode, undefined);
+          assert.equal(reply.sandboxPlan, undefined);
+          assert.equal(reply.approvalId, undefined);
+          const cards = diagramCards(reply.diagram);
+          assert.ok(cards.length >= 3);
+          const steps = cards.join(' ');
+          assert.match(steps, /approv|confirm|review/i);
+          assert.match(steps, /undo|revers/i);
+          const after = await fetch(`${baseUrl}/api/snapshot`).then(response => response.json());
+          assert.deepEqual(after.transactions, snapshot.transactions);
+        },
+      },
+      {
+        name: 'live Explain more diagrams an earlier calculation',
+        prompt: 'Explain more.',
+        modelCalls: [2, 3, 4],
+        async setup(ask) {
+          const reply = await ask('What does the interquartile range mean when you use it to identify unusually large sales deals?');
+          assert.equal(reply.reasonCode, undefined);
+          assert.match(reply.message, /quartile|middle 50/i);
+          return reply;
+        },
+        verify(reply, _ask, earlier) {
+          assert.equal(reply.reasonCode, undefined);
+          const diagram = reply.diagram ?? earlier.diagram;
+          const cards = diagramCards(diagram);
+          assert.ok(cards.length >= 3, reply.message);
+          const explanation = [earlier.message, reply.message, ...cards].join(' ');
+          assert.match(explanation, /quartile|Q[13]|25th|75th/i);
+          assert.match(explanation, /1\.5/);
+          assert.match(explanation, /cutoff|upper (?:fence|bound)|threshold|Q3\s*\+/i);
+          assert.equal(reply.tool, undefined);
+          assert.equal(reply.filters, undefined);
+        },
+      },
+      {
+        name: 'live diagram request uses the preceding conversation',
+        prompt: 'Could you draw a diagram?',
+        modelCalls: [2, 3, 4],
+        async setup(ask) {
+          const reply = await ask('What does the interquartile range mean when you use it to identify unusually large sales deals?');
+          assert.equal(reply.reasonCode, undefined);
+          assert.match(reply.message, /quartile|middle 50/i);
+        },
+        verify(reply) {
+          assert.equal(reply.reasonCode, undefined);
+          const cards = diagramCards(reply.diagram);
+          assert.ok(cards.length >= 3);
+          const explanation = [reply.message, ...cards].join(' ');
+          assert.match(explanation, /quartile|Q[13]|25th|75th/i);
+          assert.match(explanation, /1\.5/);
+          assert.match(explanation, /cutoff|upper (?:fence|bound)|threshold|Q3\s*\+/i);
+          assert.equal(reply.filters, undefined);
+        },
+      },
+      {
+        name: 'live diagram request asks for a subject only when needed',
+        prompt: 'Could you draw a diagram?',
+        modelCalls: [2, 3, 4],
+        async verify(reply, ask) {
+          assert.equal(reply.reasonCode, 'needs_context');
+          assert.match(reply.message, /diagram[^?]*\?/i);
+          assert.doesNotMatch(reply.message, /[Ff]ilter|[Pp]eriod|[Mm]easure/);
+          const after = await ask('What happens when I undo an approved transaction change.');
+          assert.equal(after.reasonCode, undefined, after.message);
+          const cards = diagramCards(after.diagram);
+          assert.ok(cards.length >= 2);
+          assert.match(cards.join(' '), /undo|revers|restor/i);
+        },
+      },
+      {
+        name: 'live diagram keeps a sequential workflow in one column',
+        prompt: 'Draw the steps to manually log a sale in a diagram: open the form, enter the details, review, and save.',
+        modelCalls: [1, 2],
+        verify(reply) {
+          assert.equal(reply.reasonCode, undefined, reply.message);
+          const cards = diagramCards(reply.diagram);
+          assert.ok(cards.length >= 3);
+          assert.ok(reply.diagram.rows.every(row => row.length === 1), JSON.stringify(reply.diagram.rows));
+          assert.match(cards.at(-1), /save|record|submit/i);
+          assert.equal(reply.tool, undefined);
+        },
+      },
+      {
+        name: 'live diagram separates approval and decline outcomes',
+        prompt: 'Draw a diagram of how approving or declining a proposed transaction edit changes the outcome.',
+        modelCalls: [1, 2],
+        verify(reply) {
+          assert.equal(reply.reasonCode, undefined, reply.message);
+          diagramCards(reply.diagram);
+          const { rows, links } = reply.diagram;
+          const branches = rows.find(row => row.length > 1);
+          assert.ok(branches, 'Approval and decline should be parallel branches');
+          const approves = branches.find(node => /approv|confirm|appl/i.test(node.label));
+          const declines = branches.find(node => /declin|reject|cancel/i.test(node.label));
+          assert.ok(approves && declines);
+          assert.ok(links.some(link => link.to === approves.id && links.some(other => other.from === link.from && other.to === declines.id)));
+          assert.equal(reply.tool, undefined);
+          assert.equal(reply.approvalId, undefined);
+        },
+      },
       {
         name: 'live geographic paraphrase requires approval',
         prompt: 'Pull up the booked business from the western seaboard.',

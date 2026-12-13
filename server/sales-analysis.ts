@@ -1,7 +1,8 @@
 import { dayMs } from '../shared/dates.ts';
 import { transactionViewUrl, type TransactionFilters } from '../shared/filters.ts';
+import type { ChatVisual } from '../shared/chat-visual.ts';
 import { continentFor, countryFor } from '../shared/markets.ts';
-import { usdCents, type Transaction } from '../shared/money.ts';
+import { rates, usdCents, type Currency, type Transaction } from '../shared/money.ts';
 import { salesEvidence, salesFreshness, salesObservedAt } from './sales-explanation.ts';
 import { relatedSalesObservation } from './sales-observation.ts';
 
@@ -26,7 +27,7 @@ type Totals = Record<AnalysisMetric, number>;
 type Measure = (metric: AnalysisMetric, value: number) => string;
 type AnalysisResult = {
   headline: string; details: Array<string | undefined | false>; reason: string; interpretation: string[];
-  relatedObservation?: string; freshness?: string; evidence?: string[]; counts?: Record<string, number>; steps?: string[];
+  visual?: ChatVisual; relatedObservation?: string; freshness?: string; evidence?: string[]; counts?: Record<string, number>; steps?: string[];
 };
 
 const groups = {
@@ -308,8 +309,16 @@ async function breakdownReply(store: AnalysisStore, filters: TransactionFilters,
   const scope = scopeLabel(filters);
   const coverage = scope === 'All sales' ? 'The ranking covers all sales' : `The ranking uses the selected filters (${escaped(scope)})`;
   const range = [filters.from && `from ${filters.from}`, filters.until && `before ${filters.until}`].filter(Boolean).join(' ');
+  const currency = (Object.keys(rates) as Currency[]).find(code => code === filters.currency);
+  const title = [metricLabels[metric], singular].map(text => text.replace(/\b[a-z]/g, letter => letter.toUpperCase())).join(' by ');
+  const visual: ChatVisual | undefined = shown.length < 3 ? undefined : {
+    kind: 'bar', title, scope: [scope, range].filter(Boolean).join(' · '),
+    points: shown.map(([label, totals]) => ({ label, value: totals[metric] })),
+    ...(metric !== 'count' && { currency: currency ?? 'USD', usdEquivalent: !currency }),
+    ...(buckets.length > shown.length && { truncated: true }),
+  };
   return {
-    headline,
+    headline, visual,
     relatedObservation: relatedSalesObservation(rows, Boolean(filters.currency), { groupBy: [group] }),
     counts: { count: rows.length, groups: buckets.length },
     steps: ['Looked up sales for the requested scope.', `Ranked the ${plural} by ${metricLabel}.`],
@@ -338,7 +347,7 @@ export async function answerSalesAnalysis(
     style: 'currency', currency, currencyDisplay: currency === 'USD' ? 'symbol' : 'code',
   });
   const measure: Measure = (metric, value) => (metric === 'count' ? numeric.format(value) : money.format(value / 100)).replaceAll('\u00a0', ' ');
-  const { headline, details, reason, counts, interpretation, relatedObservation, freshness, evidence = [], steps } = await (analysis.kind === 'trend'
+  const { headline, details, reason, counts, interpretation, relatedObservation, visual, freshness, evidence = [], steps } = await (analysis.kind === 'trend'
     ? trendReply(store, filters, analysis, now, measure)
     : breakdownReply(store, filters, analysis, now, measure));
   if (counts) record(counts);
@@ -347,7 +356,7 @@ export async function answerSalesAnalysis(
     [salesFreshness]: freshness,
     [salesObservedAt]: now.toISOString(),
     kind: 'note', turnId: id, confidence: 'High', message: headline.replaceAll('**', ''), interpretation,
-    relatedObservation, markdown: [headline, ...details].filter(Boolean).join('\n\n'),
+    relatedObservation, ...(visual && { visual }), markdown: [headline, ...details].filter(Boolean).join('\n\n'),
     trace: { route: 'Sales analysis', reason, ...(steps && { steps }) },
   };
 }

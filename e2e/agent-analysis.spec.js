@@ -67,55 +67,107 @@ test('Julie gives the available analysis before explaining missing data', async 
   await expect(page).toHaveURL(/\/$/);
 });
 
-test('Julie smoothly follows a pending or growing reply and lets the reader scroll away', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/chat');
-  const tour = page.getByRole('button', { name: 'Dismiss tour', exact: true });
-  if (await tour.isVisible()) await tour.click();
-  const composer = page.getByRole('textbox', { name: 'Ask about your sales' });
-  const scroller = page.locator('.chat-scroll');
-  const ask = async message => {
-    await composer.fill(message);
-    await composer.press('Enter');
-  };
-  const distance = () => scroller.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop);
-  await ask("What's going on?");
-  await expect(page.getByRole('heading', { name: 'Periods compared' })).toBeVisible();
-  await expect(page.locator('.agent-message[aria-busy=true]')).toHaveCount(0);
-  await expect.poll(distance).toBeLessThan(3);
-  await scroller.evaluate(node => {
-    node.scrollTop = 0;
-    window.replyScrollPositions = [];
-    node.addEventListener('scroll', () => window.replyScrollPositions.push(node.scrollTop));
-  });
+for (const width of [1320, 390]) {
+  test(`Julie reveals the beginning of a streaming reply and respects manual scrolling at ${width}px`,
+    { tag: '@ui-regression' }, async ({ page }) => {
+      const reducedMotion = width === 390 ? 'reduce' : 'no-preference';
+      await page.emulateMedia({ reducedMotion });
+      await page.setViewportSize({ width, height: 720 });
+      const id = crypto.randomUUID();
+      const entries = Array.from({ length: 12 }, (_, i) => [
+        { kind: 'user', message: `How did sales change for group ${i + 1}?` },
+        { kind: 'note', message: 'Average deal size explains most of the change.' },
+      ]).flat();
+      const seeded = await page.request.post('/api/chat/history', { data: { active: id,
+        threads: [{ id, title: 'Sales Performance', greeting: 'Hello', entries, draft: [], latestChoice: null, updatedAt: Date.now() }],
+      } });
+      expect(seeded.ok()).toBe(true);
+      await page.goto('/chat');
+      await page.getByRole('button', { name: 'Dismiss tour', exact: true }).click();
+      await page.evaluate(() => {
+        const fetch = window.fetch.bind(window);
+        const encode = new TextEncoder();
+        window.fetch = (url, options) => url === '/api/chat' ? Promise.resolve(new Response(new ReadableStream({
+          start(controller) {
+            window.sendReplyFrame = (event, data) => {
+              controller.enqueue(encode.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+              if (event === 'done') controller.close();
+            };
+          },
+        }), { headers: { 'content-type': 'text/event-stream' } })) : fetch(url, options);
+      });
+      const composer = page.getByRole('textbox', { name: 'Ask about your sales' });
+      const scroller = page.locator('.chat-scroll');
+      const pending = page.locator('.agent-message[aria-busy=true]');
+      const ask = async message => {
+        await composer.fill(message);
+        await composer.press('Enter');
+        await expect(pending).toBeInViewport();
+      };
+      const sendFrame = (event, data) => page.evaluate(([type, payload]) => window.sendReplyFrame(type, payload), [event, data]);
+      const finish = markdown => sendFrame('done', { kind: 'note', message: markdown, markdown });
+      const top = () => scroller.evaluate(node => node.scrollTop);
+      const distance = () => scroller.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop);
 
-  const release = Promise.withResolvers();
-  await page.route('**/api/chat', async route => {
-    if (route.request().postDataJSON().message === 'Check while I read.') await release.promise;
-    const markdown = Array.from({ length: 14 }, (_, i) => `Paragraph ${i + 1} of the next reply.`).join('\n\n');
-    const frame = (event, value) => `event: ${event}\ndata: ${JSON.stringify(value)}\n\n`;
-    await route.fulfill({ contentType: 'text/event-stream', body: frame('interpretation', { markdown: true }) +
-      frame('delta', { text: markdown }) + frame('done', { kind: 'note', message: markdown, markdown }) });
-  });
-  await ask('Check while I read.');
-  try {
-    await expect(page.locator('.agent-message[aria-busy=true]')).toBeInViewport();
-    await expect.poll(distance).toBeLessThan(3);
-    const positions = await page.evaluate(() => window.replyScrollPositions);
-    expect(new Set(positions.filter(position => position > 0 && position < positions.at(-1))).size).toBeGreaterThan(1);
-    await scroller.evaluate(node => { node.scrollTop = 0; });
-  } finally {
-    release.resolve();
-  }
-  await expect(scroller.getByText('Paragraph 14 of the next reply.', { exact: true })).toBeVisible();
-  await expect(page.locator('.agent-message[aria-busy=true]')).toHaveCount(0);
-  await expect.poll(() => scroller.evaluate(node => node.scrollTop)).toBe(0);
+      await ask('Check while I read.');
+      await expect.poll(distance).toBeLessThan(3);
+      await scroller.evaluate(node => { node.scrollTop = 0; });
+      await sendFrame('interpretation', { markdown: true });
+      await finish('Julie answered while I was reading earlier messages.');
+      await expect(pending).toHaveCount(0);
+      await expect.poll(top).toBe(0);
 
-  await ask('Go to the next reply.');
-  const last = page.locator('.agent-message').last();
-  await expect(last.getByText('Paragraph 14 of the next reply.')).toBeInViewport();
-  await expect.poll(distance).toBeLessThan(3);
-});
+      await ask('Give me the short version.');
+      await expect.poll(distance).toBeLessThan(3);
+      await sendFrame('interpretation', { markdown: true, trace: { durationMs: 38, route: 'Conversation follow-up' } });
+      const short = 'Average deal size fell.';
+      await scroller.evaluate(node => {
+        window.shortReplyPositions = [node.scrollTop];
+        node.addEventListener('scroll', () => window.shortReplyPositions.push(node.scrollTop));
+      });
+      await sendFrame('delta', { text: short });
+      await expect(pending.getByText(short, { exact: true })).toBeInViewport({ ratio: 1 });
+      expect(await pending.evaluate(node => node.offsetHeight < node.closest('.chat-scroll').clientHeight)).toBe(true);
+      await expect.poll(distance).toBeLessThan(3);
+      await sendFrame('done', { kind: 'note', message: short, markdown: short,
+        trace: { durationMs: 38, route: 'Conversation follow-up' } });
+      await expect(pending).toHaveCount(0);
+      await expect.poll(distance).toBeLessThan(3);
+      const furthest = await page.evaluate(() => Math.max(...window.shortReplyPositions));
+      expect(furthest - await top()).toBeLessThanOrEqual(2);
+
+      await ask('Give me the full analysis.');
+      await expect.poll(distance).toBeLessThan(3);
+      await sendFrame('interpretation', { markdown: true });
+      const first = 'Revenue fell as average deal size declined.';
+      await sendFrame('delta', { text: first });
+      await expect(pending.getByText(first, { exact: true })).toBeInViewport({ ratio: 1 });
+      const reply = page.locator('.agent-message').last();
+      const detail = '\n\n' + Array.from({ length: 34 }, (_, i) => `Finding ${i + 1}. Review the underlying transactions and compare the regional mix.`).join('\n\n');
+      await sendFrame('delta', { text: detail });
+      const lastFinding = reply.getByText('Finding 34.', { exact: false });
+      await expect(lastFinding).toBeAttached();
+      await expect.poll(() => reply.evaluate(node => {
+        const viewport = node.closest('.chat-scroll');
+        return Math.abs(node.getBoundingClientRect().top - viewport.getBoundingClientRect().top - 16);
+      })).toBeLessThan(1);
+      const anchored = await top();
+
+      const extension = '\n\nNow compare deal size with volume.';
+      await sendFrame('delta', { text: extension });
+      await expect(reply.getByText(extension.trim(), { exact: true })).toBeAttached();
+      await expect(lastFinding).not.toBeInViewport();
+      await expect(reply.getByText(first, { exact: true })).toBeInViewport({ ratio: 1 });
+      expect(Math.abs(await top() - anchored)).toBeLessThanOrEqual(1);
+
+      await scroller.evaluate(node => { node.scrollTop += 140; });
+      const userPosition = await top();
+      await finish(first + detail + extension + '\n\nThe analysis is ready.');
+      await expect(pending).toHaveCount(0);
+      await expect(reply.getByText('The analysis is ready.', { exact: true })).not.toBeInViewport();
+      expect(await top()).toBeCloseTo(userPosition, 0);
+    });
+}
 
 test('Julie answers a new concentration question without changing the table', async ({ page }) => {
   await page.goto('/');
@@ -288,6 +340,7 @@ test('Saved sales tables render inline and copy with the full reply', { tag: '@u
         frame('done', { kind: 'note', message: 'West led the increase.', markdown, salesBreakdown,
           interpretation: ['West, November 2026'],
           trace: { route: 'Sales exploration', reason: 'Computed the results.', durationMs: 140,
+            approach: 'I grouped sales by customer to see who contributed to West’s revenue.',
             steps: ['Looked up sales for West.', 'Grouped revenue by customer.'] },
         }),
     });
@@ -306,6 +359,7 @@ test('Saved sales tables render inline and copy with the full reply', { tag: '@u
   const summary = reply.locator('.decision-trace summary');
   await summary.click();
   await expect(reply.getByRole('region', { name: 'Interpreted scope' })).toContainText('West, November 2026');
+  await expect(reply.getByText('I grouped sales by customer to see who contributed to West’s revenue.')).toBeVisible();
   await expect(reply.getByRole('list', { name: 'Activity steps' }).getByRole('listitem')).toHaveText([
     'Looked up sales for West.', 'Grouped revenue by customer.',
   ]);
@@ -346,8 +400,8 @@ test('Activity groups repeated sales scopes and omits old technical summaries', 
   await reply.locator('.decision-trace summary').click();
   const scope = reply.getByRole('region', { name: 'Interpreted scope' });
   await expect(scope.locator('p')).toHaveCount(1);
-  await expect(scope.getByText('Revenue and deal count by sales rep', { exact: true })).toBeVisible();
-  await expect(scope.getByText('October and November 2026, with and without a $20,000 USD-equivalent minimum per deal')).toBeVisible();
+  await expect(scope.locator('p')).toHaveText('Revenue and deal count by sales rep for October and November 2026, with and without a $20,000 USD-equivalent minimum per deal.');
+  await expect(scope.locator('p')).toBeVisible();
   await expect(reply.getByRole('list', { name: 'Activity steps' })).toBeHidden();
   await expect(reply.getByText('bounded read-only sales queries', { exact: false })).toHaveCount(0);
 
@@ -355,6 +409,48 @@ test('Activity groups repeated sales scopes and omits old technical summaries', 
   await reply.locator('.decision-trace summary').click();
   await expect(scope.locator('p')).toHaveCount(1);
   await expect(reply.getByRole('list', { name: 'Activity steps' })).toBeHidden();
+});
+
+test('Julie renders Markdown in new and saved follow-up replies', { tag: '@ui-regression' }, async ({ page }) => {
+  const id = crypto.randomUUID();
+  const thread = { id, title: 'Unusual deals', greeting: 'Hello', updatedAt: Date.now(), draft: [], latestChoice: null,
+    entries: [{ kind: 'user', message: 'What was the threshold for an unusually large deal?' },
+      { kind: 'note', message: 'The earlier result used **USD 24,000.00** as its cutoff.',
+        trace: { route: 'Conversation follow-up', reason: 'Explained the recorded cutoff.' } }] };
+  const seeded = await page.request.post('/api/chat/history', { data: { active: id, threads: [thread] } });
+  expect(seeded.ok()).toBe(true);
+  await page.goto('/chat');
+  await page.getByRole('button', { name: 'Dismiss tour', exact: true }).click();
+  const amounts = page.locator('.reply-text strong').filter({ hasText: 'USD $24,000.00' });
+  await expect(amounts).toHaveCount(1);
+  const composer = page.getByRole('textbox', { name: 'Ask about your sales' });
+  await composer.fill('Could you explain the cutoff in more detail?');
+  await composer.press('Enter');
+  await expect(amounts).toHaveCount(2);
+  await expect(page.locator('.agent-message[aria-busy=true]')).toHaveCount(0);
+  await expect(page.getByRole('log')).not.toContainText('**');
+  await page.reload();
+  await expect(amounts).toHaveCount(2);
+});
+
+test('Activity has an expand control only when there is something to show', { tag: '@ui-regression' }, async ({ page }) => {
+  await page.route('**/api/chat', route => {
+    const response = { kind: 'note', message: 'You’re welcome.',
+      trace: { durationMs: 29, route: 'Conversation', reason: 'Answered directly in chat.' } };
+    return route.fulfill({ contentType: 'text/event-stream',
+      body: `event: done\ndata: ${JSON.stringify(response)}\n\n` });
+  });
+  await page.goto('/chat');
+  const tour = page.getByRole('button', { name: 'Dismiss tour', exact: true });
+  if (await tour.isVisible()) await tour.click();
+  const composer = page.getByRole('textbox', { name: 'Ask about your sales' });
+  await composer.fill('Thanks!');
+  await composer.press('Enter');
+  const reply = page.locator('.agent-message').last();
+  await expect(reply.getByText('Thought for 29 ms')).toBeVisible();
+  await expect(reply.locator('.decision-trace')).toBeHidden();
+  await expect(reply.locator('.trace-chevron')).toBeHidden();
+  await expect(reply.getByText('Answered directly in chat.')).toHaveCount(0);
 });
 
 for (const reducedMotion of ['no-preference', 'reduce']) {

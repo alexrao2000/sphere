@@ -29,6 +29,12 @@ function axisTop(points: ChartPoint[], metric: ChartOptions['metric'], valueOf =
   return Math.ceil(max / (3 * step)) * 3 * step;
 }
 
+export function ChartLine({ points }: { points: string }) {
+  return <svg className="chart-line" aria-hidden="true" viewBox="0 0 1000 100" preserveAspectRatio="none">
+    <polyline points={points} fill="none" vectorEffect="non-scaling-stroke" />
+  </svg>;
+}
+
 function PointButton({ point, display, index, extra, children }: {
   point: Pick<ChartPoint, 'label'>; display: string; index: number; extra: string; children?: ReactNode;
 }) {
@@ -98,9 +104,7 @@ function TrendPlot({ points, options }: { points: ChartPoint[]; options: PlotOpt
       <div className="chart-axis" aria-hidden="true">{[1, 2 / 3, 1 / 3, 0].map(fraction =>
         <span key={fraction}>{formatChartValue(fraction * top, options, true)}</span>)}</div>
       <div className={`chart-columns${line ? ' line-chart' : ''}`} {...(isTimeGroup(group) && zoomTip)}>
-        {line && <svg className="chart-line" aria-hidden="true" viewBox="0 0 1000 100" preserveAspectRatio="none">
-          <polyline points={pointsOnLine} fill="none" vectorEffect="non-scaling-stroke" />
-        </svg>}
+        {line && <ChartLine points={pointsOnLine} />}
         {points.map((point, index) => <div key={point.key} className="chart-column">
           <div className="mark-area" style={{ '--height': `${point.value / top * 100}%` } as CSSProperties}>
             <PointButton point={point} display={formatChartValue(point.value, options)} index={index} extra={line ? 'line-point' : 'bar-point'} />

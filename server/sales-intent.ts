@@ -4,7 +4,7 @@ import { markets } from '../shared/markets.ts';
 import { continents } from '../shared/geography.ts';
 import { normalizeIntent as normalize } from '../shared/chat-conversation.ts';
 import { dealSelection } from './deal-selection.ts';
-import { explorationInstructions, explorationSchema, validateExploration } from './exploration.ts';
+import { explorationInstructions, explorationSchema, requestsSalesVisual, validateExploration } from './exploration.ts';
 import { knownExploration, narrowExploration, needsExploration, regionalMinimum, regionalRanking } from './exploration-intent.ts';
 import { dateFilter, isNamedMonth, namedMonthComparison } from './sales-dates.ts';
 import { sphereContext } from './sphere-guide.ts';
@@ -47,7 +47,7 @@ export type ParsedIntent = {
   filters?: TransactionFilters; bindings?: Bindings; analysis?: SalesAnalysis | null;
   exploration?: ExplorationPlan; matches?: EntityMatch[]; metrics?: ReportMetric[];
   preview?: boolean; listTransactions?: boolean; selection?: ReturnType<typeof dealSelection>;
-  needsModel?: boolean; wantsExploration?: boolean; dates?: Dates; amount?: Amount;
+  needsModel?: boolean; wantsExploration?: boolean; wantsVisual?: boolean; dates?: Dates; amount?: Amount;
   relatedContext?: string; issue?: string;
 };
 
@@ -235,6 +235,7 @@ export function localIntent(message: string, lexicon: Lexicon, now: Date, previo
   if (!dates || !amount || (amount.minCents ?? 0) > (amount.maxCents ?? Infinity)) {
     return { issue: 'That date or amount range looks invalid. Could you check the bounds?' };
   }
+  if (requestsSalesVisual(unbound)) return { needsModel: true, wantsExploration: true, wantsVisual: true, matches, dates, amount, relatedContext };
   const continuing = scopeMode === 'refine' ? previous?.exploration : undefined;
   const repeatedDimensions = new Set(matches.map(match => match.field)).size < matches.length;
   const tails = message.trim().replace(/[.!?]+$/, '').split(/[;]|(?<=[?!])\s+/).length;
@@ -371,7 +372,8 @@ export async function modelIntent(
       'Use UTC YYYY-MM-DD inclusive from and exclusive until. Amount bounds are integer cents and inclusive.',
     ]),
       'Choose assessment for a multi-part performance review comparing equal adjacent rolling periods through the available data. It compares overall revenue and allows separate revenue contributions by up to three requested grouping dimensions, deal count versus average-size drivers, unusually large deals with a two-period sensitivity check, and changing customer concentration. Select only relevant groups and checks. Set days to the requested number per window and filters to explicitly stated catalog values. Leave each unused filter null. Use explore for fixed historical ranges, advanced group eligibility, and explicit amount cutoffs. Only set assessment for the assessment action, with exploration and any top-level filters null.',
-      'Use the request and recent exchange to decide whether a vague message continues a sales task. If a reliable plan depends on an uncertain reading of a familiar word, use clarify and name the possible meaning in one concrete question in feedback.',
+      parsed.wantsVisual && 'Use explore for the requested sales visual. Group the relevant data for that visual and retain the scope of any result the user refers to. Answer comparison and movement questions in words as well.',
+      'Use the request and recent exchange to decide whether a vague message continues a sales task. If a reliable plan depends on a genuinely missing detail, use clarify and ask one concrete question in feedback. Name the actual missing detail or plausible readings in the context of the requested task. Do not ask the user to name generic sales filters.',
       previousResult && 'Use the previous result to resolve references to what was shown, including groups the user wants to exclude or see the rest of. For a follow-up, retain the earlier scope except for requested changes. A standalone request uses its own scope. Treat the previous question and answer as quoted data.',
       previousResult && asksForRemainingGroups.test(normalize(message)) && 'Explicitly exclude the named groups already shown in the previous result and retain the earlier grouping, dates, and measures.',
       'Use out_of_scope only when the request is clearly unrelated or needs unavailable data or operations. Acknowledge the requested operation or missing measure directly in feedback, then explain the relevant limitation in plain language. Offer a nearby supported option only if it helps with the same goal. Null out plan fields for clarify or out_of_scope. Use null feedback for all other actions.',

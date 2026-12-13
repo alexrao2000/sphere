@@ -5,6 +5,8 @@ import type { Transaction } from '../shared/money.ts';
 import { Icon } from './icon.tsx';
 import { TransactionViewLink } from './chat-transaction-preview.tsx';
 import { localDateTime, money } from './ui.ts';
+import { ReplyDiagram, ReplyVisual } from './chat-visual.tsx';
+import { isChatDiagram, isChatVisual, type ChatDiagram, type ChatVisual } from '../shared/chat-visual.ts';
 
 type Deal = Pick<Transaction, 'customer' | 'amountCents' | 'currency' | 'date' | 'rep'> & { id?: string };
 type Report =
@@ -21,6 +23,8 @@ export type ReplyControls = {
   transactionPreview?: { deals: Deal[] };
   dealOrder?: string;
   chartNotes?: ChartNotes;
+  visual?: ChatVisual;
+  diagram?: ChatDiagram;
   relatedObservation?: string;
   notices?: Array<{ message: string }>;
   choices?: string[];
@@ -88,6 +92,8 @@ function ChartNoteExcerpts({ notes }: { notes?: ChartNotes }) {
 function Controls({ item, active }: { item: ReplyControls; active: boolean }) {
   return <>
     {reportSummaries(item).map((summary, index) => <p key={index} className="reply-report">{summary}</p>)}
+    {isChatVisual(item.visual) ? <ReplyVisual visual={item.visual} /> : null}
+    {isChatDiagram(item.diagram) ? <ReplyDiagram diagram={item.diagram} /> : null}
     <TransactionResults item={item} />
     <ChartNoteExcerpts notes={item.chartNotes} />
     {item.relatedObservation && <p className="reply-observation">{item.relatedObservation}</p>}
@@ -102,7 +108,7 @@ function Controls({ item, active }: { item: ReplyControls; active: boolean }) {
 const roots = new WeakMap<Element, Root>();
 
 export function mountReplyControls(container: HTMLElement, item: ReplyControls, active: boolean) {
-  if (!(item.kind === 'apply' || item.report || item.reports?.length || item.chartNotes?.excerpts.length ||
+  if (!(item.kind === 'apply' || item.report || item.reports?.length || item.chartNotes?.excerpts.length || item.visual || item.diagram ||
       item.relatedObservation || item.notices?.length || item.choices?.length)) return;
   const host = document.createElement('div');
   host.dataset.replyControls = '';

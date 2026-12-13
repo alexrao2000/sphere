@@ -232,7 +232,7 @@ test('Julie shimmers while waiting and presents a stable elapsed-time disclosure
     waiting.resolve();
   }
   await expect(thinking).toBeHidden();
-  await expect(summary).toHaveText(/^Activity · /);
+  await expect(summary).toHaveText(/^Thought for /);
   await expect(disclosure).not.toHaveAttribute('open');
   await summary.press('Enter');
   await expect(disclosure).toHaveAttribute('open', '');
@@ -1007,13 +1007,24 @@ test('Transactions page size stays independent of panel height and renders long 
   await openDashboard(page);
   const viewport = page.getByRole('region', { name: 'Sales transactions' });
   const rows = viewport.locator('tbody tr[data-sale-index]');
+  const filler = viewport.locator('.table-empty-rows');
   const range = page.locator('#page-count');
   await expect(rows).toHaveCount(7);
+  const resize = button(page, 'Resize Transactions');
+  for (let step = 0; step < 3; step++) await resize.press('ArrowDown');
+  await expect(filler).toHaveAttribute('aria-hidden', 'true');
+  await expect(filler).toHaveCSS('background-image', /repeating-linear-gradient/);
+  await expect.poll(async () => (await filler.boundingBox())?.height ?? 0).toBeGreaterThan(0);
   await expect.poll(() => viewport.evaluate(node => node.scrollHeight - node.clientHeight)).toBe(0);
   const pageSize = page.getByRole('combobox', { name: 'Rows per page' });
   await pageSize.selectOption('50');
   await expect(range).toContainText(/^1–50 of /);
   await expect(rows).toHaveCount(20);
+  await expect(viewport).toHaveCSS('scrollbar-width', 'thin');
+  await expect(viewport).toHaveCSS('scrollbar-color', /(?:transparent|rgba\(0, 0, 0, 0\))$/);
+  await viewport.press('PageDown');
+  await expect.poll(() => viewport.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  await expect.poll(async () => (await filler.boundingBox())?.height).toBe(0);
   await viewport.evaluate(node => { node.scrollTop = node.scrollHeight - node.clientHeight - 35; });
   await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(40);
   await viewport.evaluate(node => { node.scrollTop = node.scrollHeight; });
@@ -1316,7 +1327,7 @@ test('Julie shows revenue and recent deals together at phone width', async ({ pa
   await expect(trace).not.toHaveAttribute('open', '');
   expect((await trace.boundingBox()).y).toBeLessThan((await response.locator('.reply-text').boundingBox()).y);
   const timing = trace.locator('summary');
-  await expect(timing).toHaveText(/^Activity · (?:<1|\d+(?:\.\d+)?) (?:ms|s)$/);
+  await expect(timing).toHaveText(/^Thought for (?:<1|\d+(?:\.\d+)?) (?:ms|s)$/);
   await timing.click();
   await expect(trace).toContainText('across all dates and regions');
   await expect(trace).toContainText('Selected the 3 most recent by transaction date');
@@ -1626,7 +1637,7 @@ test('dashboard drops stay inline and Julie’s reply text is selectable', async
   expect(await sentChip.evaluate(aroundChip)).toEqual(['How does ', 'this work?']);
   const sentence = page.locator('.agent-message .reply-text p');
   await expect(sentence).toContainText('5–15 seconds');
-  const summary = page.locator('.decision-trace summary').filter({ hasText: /^Activity · / });
+  const summary = page.locator('.decision-trace summary').filter({ hasText: /^Thought for / });
   await expect(summary.locator('..')).not.toHaveAttribute('open', '');
   await summary.click();
   await expect(summary.locator('..')).toContainText('Looked up how this Sphere feature works.');

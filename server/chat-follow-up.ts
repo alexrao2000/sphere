@@ -2,8 +2,9 @@ import { ModelBudgetError } from './model-budget.ts';
 import { ModelSpendLimitError } from './model-spend.ts';
 import { withModelRecovery } from './model-recovery.ts';
 import { salesDisplayedGroups, salesEvidenceDigest, salesObservedAt } from './sales-explanation.ts';
-import { sphereContext } from './sphere-guide.ts';
+import { asksAboutTransactionWorkflow, sphereContext } from './sphere-guide.ts';
 import { normalizeIntent } from '../shared/chat-conversation.ts';
+import { asksForDiagram, isChatDiagram, type ChatDiagram } from '../shared/chat-visual.ts';
 import { locationClarificationSchema, draftQuestion, draftSchema, type TransactionDraft, type PendingLocation, type LocationProposal, type reviewTransactionDraft } from './transaction-draft.ts';
 
 import type { Model } from './model.ts';
@@ -17,9 +18,11 @@ type ReplyWithEvidence = HistoryEntry & {
   [salesEvidenceDigest]?: string;
   [salesObservedAt]?: string;
 };
+export const diagramSubjectTopic = 'diagram_subject';
+
 type DraftReview = ReturnType<typeof reviewTransactionDraft>;
 type FollowUpReply = {
-  kind: 'note'; message: string; reasonCode?: string; topic?: string; trace?: { route: string; reason: string };
+  kind: 'note'; message: string; markdown?: string; diagram?: ChatDiagram; reasonCode?: string; topic?: string; trace?: { route: string; reason: string };
 };
 type FollowUpResult = FollowUpReply |
   { draftReview: DraftReview } |
@@ -32,11 +35,21 @@ type FollowUpOptions = {
   draftExchange?: unknown; reviewDraft?: ReviewDraft; telemetry?: Telemetry;
 };
 type ModelReply = {
-  status?: string; message?: unknown; meaningAssumption?: unknown; values?: TransactionDraft | null;
+  status?: string; message?: unknown; diagram?: unknown; meaningAssumption?: unknown; values?: TransactionDraft | null;
   countryClarification?: LocationProposal | null; regionClarification?: LocationProposal | null; draftReview?: DraftReview;
 };
 
 export const referencesReply = /\b(?:that|this|it|what you (?:just )?said|(?:your|last|previous) (?:answer|reply|result|analysis))\b/;
+
+export function asksForElaboration(message: string) {
+  const text = normalizeIntent(message);
+  return /^(?:(?:can|could|would) you |please )?(?:explain (?:it |this |that )?(?:a bit |some )?more|explain (?:it |this |that )?in more detail|(?:say|tell me) (?:a bit |some )?more|(?:elaborate|expand|go into more detail)(?: on (?:it|that|this))?)(?: please)?$/.test(text);
+}
+
+export function asksAboutAnalysisMethod(message: string) {
+  const text = normalizeIntent(message);
+  return /^(?:(?:can|could|would) you |please )?(?:what (?:does|do) .+? (?:mean|measure|represent)\b|how (?:is|are) .+? (?:calculated|defined|measured)\b|(?:explain )?how (?:do|does|did) (?:you|julie|sphere|we) (?:calculate|define|measure|interpret|identify|decide|flag)\b)/.test(text);
+}
 
 export function asksAboutAssistant(text: string) {
   const subject = /^(?:(?:wait|so|sorry|just checking) )?(?:(?:are|were) you|(?:is|was) your name|do you go by|what did you say your name was)\b/;
@@ -45,7 +58,7 @@ export function asksAboutAssistant(text: string) {
 }
 
 export function followUpContext(question: unknown, reply: ReplyWithEvidence) {
-  if (reply.kind === 'tool' || reply.draftUpdate || reply.reasonCode || !(reply.topic || reply.trace)) return null;
+  if (reply.kind === 'tool' || reply.draftUpdate || (reply.reasonCode && reply.topic !== diagramSubjectTopic) || !(reply.topic || reply.trace)) return null;
   const { filters, interpretation, choices, transactionPreview } = reply;
   const reports = (reply.reports ?? (reply.report ? [reply.report] : [])).map(
     ({ metric, count, cents, currency, usdEquivalent, deal }) => ({ metric, count, cents, currency, usdEquivalent,
@@ -59,14 +72,18 @@ export function followUpContext(question: unknown, reply: ReplyWithEvidence) {
     question: typeof question === 'string' ? question.slice(0, 4500) : undefined,
     answer: text.slice(0, 4500), kind: reply.kind, turnId: reply.turnId, topic: reply.topic, filters, interpretation, choices,
     reports, matchingTransactions: transactionPreview?.total,
+    ...(isChatDiagram(reply.diagram) && { diagram: reply.diagram }),
     ...(reply[salesDisplayedGroups] ? { displayedGroups: reply[salesDisplayedGroups] } : {}),
     ...(reply[salesEvidenceDigest] ? { salesDigest: reply[salesEvidenceDigest] } : {}),
     ...(reply[salesObservedAt] && { salesObservedAt: reply[salesObservedAt] }),
   };
 }
 
-export function storedResultContext(entries: Array<ReplyWithEvidence | null>, turnId: string) {
-  const index = entries.findLastIndex(entry => entry?.turnId === turnId && ['note', 'apply'].includes(entry.kind ?? ''));
+export function storedResultContext(entries: Array<ReplyWithEvidence | null>, turnId?: string) {
+  const index = entries.findLastIndex(entry => entry && ['note', 'apply'].includes(entry.kind ?? '') &&
+    (turnId !== undefined ? entry.turnId === turnId
+      : !entry.reasonCode && Boolean(entry.trace || entry.topic) && !entry.draftUpdate &&
+        Boolean((entry.markdown ?? entry.message)?.trim())));
   if (index < 0) return null;
   const question = entries.slice(0, index).findLast(entry => entry?.kind === 'user')?.message;
   const reply = entries[index];
@@ -87,6 +104,21 @@ const schema = {
     },
   },
 };
+const diagramSchema = {
+  type: ['object', 'null'], additionalProperties: false, required: ['title', 'rows', 'links'],
+  properties: {
+    title: { type: 'string' },
+    rows: { type: 'array', items: { type: 'array', items: {
+      type: 'object', additionalProperties: false, required: ['id', 'label', 'detail'],
+      properties: { id: { type: 'string' }, label: { type: 'string' }, detail: { type: ['string', 'null'] } },
+    } } },
+    links: { type: 'array', items: {
+      type: 'object', additionalProperties: false, required: ['from', 'to', 'both'],
+      properties: { from: { type: 'string' }, to: { type: 'string' }, both: { type: 'boolean' } },
+    } },
+  },
+};
+
 function replyText(reply: ModelReply | undefined) {
   const message = typeof reply?.message === 'string' && reply.message.length <= 1200 ? reply.message.trim() : '';
   const assumption = typeof reply?.meaningAssumption === 'string' && reply.meaningAssumption.length <= 200
@@ -112,31 +144,47 @@ function preserveRestatedRevenue(question: string, text: string, context: Return
 export async function answerFollowUp(model: Model | null | undefined, message: string, context: ReturnType<typeof followUpContext>, {
   allowHandoff = false, previousResult, lastExchange, parsedDateHint, draft, reps, pendingCountry, pendingRegion, draftExchange, reviewDraft, telemetry = noTelemetry,
 }: FollowUpOptions = {}): Promise<FollowUpResult> {
-  const unavailable = context
-    ? 'I couldn’t restate that answer right now. You can retry or refer to the previous result.'
-    : 'I couldn’t answer that right now. Try asking again in a moment.';
+  const suppliedDiagramSubject = context?.topic === diagramSubjectTopic;
+  const diagramRequested = asksForDiagram(message) || suppliedDiagramSubject;
+  const unavailable = diagramRequested
+    ? 'I couldn’t draw the diagram right now. Please try again.'
+    : context
+      ? 'I couldn’t restate that answer right now. You can retry or refer to the previous result.'
+      : 'I couldn’t answer that right now. Try asking again in a moment.';
   const fallback = (reasonCode: string): FollowUpReply => ({ kind: 'note', reasonCode, message: unavailable });
   if (!model) return fallback('model_unavailable');
-  const handoffs = allowHandoff ? ['sales_overview', 'sales_query', ...(draft ? ['transaction_draft', 'draft_review'] : [])] : [];
+  const handoffs = !allowHandoff ? []
+    : diagramRequested ? ['sales_query']
+      : ['sales_overview', 'sales_query', ...(draft ? ['transaction_draft', 'draft_review'] : [])];
+  const workflowQuestion = asksAboutTransactionWorkflow(message);
+  const methodQuestion = asksAboutAnalysisMethod(message);
+  const expandExplanation = asksForElaboration(message) && Boolean(context || lastExchange || previousResult);
   const responseSchema = {
     ...schema,
-    required: draft ? [...schema.required, 'values', 'countryClarification', 'regionClarification'] : schema.required,
+    required: [...schema.required, 'diagram', ...(draft ? ['values', 'countryClarification', 'regionClarification'] : [])],
     properties: {
       ...schema.properties,
+      diagram: diagramSchema,
       status: { type: 'string', enum: [...schema.properties.status.enum, ...handoffs, ...(draft ? ['draft_answer', 'draft_guidance'] : [])] },
       ...(draft && { values: draftSchema, countryClarification: locationClarificationSchema, regionClarification: locationClarificationSchema }),
     },
   };
   try {
     const request = {
-      schemaName: 'conversation_reply', schema: responseSchema, maxTokens: draft ? 650 : 450,
+      schemaName: 'conversation_reply', schema: responseSchema, maxTokens: diagramRequested || workflowQuestion || methodQuestion || expandExplanation ? 1200 : draft ? 650 : 450,
       instructions: [
         sphereContext,
         'Interpret brief or vague messages using the active workflow and the recent exchange. Carry forward a sales task when the exchange supports it, even if the current message contains no sales keywords. Recognize ordinary conversational shorthand in context. When the user is retracting a remark or signaling that it was a joke, use acknowledge with both text fields null unless they also ask for something new.',
         'When you infer that an ambiguous familiar word is a name or specialized term, and the user has not established that meaning, write the inferred meaning in meaningAssumption as a short clause using the original word. Sphere shows this as “I’m assuming …” before the reply. Supply the field even when the conversation makes the inference likely. Capitalization is a clue, not confirmation or evidence a record exists. If choosing between meanings would change the answer or action and context does not favor one, use needs_context and ask one short question that names the plausible readings.',
         'When the meaning has already been established, continue directly. For a casual observation that does not ask for an action or an answer, use answer. If there is a meaning assumption and it is enough by itself, set message to null. Do not turn it into a choice between sales actions. If a clarification is needed about a word, ask what the word refers to before asking what the user wants to do with it.',
         'Read terse replies in the context of the immediately preceding exchange. Acknowledgments, jokes, retractions like "jk" or "just kidding", and ordinary conversational reactions are replies to that exchange. Use acknowledge for a simple retraction and leave meaningAssumption null. Treat a fragment as a person or company only when the exchange gives a concrete reason to read it as a name.',
-        'Answer in short, plain text using facts about Sphere, yourself, or the previous answer. Close completed answers without generic invitations or follow-up questions.',
+        'Answer concisely using facts about Sphere, yourself, or the previous answer. Use Markdown for emphasis, short headings, lists, or tables when useful. Do not include HTML or invent links. Close completed answers without generic invitations or follow-up questions.',
+        workflowQuestion && 'Explaining how transaction review, approval, or reversals work is in scope. Treat the question as a request for guidance and do not claim to change any records. Use answer, or draft_answer for a question about the active draft. Choose a diagram for multi-step workflows when it makes the order or approval points easier to understand, even if the user does not name a visual format. A single definition or control generally only needs text.',
+        methodQuestion && 'Explaining a measure, calculation, or decision rule in sales is in scope. Answer a conceptual question directly. If the question refers to an earlier result, use its documented method and values. Only hand off to the sales tools when additional recorded data is needed.',
+        expandExplanation && 'Expand the nearest relevant explanation. Preserve the earlier scope and facts. If the earlier explanation has no diagram and the user asks to expand a calculation, workflow, or decision rule with multiple steps, include a diagram that shows how the steps lead to the result. Put the main takeaway in message and the sequence in diagram, especially when another paragraph would repeat the earlier answer. If a diagram was already shown, add a useful detail instead of repeating it verbatim. For a simple fact or definition that does not need a sequence, answer in text.',
+        diagramRequested && 'The user wants a diagram. If they give only the format or refer to “that”, use the nearest relevant explanation or result already in the conversation. If the previous reply asked what to diagram, read the new message as the subject unless it clearly changes the task. When the subject is genuinely missing, use needs_context and ask what the diagram should show. Name the competing subjects if there is a real ambiguity. Only hand off to sales_query when generating the visual requires fresh sales data. Do not send an explanation of a prior method to the sales planner.',
+        suppliedDiagramSubject && 'You just asked what the diagram should show. Unless the current message clearly starts a different task, treat it as the user’s answer to that question. Use their topic to create the diagram. A topic named without a date range or filters is enough for a conceptual diagram. State a reasonable assumption if helpful. Ask again only if the new message still gives no identifiable subject.',
+        'For an in-scope explanation of how a sales concept or a Sphere workflow works, include a diagram if the user asks for one or if showing the steps makes it clearer. Keep the main answer in message. For a diagram, supply a title of up to 72 characters, two to six rows, and links between neighboring rows. Each row contains one to three cards, up to 12 cards overall. Use short labels (48 characters max) and optional plain-text detail (120 characters max, null when unnecessary). Assign unique lowercase IDs beginning with a letter. Each link connects one card to a card in the next row by ID. Connect every card. Set both to true only if the relationship goes in both directions. For a sequence, use exactly one card per row. Place cards side by side only for genuinely distinct branches or parallel relationships supported by the explanation. For a decision, label each branch with the real condition. Never invent branches or extra steps for visual variety. Use established app behavior or general sales concepts. Set diagram to null for other replies and for sales handoffs. Never expose internal architecture or imply that a step has been executed.',
         (context || previousResult) && !draft && 'If the user asks what to investigate or check next based on a sales result, give a concrete next check grounded in that result and say what it could reveal. Name the customer or rep if the check concerns a specific deal with those details. Use sales_query only if you need additional recorded sales facts to recommend a check.',
         'Begin by responding to what the user asked for, including short commands that continue the previous exchange. If you cannot do it, say so plainly and identify the requested action or the relevant limitation. Offer a next option only if it helps with the same task. Avoid a generic introduction or a list of capabilities in place of an answer.',
         'Use identity_change when the user asks you to adopt a different name or replace your identity as Julie. Acknowledge the requested change and say you will keep going by Julie in Sphere. This includes short imperatives in an exchange about your name, or a direct instruction to be or become a named person. Do not interpret a customer or rep name supplied for a sales task or draft as a request to rename you.',
@@ -159,7 +207,7 @@ export async function answerFollowUp(model: Model | null | undefined, message: s
         draft && 'When a colloquial location needs a territory choice, or the user wants to confirm their terminology, return transaction_draft with regionClarification using the exact phrase as alias. Set candidate to West, East, Central, or International when there is a likely choice, or null when multiple territories are plausible. Leave values.region null until the user confirms. A confirmed alias is remembered for that browser. Use at most one location clarification, with null in each unused clarification field.',
         'Reserve out_of_scope for clearly unrelated or unsupported tasks. In message, name the specific subject or operation the user asked for, then explain why that is outside Sphere’s sales and transaction role. Name the topic instead of just calling it a general-knowledge question. Do not answer the unrelated question. When needs_context applies, put the clarifying question in message.',
       ].filter(Boolean).join(' '),
-      input: { query: message, previous: context, ...(lastExchange ? { lastExchange } : {}), ...(previousResult ? { previousResult } : {}), ...(parsedDateHint ? { parsedDateHint } : {}),
+      input: { query: message, previous: context, ...(suppliedDiagramSubject && { requestedDiagramSubject: message }), ...(lastExchange ? { lastExchange } : {}), ...(previousResult ? { previousResult } : {}), ...(parsedDateHint ? { parsedDateHint } : {}),
         ...(draft && { draft, nextDraftQuestion: draftQuestion(draft), reps, pendingCountry, pendingRegion, draftExchange }) },
     };
     const validate = (input: unknown, previous?: ModelReply) => {
@@ -167,7 +215,7 @@ export async function answerFollowUp(model: Model | null | undefined, message: s
       const status = typeof proposal.status === 'string' ? proposal.status : '';
       const message = typeof proposal?.message === 'string' && proposal.message.length <= 1200 ? proposal.message.trim() : '';
       if (status === 'acknowledge') return { value: { status: 'answer', message: 'Got it.' } };
-      if (reviewDraft && ['transaction_draft', 'draft_guidance'].includes(status)) {
+      if (!diagramRequested && reviewDraft && ['transaction_draft', 'draft_guidance'].includes(status)) {
         const accepted = previous?.draftReview?.reply.draftUpdate;
         const values = { ...Object.fromEntries(Object.entries(proposal.values ?? {}).filter(([, value]) => value != null)), ...accepted };
         const guidance = status === 'draft_guidance';
@@ -184,12 +232,16 @@ export async function answerFollowUp(model: Model | null | undefined, message: s
           issues: ['Acknowledge the request to change your name and explicitly say you will keep going by Julie.'],
         };
       }
+      if (['answer', 'draft_answer'].includes(status) && replyText(proposal) &&
+          (proposal.diagram != null || diagramRequested) && !isChatDiagram(proposal.diagram)) {
+        return { issues: ['Return a diagram with a short title, two to six rows, and links connecting all cards in neighboring rows by their unique IDs. If the subject is unclear, ask what to diagram. If new sales data is needed, hand off.'] };
+      }
       if (handoffs.includes(status) || (status === 'answer' && replyText(proposal)) || (['draft_answer', 'identity'].includes(status) && message)) return { value: proposal };
       if (status === 'needs_context' && message.endsWith('?') &&
           (!draft || normalizeIntent(message) !== normalizeIntent(draftQuestion(draft)))) {
         const ambiguousEntity = proposal.meaningAssumption || /\b(?:customer|client|organization|company|person|country|place|region)\b/i.test(message);
         const asksAboutSalesTask = /\b(?:sales?|deals?|transactions?|revenue|bookings?)\b/i.test(message);
-        if (allowHandoff && !draft && !context && !previousResult && ambiguousEntity && !asksAboutSalesTask) {
+        if (allowHandoff && !diagramRequested && !draft && !context && !previousResult && ambiguousEntity && !asksAboutSalesTask) {
           return {
             value: proposal,
             issues: ['Ask what the user wants to do with the named subject in Sphere. Make the question about the relevant sales or transaction task. Avoid asking only whether the name describes a person, organization, or place.'],
@@ -201,9 +253,12 @@ export async function answerFollowUp(model: Model | null | undefined, message: s
         }
         return { value: proposal };
       }
+      if (status === 'out_of_scope' && (workflowQuestion || methodQuestion) && !previous) return { value: proposal,
+        issues: [workflowQuestion ? 'A request to explain the normal approval or reversal process is supported. Distinguish explaining the workflow from executing it.'
+          : 'Explain the meaning or method of a supported sales calculation. Distinguish explaining a measure from running a new analysis.'] };
       if (status === 'out_of_scope' && !draft && message) return { value: proposal };
       if (status === 'out_of_scope' && draft && message && previous?.status === 'out_of_scope') return { value: proposal };
-      const draftReview = previous?.draftReview ?? reviewDraft?.();
+      const draftReview = diagramRequested ? undefined : previous?.draftReview ?? reviewDraft?.();
       return {
         value: draftReview ? { ...proposal, draftReview } : proposal,
         issues: [status === 'out_of_scope' && draft
@@ -216,22 +271,28 @@ export async function answerFollowUp(model: Model | null | undefined, message: s
     const messageText = replyText(result);
     if (result?.status && handoffs.includes(result.status)) return { handoff: result.status, values: result.values, countryClarification: result.countryClarification, question: messageText };
     if (draft && result?.status === 'draft_answer' && messageText) {
-      return { kind: 'note', message: messageText,
+      return { kind: 'note', message: messageText, markdown: messageText,
+        ...(isChatDiagram(result.diagram) && { diagram: result.diagram }),
         trace: { route: 'Transaction draft', reason: 'Answered using the current form and its conversation context.' } };
     }
     if (result?.status === 'needs_context') {
-      return { kind: 'note', message: messageText || (context
-        ? 'Which part of the previous result would you like me to clarify?'
+      return { kind: 'note', message: messageText || (diagramRequested
+        ? 'What would you like the diagram to show?'
+        : context ? 'Which part of the previous result would you like me to clarify?'
         : 'What would you like to find out or do in Sphere?'),
-      reasonCode: 'needs_context', trace: { route: 'Conversation follow-up', reason: 'The intended sales task or reference was ambiguous.' } };
+      reasonCode: 'needs_context', ...(diagramRequested && { topic: diagramSubjectTopic }),
+      trace: { route: 'Conversation follow-up', reason: 'Asked which subject or result the user meant.' } };
     }
     if (result?.status === 'out_of_scope' && messageText) {
       return { kind: 'note', message: messageText, reasonCode: 'out_of_scope',
         trace: { route: 'Request limits', reason: 'Identified a clearly unrelated task or unsupported operation.' } };
     }
     if (result?.status && ['answer', 'identity', 'identity_change'].includes(result.status) && messageText) {
+      const answer = result.status === 'answer' ? preserveRestatedRevenue(message, messageText, context) : messageText;
       return {
-        kind: 'note', message: result.status === 'answer' ? preserveRestatedRevenue(message, messageText, context) : messageText,
+        kind: 'note', message: answer,
+        ...(result.status === 'answer' && { markdown: answer }),
+        ...(result.status === 'answer' && isChatDiagram(result.diagram) && { diagram: result.diagram }),
         ...(result.status !== 'answer' && { topic: 'identity' }),
         trace: { route: 'Conversation follow-up', reason: context
           ? 'Answered using the previous reply in this chat.' : 'Answered using Sphere’s app and assistant facts.' },

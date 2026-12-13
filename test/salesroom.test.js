@@ -858,6 +858,37 @@ test('reply stream sends the trace and interpretation before answer text', async
   assert.match(delta, /^event: delta\n/);
 });
 
+test('agent evaluation sends diagrams to browsers still using the older step renderer', async t => {
+  const question = 'Can you explain to me with a diagram? How can I use you?';
+  const diagram = {
+    title: 'Using Julie',
+    rows: [
+      [{ id: 'ask', label: 'Ask Julie', detail: 'Describe what you want to do.' }],
+      [{ id: 'review', label: 'Review Sales', detail: null }, { id: 'draft', label: 'Draft a Sale', detail: null }],
+    ],
+    links: [{ from: 'ask', to: 'review', both: false }, { from: 'ask', to: 'draft', both: false }],
+  };
+  const app = await start(t, { model: async ({ schemaName }) => schemaName === 'sales_scenario' ? scenario
+    : { status: 'answer', message: 'You can review sales or prepare a draft.', diagram } });
+  const expected = { ...diagram, steps: ['Ask Julie — Describe what you want to do.', 'Review Sales / Draft a Sale'] };
+
+  const response = await fetch(app.url + '/api/chat', {
+    method: 'POST', headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
+    body: JSON.stringify({ scope: randomUUID(), message: question }),
+  });
+  const frame = (await response.text()).trim().split('\n\n').at(-1);
+  assert.match(frame, /^event: done/);
+  assert.deepEqual(JSON.parse(frame.split('\n')[1].slice(6)).diagram, expected);
+  assert.deepEqual((await app.ask(randomUUID(), question)).diagram, expected);
+
+  const id = randomUUID();
+  const thread = { id, greeting: 'Hi', updatedAt: Date.now(), latestChoice: null, draft: [],
+    entries: [{ kind: 'user', message: question }, { kind: 'note', message: 'Here is how to use Julie.', diagram }] };
+  const saved = await app.post('/api/chat/history', { active: id, threads: [thread] });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.body.threads[0].entries[1].diagram, expected);
+});
+
 test('the streaming preview closes partial Markdown spans and retains complete markup', () => {
   assert.equal(completeMarkdown('Use **John Sm'), 'Use **John Sm**');
   assert.equal(completeMarkdown('Use **'), 'Use ');

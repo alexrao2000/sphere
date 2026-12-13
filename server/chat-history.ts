@@ -1,6 +1,7 @@
 import { conversationTitlePrompt, fitConversationTitle, type ConversationEntry } from '../shared/chat-conversation.ts';
 
 import type { TransactionFilters } from '../shared/filters.ts';
+import type { ChatDiagram, ChatVisual } from '../shared/chat-visual.ts';
 import type { Model } from './model.ts';
 import type { AtomicWrite, PrepareStatement } from './store.ts';
 
@@ -14,6 +15,8 @@ export type HistoryReport = {
 export type HistoryEntry = ConversationEntry & {
   markdown?: string;
   salesBreakdown?: string;
+  visual?: ChatVisual;
+  diagram?: ChatDiagram;
   relatedObservation?: string;
   interpretation?: string[];
   report?: HistoryReport;
@@ -24,7 +27,7 @@ export type HistoryEntry = ConversationEntry & {
   draftUpdate?: unknown;
   reasonCode?: string;
   turnId?: string;
-  trace?: { id?: string; route?: string; reason?: string; durationMs?: number; steps?: string[] };
+  trace?: { id?: string; route?: string; reason?: string; durationMs?: number; steps?: string[]; approach?: string };
   sandboxPlan?: { id: string; status: string; workspace?: boolean };
   approvalId?: string;
   transactionChanges?: Array<{ id: string; undoOf?: string | null; canUndo: boolean } | null>;

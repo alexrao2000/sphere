@@ -75,7 +75,18 @@ test('Julie reopens a saved reply with an inline transaction preview', async ({ 
   const preview = page.getByRole('table', { name: 'Preview of View West transactions' });
   await expect(preview.getByRole('row').nth(1)).toContainText(first.customer);
   await expect(page.getByRole('link', { name: 'View West transactions', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Open one transaction' })).toBeVisible();
+  const deal = page.getByRole('link', { name: 'Open one transaction' });
+  await expect(deal).toBeVisible();
+  expect(first.id).toMatch(/^[0-9a-f]{32}$/);
+  await deal.click();
+  await expect(page).toHaveURL(new RegExp(`transactionId=${first.id}#transactions-heading$`));
+  const rows = page.locator('#transaction-table tbody tr');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText(first.customer);
+  const back = page.getByRole('button', { name: 'Back to Chat' });
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(page.locator('.agent-message').filter({ has: deal })).toBeFocused();
 
   await expect(page.locator('.reply-source-preview:not([popover])')).not.toContainText(/Showing \d+ of/);
   await page.getByRole('link', { name: 'View All West transactions' }).click();
@@ -83,33 +94,62 @@ test('Julie reopens a saved reply with an inline transaction preview', async ({ 
   await expect(page.locator('#transaction-table').getByRole('row').nth(1)).toContainText(first.customer);
 });
 
-test('History shows a thin scrollbar only while scrolling', { tag: '@ui-regression' }, async ({ page }) => {
-  const threads = Array.from({ length: 40 }, (_, index) => ({
-    id: crypto.randomUUID(), title: `History entry ${index + 1}`, greeting: 'Hello',
-    updatedAt: Date.now() - index, draft: [], latestChoice: null,
-    entries: [{ kind: 'user', message: `Question ${index + 1}` }],
-  }));
-  const seeded = await page.request.post('/api/chat/history', { data: { active: threads[0].id, threads } });
-  expect(seeded.ok()).toBe(true);
-  await page.setViewportSize({ width: 1280, height: 600 });
-  await page.goto('/chat');
-  const history = page.getByRole('complementary', { name: 'Conversation history' });
-  const tour = page.getByRole('button', { name: 'Dismiss tour', exact: true });
-  if (await tour.isVisible()) await tour.click();
-  await expect(history.getByRole('button', { name: 'Question 1', exact: true })).toBeVisible();
-  const hidden = 'rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)';
-  await expect(history).toHaveCSS('scrollbar-color', hidden);
-  const size = await history.evaluate(node => node.clientWidth);
-  await history.hover();
-  await page.mouse.wheel(0, 250);
-  await expect(history).toHaveAttribute('data-scrolling', '');
-  expect(await history.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
-  await expect(history).toHaveCSS('scrollbar-width', 'thin');
-  await expect(history).not.toHaveCSS('scrollbar-color', hidden);
-  await expect(history).not.toHaveAttribute('data-scrolling', '');
-  await expect(history).toHaveCSS('scrollbar-color', hidden);
-  expect(await history.evaluate(node => node.clientWidth)).toBe(size);
-});
+for (const width of [1280, 390]) {
+  test(`History pins its heading and fades only the edges with more conversations at ${width}px`,
+    { tag: '@ui-regression' }, async ({ page }) => {
+      const threads = Array.from({ length: 40 }, (_, index) => ({
+        id: crypto.randomUUID(), greeting: 'Hello', updatedAt: Date.now() - index, draft: [], latestChoice: null,
+        entries: [{ kind: 'user', message: `Question ${index + 1}` }],
+      }));
+      const seeded = await page.request.post('/api/chat/history', { data: { active: threads[0].id, threads } });
+      expect(seeded.ok()).toBe(true);
+      await page.setViewportSize({ width, height: 600 });
+      await page.goto('/chat');
+      const history = page.getByRole('complementary', { name: 'Conversation history' });
+      await page.getByRole('button', { name: 'Dismiss tour', exact: true }).click();
+      if (width < 900) await page.getByRole('button', { name: 'Conversation history', exact: true }).click();
+      await expect(history.getByRole('button', { name: 'Question 1', exact: true })).toBeVisible();
+
+      const heading = history.getByRole('heading', { name: 'History', exact: true });
+      const scroll = history.locator('.chat-history-scroll');
+      const hidden = 'rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)';
+      const expectFades = async (top, bottom) => {
+        await expect(scroll).toHaveCSS('--history-fade-top', top ? '24px' : '');
+        await expect(scroll).toHaveCSS('--history-fade-bottom', bottom ? '24px' : '');
+        await expect(scroll).toHaveCSS('mask-image', top || bottom ? /linear-gradient/ : 'none');
+      };
+      await expect(heading).toBeInViewport({ ratio: 1 });
+      const headingBounds = await heading.boundingBox();
+      await expectFades(false, true);
+      await expect(history).toHaveCSS('mask-image', 'none');
+      await expect(scroll).toHaveCSS('scrollbar-color', hidden);
+
+      const size = await scroll.evaluate(node => node.clientWidth);
+      await scroll.hover();
+      await page.mouse.wheel(0, 180);
+      await expect(scroll).toHaveAttribute('data-scrolling', '');
+      expect(await scroll.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+      await expectFades(true, true);
+      expect(await heading.boundingBox()).toEqual(headingBounds);
+      await expect(scroll).toHaveCSS('scrollbar-width', 'thin');
+      await expect(scroll).not.toHaveCSS('scrollbar-color', hidden);
+      await expect(scroll).not.toHaveAttribute('data-scrolling', '');
+      await expect(scroll).toHaveCSS('scrollbar-color', hidden);
+      expect(await scroll.evaluate(node => node.clientWidth)).toBe(size);
+
+      await scroll.evaluate(node => { node.scrollTop = node.scrollHeight; });
+      await expectFades(true, false);
+      expect(await heading.boundingBox()).toEqual(headingBounds);
+      await expect(history.getByRole('button', { name: 'Question 40', exact: true })).toBeInViewport();
+      await scroll.evaluate(node => { node.scrollTop = 0; });
+      await expectFades(false, true);
+
+      if (width >= 900) {
+        await page.setViewportSize({ width, height: 1800 });
+        await expectFades(false, false);
+      }
+    });
+}
 
 for (const width of [1320, 390]) {
   test(`the transcript fades a clipped message at the top at ${width}px`, { tag: '@ui-regression' }, async ({ page }) => {

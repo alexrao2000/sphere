@@ -10,7 +10,7 @@ import { transactionViewFilters, transactionViewUrl } from '../shared/filters.ts
 import { mountTransactionCards, unmountTransactionCards, type TransactionCardsItem, type ChangePlan, type JournalEntry } from './transaction-cards.tsx';
 import { addTransactionPreviews, unmountTransactionPreviews } from './chat-transaction-preview.tsx';
 import { dealAmount, mountReplyControls, reportSummaries, unmountReplyControls, type ReplyControls } from './chat-reply-controls.tsx';
-import { activityScope, activityScopeText } from './chat-activity.ts';
+import { activityScopeText } from './chat-activity.ts';
 import { chartNoteStorageKey, findChartNotes } from '../shared/chart-note-context.ts';
 import { mountAssistant, mountUserMessage, mountInsightMessage, mountFailedMessage, unmountMessageFrame } from './chat-message.tsx';
 
@@ -28,7 +28,7 @@ type SendOptions = {
 };
 type Interpretation = Pick<StreamMetadata, 'confidence' | 'filters' | 'interpretation' | 'trace'>;
 type ChatEntry = Draft & ReplyControls & TransactionCardsItem & Interpretation & {
-  message?: string; markdown?: string; salesBreakdown?: string; tool?: string; topic?: string; draftPrompt?: string;
+  message?: string; markdown?: string; salesBreakdown?: string; tool?: string; topic?: string; draftPrompt?: string; reasonCode?: string;
   insight?: Insight; files?: string[]; contexts?: ChatContext[]; parts?: Array<string | { label: string; icon?: string }>;
   request?: RequestContext;
 };
@@ -158,39 +158,48 @@ function setConfidence(block: HTMLElement, level?: string) {
   requireElement('strong', status).textContent = confidenceLabel(level);
 }
 
-function traceLabel(durationMs: number) {
-  if (!Number.isFinite(durationMs) || durationMs < 0) return 'Activity';
-  if (durationMs === 0) return 'Activity · <1 ms';
-  const time = durationMs < 1000 ? `${durationMs} ms` : `${Math.round(durationMs / 100) / 10} s`;
-  return `Activity · ${time}`;
+function traceDuration(durationMs?: number) {
+  if (durationMs === undefined || !Number.isFinite(durationMs) || durationMs < 0) return '';
+  if (durationMs === 0) return '<1 ms';
+  return durationMs < 1000 ? `${durationMs} ms` : `${Math.round(durationMs / 100) / 10} s`;
 }
 
 function showInterpretation(block: HTMLElement, { confidence, filters, interpretation, trace }: Interpretation) {
   setConfidence(block, confidence);
   requireElement('.reply-thinking', block).hidden = true;
   const disclosure = requireElement('.decision-trace', block);
-  disclosure.hidden = !trace;
-  if (trace) {
+  const scopes = trace ? activityScopeText(interpretation) : [];
+  const steps = Array.isArray(trace?.steps) ? trace.steps.filter(step => typeof step === 'string' && step.trim()) : [];
+  const approach = typeof trace?.approach === 'string' ? trace.approach.trim() : '';
+  const traceId = trace?.id;
+  const duration = traceDuration(trace?.durationMs);
+  const hasDetails = Boolean(scopes.length || steps.length || approach || traceId);
+  disclosure.hidden = !hasDetails;
+  const timing = requireElement('.reply-timing', block);
+  timing.hidden = hasDetails || !duration;
+  const timingLabel = duration ? `Thought for ${duration}` : '';
+  if (timing.textContent !== timingLabel) timing.textContent = timingLabel;
+  if (hasDetails) {
     const summary = requireElement('.trace-label', disclosure);
-    const label = traceLabel(trace.durationMs);
+    const label = timingLabel || 'Activity';
     if (summary.textContent !== label) summary.textContent = label;
     const scope = requireElement('.trace-scope', disclosure);
-    const scopes = activityScope(interpretation);
     scope.hidden = !scopes.length;
     const scopeText = requireElement('.trace-scope-text', scope);
-    const scopeMarkup = scopes.map(({ label, detail }) =>
-      `<p><span>${safe(label)}</span>${detail ? `<span>${safe(detail)}</span>` : ''}</p>`).join('');
+    const scopeMarkup = scopes.map(text => `<p>${safe(text)}${/[.!?]$/.test(text) ? '' : '.'}</p>`).join('');
     if (scopeText.innerHTML !== scopeMarkup) scopeText.innerHTML = scopeMarkup;
     const activity = requireElement('.trace-actions', disclosure);
-    const steps = Array.isArray(trace.steps) ? trace.steps.filter(step => typeof step === 'string' && step.trim()) : [];
-    activity.hidden = !steps.length;
+    activity.hidden = !steps.length && !approach;
+    const publicSummary = requireElement('.trace-approach', activity);
+    publicSummary.hidden = !approach;
+    if (publicSummary.textContent !== approach) publicSummary.textContent = approach;
     const activityList = requireElement('.trace-steps', activity);
+    activityList.hidden = !steps.length;
     const activityMarkup = steps.map(step => `<li>${safe(step)}</li>`).join('');
     if (activityList.innerHTML !== activityMarkup) activityList.innerHTML = activityMarkup;
-    const traceId = requireElement('.trace-id', disclosure);
-    traceId.hidden = !trace.id;
-    if (trace.id) requireElement('code', traceId).textContent = trace.id;
-    requireElement('.trace-empty', disclosure).hidden = Boolean(scopes.length || steps.length || trace.id);
+    const id = requireElement('.trace-id', disclosure);
+    id.hidden = !traceId;
+    if (traceId) requireElement('code', id).textContent = traceId;
   }
   const description = [...describeFilters(filters).map(part => part.label), ...(!trace ? interpretation ?? [] : [])];
   requireElement('.interpretation-label', block).hidden = !description.length;
@@ -219,8 +228,10 @@ function settleAssistant(
   const transactionForm = item.kind === 'tool' && item.tool === 'open_transaction_form';
   body.hidden = (transactionForm && (!item.draftPrompt || Boolean(item.status))) ||
     Boolean(item.sandboxPlan?.before || item.sandboxPlan?.status === 'review_undo');
-  const text = [item.draftPrompt ?? item.markdown ?? item.message, item.salesBreakdown].filter(Boolean).join('\n\n');
-  paintReply(body, text, Boolean(item.markdown || item.salesBreakdown));
+  const legacyFollowUp = item.kind === 'note' && !item.reasonCode && !item.topic && item.trace?.route === 'Conversation follow-up';
+  const markdown = item.markdown ?? (legacyFollowUp ? item.message : undefined);
+  const text = [item.draftPrompt ?? markdown ?? item.message, item.salesBreakdown].filter(Boolean).join('\n\n');
+  paintReply(body, text, Boolean(markdown || item.salesBreakdown));
   const controls = requireElement('.reply-controls', block);
   unmountTransactionCards(controls);
   unmountTransactionForms(controls);
@@ -313,13 +324,22 @@ export async function createChat({ applyChatFilters, previewTransactions }: Dash
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const status = requireElement('#chat-status');
   const historyButton = requireElement('#toggle-chat-history');
-  const historyPanel = requireElement('#chat-history');
+  const historyScroll = requireElement('.chat-history-scroll');
   const historyList = requireElement('#chat-history-list');
+  function updateHistoryFade() {
+    const { clientHeight, scrollHeight, scrollTop } = historyScroll;
+    historyScroll.toggleAttribute('data-clipped-top', clientHeight > 0 && scrollTop > 1);
+    historyScroll.toggleAttribute('data-clipped-bottom', clientHeight > 0 && scrollHeight - scrollTop - clientHeight > 1);
+  }
+  const historyResize = new ResizeObserver(updateHistoryFade);
+  historyResize.observe(historyScroll);
+  historyResize.observe(historyList);
   let historyIdleTimer: number | undefined;
-  historyPanel.addEventListener('scroll', () => {
-    historyPanel.setAttribute('data-scrolling', '');
+  historyScroll.addEventListener('scroll', () => {
+    updateHistoryFade();
+    historyScroll.setAttribute('data-scrolling', '');
     window.clearTimeout(historyIdleTimer);
-    historyIdleTimer = window.setTimeout(() => historyPanel.removeAttribute('data-scrolling'), 700);
+    historyIdleTimer = window.setTimeout(() => historyScroll.removeAttribute('data-scrolling'), 700);
   }, { passive: true });
   const filePicker = requireElement<HTMLInputElement>('#chat-files');
   const fileError = requireElement('#chat-file-error');
@@ -377,32 +397,41 @@ export async function createChat({ applyChatFilters, previewTransactions }: Dash
     tailFrame = 0;
   }
 
-  function scrollTail(animate = false) {
+  function transcriptTarget(reply?: HTMLElement) {
+    const bottom = Math.max(0, chatScroll.scrollHeight - chatScroll.clientHeight);
+    if (!reply) return bottom;
+    const viewport = chatScroll.getBoundingClientRect();
+    if (!viewport.height || reply.parentElement !== transcript) return chatScroll.scrollTop;
+    const offset = (reply.getBoundingClientRect().top - viewport.top) * chatScroll.offsetHeight / viewport.height;
+    const inset = parseFloat(getComputedStyle(chatScroll).scrollPaddingBlockStart) || 0;
+    return Math.min(bottom, Math.max(0, chatScroll.scrollTop + offset - inset));
+  }
+
+  function scrollTail(animate = false, reply?: HTMLElement) {
     if (!animate || reduceMotion.matches) {
       stopTailScroll();
-      chatScroll.scrollTop = chatScroll.scrollHeight;
+      const target = transcriptTarget(reply);
+      if (!reply || target > chatScroll.scrollTop) chatScroll.scrollTop = target;
       observedTop = chatScroll.scrollTop;
-      tailPaused = false;
+      if (!reply) tailPaused = false;
       updateTranscriptFade();
       return;
     }
-    if (tailFrame || tailDistance() < 1) return;
+    if (tailFrame || transcriptTarget(reply) - chatScroll.scrollTop < 1) return;
     let lastPosition = chatScroll.scrollTop;
     let lastTime = performance.now();
     function step(time: number) {
       tailFrame = 0;
       if (!chatScroll.clientHeight || chatScroll.scrollTop < lastPosition - 1) return;
-      const distance = tailDistance();
-      if (distance < 2 || reduceMotion.matches) {
-        chatScroll.scrollTop = chatScroll.scrollHeight;
-        return;
-      }
+      const distance = transcriptTarget(reply) - chatScroll.scrollTop;
+      if (distance <= 0) return;
+      const settled = distance < 2 || reduceMotion.matches;
       const elapsed = Math.max(1, Math.min(32, time - lastTime));
-      chatScroll.scrollTop += Math.max(1, distance * (1 - Math.exp(-elapsed / 60)));
+      chatScroll.scrollTop += settled ? distance : Math.max(1, distance * (1 - Math.exp(-elapsed / 60)));
       lastPosition = chatScroll.scrollTop;
       observedTop = lastPosition;
       lastTime = time;
-      tailFrame = requestAnimationFrame(step);
+      if (!settled) tailFrame = requestAnimationFrame(step);
     }
     tailFrame = requestAnimationFrame(step);
   }
@@ -770,14 +799,21 @@ export async function createChat({ applyChatFilters, previewTransactions }: Dash
     tailPaused = false;
     scrollTail(true);
     animateComposerFrom(composerStart);
+    let replyStarted = false;
+    let followReply = false;
     const preview = createReplyPreview({
       paint(text, markdown, partial) {
-        const follow = thread === current && followTail();
-        paintReply(requireElement('.reply-text', block), text, markdown, partial);
-        if (follow) scrollTail(true);
+        const body = requireElement('.reply-text', block);
+        if (!replyStarted && !body.hidden && text.trim()) {
+          replyStarted = true;
+          followReply = thread === current && followTail();
+          if (followReply) stopTailScroll();
+        }
+        paintReply(body, text, markdown, partial);
+        if (followReply && thread === current && !tailPaused) scrollTail(true, block);
       },
       metadata(interpretation) {
-        const follow = thread === current && followTail();
+        const follow = !replyStarted && thread === current && followTail();
         showInterpretation(block, interpretation);
         if (interpretation.tool === 'open_transaction_form' || interpretation.sandboxPlan) requireElement('.reply-text', block).hidden = true;
         if (follow) scrollTail(true);
@@ -795,7 +831,7 @@ export async function createChat({ applyChatFilters, previewTransactions }: Dash
         if (response.trace) response.trace.reason = 'Julie kept your existing form open.';
       }
       await preview.finish(response);
-      const follow = thread === current && followTail();
+      const follow = thread === current && (followReply ? !tailPaused : !replyStarted && followTail());
       if (response.savedDraft && draft && !draft.status) {
         const { transaction, observation } = response.savedDraft;
         draft.status = 'saved';
@@ -868,7 +904,7 @@ export async function createChat({ applyChatFilters, previewTransactions }: Dash
             if (thread !== current || !block.isConnected) return;
             chatScroll.scrollTo({ top: chatScroll.scrollHeight, behavior: reduceMotion.matches ? 'instant' : 'smooth' });
           });
-        } else if (follow) scrollTail(true);
+        } else if (follow) scrollTail(true, followReply ? block : undefined);
         status.textContent = [response.confidence && confidenceLabel(response.confidence),
           ...activityScopeText(response.interpretation), ...describeFilters(response.filters).map(part => part.label), response.message, ...reportSummaries(response), response.relatedObservation, ...(response.notices ?? []).map(notice => notice.message)]
           .filter(Boolean).join('. ');
@@ -884,6 +920,7 @@ export async function createChat({ applyChatFilters, previewTransactions }: Dash
       }
     } catch {
       const follow = thread === current && followTail();
+      if (thread === current && followReply) stopTailScroll();
       preview.stop();
       unmountMessage(block);
       block.remove();

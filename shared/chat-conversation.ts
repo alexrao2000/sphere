@@ -71,7 +71,8 @@ export type ConversationEntry = {
 const isReply = (entry: ConversationEntry | null | undefined) => ['note', 'apply', 'clarify', 'confirm', 'tool'].includes(entry?.kind ?? '');
 
 function replyTopic(reply: ConversationEntry | null | undefined) {
-  return reply?.topic ?? (reply?.kind === 'note' && reply.message === socialReplies.identity ? 'identity' : undefined);
+  return reply?.topic === 'identity' || (reply?.kind === 'note' && reply.message === socialReplies.identity)
+    ? 'identity' : undefined;
 }
 
 export const previousReplyTopic = (entries: readonly (ConversationEntry | null | undefined)[]) => replyTopic(entries.findLast(isReply));

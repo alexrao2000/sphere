@@ -37,6 +37,14 @@ const topics: ReadonlyArray<readonly [pattern: RegExp, response: string]> = [
   [/\b(?:workspace navigation|sales overview|sales assistant|julie)\b/, 'Use **Overview** to browse live data or open **Julie** to search, summarize, attach dashboard controls, or open a transaction form. On desktop, move to the top edge to switch between **Overview** and **Chat**.'],
 ];
 
+export function asksAboutTransactionWorkflow(message: string) {
+  const text = normalizeIntent(message);
+  return /\b(?:walk (?:me|us) through|what happens|how (?:does|do|did|would|is|are)|explain how)\b/.test(text) &&
+    /\b(?:approv\w*|undo\w*|revers(?:e|ing|al)|draft|proposed (?:transaction )?change)\b/.test(text) &&
+    /\b(?:transaction\w*|deal|sale|edit|delet\w*|change\w*|draft|julie|sphere)\b/.test(text) &&
+    !/\b(?:bypass|circumvent|skip)\b/.test(text);
+}
+
 export function featureHelp(message: string) {
   const text = normalizeIntent(message);
   if (!/^(?:please )?(?:how|what|where|why|explain|tell me|help|about)\b/.test(text) &&

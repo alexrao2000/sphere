@@ -225,6 +225,7 @@ function TransactionTable({ rows, filters, filteredByJulie, chatReturn, onFilter
             {rows && !pageRows.length && <tr><td className="empty-table" colSpan={columnOrder.length}>No transactions match these filters.</td></tr>}
           </tbody>
         </table>
+        {loaded && <div className="table-empty-rows" aria-hidden="true" />}
       </div>
       <footer className="pagination">
         <span id="page-count" role="status">{rows && (ordered.length ? `${start + 1}–${start + pageRows.length} of ${count}` : '0 transactions')}</span>
