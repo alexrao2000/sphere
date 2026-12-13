@@ -2,6 +2,8 @@
 
 Sphere is a real-time sales dashboard with a conversational assistant, Julie. It tracks closed deals, lets users query them in plain language, remembers corrections, and surfaces changes in deal size.
 
+![Sphere’s Overview showing demo sales metrics, weekly revenue, the globe, and recent transactions.](docs/screenshot-overview.jpg)
+
 ## Sales History
 
 On first startup with an empty database, the configured model generates a fictional sales scenario. Sphere validates the rep rosters, territories, customer tiers, deal sizes, and weekly volume patterns, then generates and saves 12 weeks of transactions. The dashboard and Julie use the same records. Each transaction includes a customer name, amount, currency, region, sales rep, and date.
@@ -14,6 +16,8 @@ Select **I’d like to log a new transaction.** in Julie to open the form immedi
 
 The form requires client name, amount, currency, region, and sales rep. Country is optional, and Sphere timestamps the sale when it is saved.
 
+![Julie fills in a transaction draft from a plain-language request for an Ember Works deal.](docs/screenshot-new-transaction.jpg)
+
 ## Real-Time Updates
 
 After a transaction commits, the server broadcasts an updated snapshot with transactions and analytics over Server-Sent Events. Open tabs update without a refresh and keep their filters. Reconnecting loads the current snapshot. **Simulate sales** exercises the same write path.
@@ -21,6 +25,8 @@ After a transaction commits, the server broadcasts an updated snapshot with tran
 ## Julie
 
 Julie accepts ordinary phrasing and follow-ups. Confidence and proposed filters appear above results. Open Activity to see how Julie interpreted and answered the request.
+
+![Julie compares sales revenue by region with a bar chart based on the demo transactions.](docs/screenshot-julie.jpg)
 
 | Confidence | What Julie does |
 | --- | --- |
@@ -34,17 +40,19 @@ Julie monitors **average deal size by region and currency**. The metric shows wh
 
 ## Run Locally
 
-Use Node.js 24 or later and a PostgreSQL database. Set `DATABASE_URL` and `OPENAI_API_KEY` in the copied `.env` before starting. The example URL expects a local database named `sphere`.
+Use Node.js 24 or later and a running PostgreSQL instance. The example URL expects a local database named `sphere`. Set `DATABASE_URL` in your local `.env` and add `OPENAI_API_KEY` to enable model-assisted replies.
 
 ```sh
 npm ci
+createdb sphere
 cp .env.example .env
 # Edit .env before continuing.
 npm run db:migrate
+npm run db:seed-demo
 npm run dev
 ```
 
-Open [Sphere](http://127.0.0.1:4310). An authenticated Claude CLI is an alternative provider. Set `MODEL_PROVIDER=claude-cli` in `.env`. To try the dashboard and Julie’s local lookups without a model, run `npm run db:seed-demo` after migrating and before starting the app.
+Open [Sphere](http://127.0.0.1:4310). The fresh database starts with fictional sales and empty chat history. Julie’s local lookups work with the demo data. An authenticated Claude CLI is an alternative model provider. Set `MODEL_PROVIDER=claude-cli` in `.env`.
 
 ## Technical Approach
 

@@ -2,6 +2,16 @@
 .env.*
 !.env.example
 .data/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.dump
+*.pgdump
+*.sql.gz
+dump.sql
 *.traces.jsonl
 node_modules/
 .DS_Store
