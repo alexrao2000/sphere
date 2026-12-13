@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findChartNotes, validChartNotes } from '../shared/chart-note-context.js';
+import { findChartNotes, validChartNotes } from '../shared/chart-note-context.ts';
 
 const northstarOctober = JSON.stringify(['customer-day', 'revenue', 'all', null, '', '', '', '2026-10-24:Northstar Labs']);
 const northstarNovember = JSON.stringify(['customer-day', 'revenue', 'all', null, '', '', '', '2026-11-09:Northstar Labs']);

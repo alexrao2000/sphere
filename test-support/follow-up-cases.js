@@ -54,6 +54,26 @@ export function figure(reply, value) {
 }
 
 export const followUpCases = [
+  { name: 'disclose-an-ambiguous-name-and-understand-a-retraction', async run({ ask, snapshot }) {
+    await ask('Do you keep a list of prospective customers?');
+    const ambiguous = await ask('I think Marmalade would be a good fit.');
+    await ask('Marmalade is actually the name of a company.');
+    const retraction = await ask('JK');
+
+    assert.match(ambiguous.message, /Marmalade/i);
+    assert.match(ambiguous.message, /assum|take .* to mean|if you mean|do you mean|are you referring to/i);
+    assert.match(ambiguous.message, /company|customer|business|prospect|account/i);
+    assert.equal(ambiguous.tool, undefined);
+    assert.equal(ambiguous.filters, undefined);
+
+    assert.equal(retraction.kind, 'note');
+    assert.equal(retraction.reasonCode, undefined);
+    assert.match(retraction.message, /got it|no worries|fair enough|jok|understood|all good|no problem/i);
+    assert.doesNotMatch(retraction.message, /\?|\bJK\b|transaction|look up/i);
+    assert.equal(retraction.tool, undefined);
+    assert.equal(retraction.filters, undefined);
+    assert.ok(!(await snapshot()).transactions.some(row => row.customer === 'Marmalade'));
+  } },
   { name: 'return-to-first-comparison', async run({ ask, saved }) {
     const west = await ask('Compare total revenue in October and November 2026 for West. Count only deals recorded in USD worth at least $10,000. Show both period totals.');
     figure(west, 108000);

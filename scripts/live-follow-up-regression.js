@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp, openStore } from '../test-support/database.js';
-import { configuredModel } from '../server/model.js';
+import { configuredModel } from '../server/model.ts';
 import { followUpCases, followUpNow, followUpSeed } from '../test-support/follow-up-cases.js';
 import { followUpHoldouts } from '../test-support/follow-up-holdouts.js';
 

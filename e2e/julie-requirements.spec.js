@@ -23,12 +23,13 @@ test('the popover retracts into the launcher at its dragged position', async ({ 
     motion.pause();
     motion.currentTime = 0;
     const { opacity, backdropFilter } = getComputedStyle(panel);
-    window.chatOpening = { opacity, backdropFilter };
     motion.finish();
+    window.chatOpening = { opacity, backdropFilter, settledOpacity: getComputedStyle(panel).opacity };
   }, { once: true }));
   await launcher.click();
   const opening = await page.evaluate(() => window.chatOpening);
-  expect(opening.opacity).toBe('1');
+  expect(opening.opacity).toBe('0');
+  expect(opening.settledOpacity).toBe('1');
   expect(opening.backdropFilter).toContain('blur(');
   const header = page.locator('#chat-popover .assistant-header');
   const box = await header.boundingBox();
@@ -115,7 +116,7 @@ test('Julie discloses confidence and remembers a correction in a fresh chat afte
   await ask('What trends are happening rn?');
   const trend = replies.last();
   await expect(trend.locator('.reply-interpretation')).toContainText('Compare revenue, deal count, and average deal size');
-  await expect(trend.locator('.reply-text')).toContainText('Current period transactions');
+  await expect(trend.locator('.reply-text')).toContainText('Current Period Transactions');
   expect((await trend.locator('.reply-interpretation').boundingBox()).y).toBeLessThan((await trend.locator('.reply-text').boundingBox()).y);
 });
 

@@ -89,4 +89,4 @@ Trace export is enabled by default. Sphere writes metadata-only OTLP batches bes
 
 Chat responses and saved history hide trace IDs by default. Developers can set `SPHERE_DEBUG_TRACE_IDS=1` outside production to show them. Exports continue to use the same private trace IDs in either mode.
 
-Relevant code includes the [agent](../server/agent.js), [sales intent and validation](../server/sales-intent.js), [analysis](../server/sales-analysis.js), [exploration](../server/exploration.js), [store](../server/store.js), [telemetry adapter](../server/telemetry/otel.js).
+Relevant code includes the [agent](../server/agent.ts), [sales intent and validation](../server/sales-intent.ts), [analysis](../server/sales-analysis.ts), [exploration](../server/exploration.ts), [store](../server/store.ts), [telemetry adapter](../server/telemetry/otel.ts).

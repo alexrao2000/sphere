@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { createAgent } from '../server/agent.js';
-import { followUpContext, storedResultContext } from '../server/chat-follow-up.js';
-import { makeExploration, runExploration, validateExploration } from '../server/exploration.js';
-import { resolveNames, vocabulary } from '../server/sales-intent.js';
+import { createAgent } from '../server/agent.ts';
+import { followUpContext, storedResultContext } from '../server/chat-follow-up.ts';
+import { makeExploration, runExploration, validateExploration } from '../server/exploration.ts';
+import { resolveNames, vocabulary } from '../server/sales-intent.ts';
 import { openStore } from '../test-support/database.js';
 import { compositionSeed } from '../test-support/composition-cases.js';
 

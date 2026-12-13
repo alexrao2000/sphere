@@ -200,24 +200,6 @@
           </div>
       </section>
 
-      <template id="transaction-template">
-        <form class="transaction-form" data-context-topic="the transaction form" aria-label="New transaction">
-          <h3 class="transaction-form-title" data-chat-topic="the transaction form">New Transaction</h3>
-          <div class="form-fields">
-            <label class="form-field wide"><span data-chat-topic="the transaction form">Client Name</span><input class="ds-field" name="customer" required maxlength="80" placeholder="e.g. Northstar Labs"></label>
-            <label class="form-field"><span data-chat-topic="the transaction form">Amount</span><input class="ds-field" name="amount" required inputmode="decimal" maxlength="11" placeholder="0.00"></label>
-            <div class="form-field"><label for="transaction-currency" data-chat-topic="the transaction form">Currency</label><span class="select-field"><select class="ds-field" id="transaction-currency" name="currency" aria-label="Currency" required></select></span></div>
-            <div class="form-field"><label for="transaction-region" data-chat-topic="the transaction form">Region</label><span class="select-field"><select class="ds-field" id="transaction-region" name="region" aria-label="Region" required></select></span></div>
-            <div class="form-field"><label for="transaction-rep" data-chat-topic="the transaction form">Sales Rep</label><span class="select-field"><select class="ds-field" id="transaction-rep" name="rep" aria-label="Sales Rep" required></select></span></div>
-            <div class="form-field wide"><label for="transaction-country" data-chat-topic="the transaction form">Country</label><span class="select-field"><select class="ds-field" id="transaction-country" name="country" aria-label="Country"></select></span></div>
-          </div>
-          <p class="form-error" role="alert" hidden></p>
-          <div class="form-footer">
-            <button type="button" class="button secondary ds-focus" data-cancel-transaction>Cancel</button>
-            <button type="submit" class="button primary ds-focus" disabled>Save transaction</button>
-          </div>
-        </form>
-      </template>
     </main>
   </div>
   <section class="chat-popover" id="chat-popover" aria-labelledby="assistant-heading" hidden>

@@ -1,4 +1,4 @@
-import { publishRegression } from '../server/telemetry/regression.js';
+import { publishRegression } from '../server/telemetry/regression.ts';
 
 export default class LangfuseReporter {
   results = new Map();

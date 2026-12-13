@@ -1,7 +1,7 @@
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import type { Transaction } from '../shared/money.ts';
-import { icon, localDateTime } from './ui.js';
+import { icon, localDateTime } from './ui.ts';
 import { transactionAmount, transactionMetadata } from './transaction-metadata.ts';
 
 const labels = {
@@ -18,14 +18,14 @@ type Change = {
   before?: Transaction | null;
   after?: Transaction | null;
 };
-type ChangePlan = Change & {
+export type ChangePlan = Change & {
   id: string;
   status: keyof typeof statuses | 'pending' | 'applied' | 'review_undo';
   workspace?: boolean;
   alreadyUndone?: boolean;
 };
-type JournalEntry = Change & { id: string; at: string; undoOf?: string; canUndo: boolean };
-type TransactionCardsItem = {
+export type JournalEntry = Change & { id: string; at: string; undoOf?: string; canUndo: boolean };
+export type TransactionCardsItem = {
   approvalId?: string;
   hideUndo?: boolean;
   sandboxPlan?: ChangePlan;

@@ -1,7 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
-import { initializeDatabase } from '../server/database.js';
-import { createApp as serveSphere } from '../server/http.js';
-import { openStore as createStore } from '../server/store.js';
+import { initializeDatabase } from '../server/database.ts';
+import { createApp as serveSphere } from '../server/http.ts';
+import { openStore as createStore } from '../server/store.ts';
 
 const databases = new Map();
 

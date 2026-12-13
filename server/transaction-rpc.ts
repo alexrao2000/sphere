@@ -1,7 +1,7 @@
 import { initTRPC, TRPCError } from '@trpc/server';
 import { createHTTPHandler } from '@trpc/server/adapters/standalone';
 import { z } from 'zod';
-import { marketByName } from '../shared/markets.js';
+import { marketByName } from '../shared/markets.ts';
 import type { Transaction } from '../shared/money.ts';
 import { RequestError } from './request-error.ts';
 import { currencies, customerName, parseCents, rates, regions, type TransactionObservation } from './sales.ts';

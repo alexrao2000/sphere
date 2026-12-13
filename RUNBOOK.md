@@ -83,7 +83,7 @@ Find the backend, browser, and opt-in live model runs in Langfuse under the `reg
 
 ## UI regression checks
 
-Run `npm run test:ui` after installing Chromium with `npx playwright install chromium`. The suite covers desktop and phone layouts, staged loading, focus, scrolling, the chat composer, and the transaction flow. It uses synthetic data and a fixture model. Set `SPHERE_BROWSER_CHANNEL=chrome` to use an installed Chrome instead. The **UI Regression** GitHub workflow runs only when manually dispatched. Use `npm run eval:browser` for the full browser suite.
+Run `npm run test:ui` after installing Chromium with `npx playwright install chromium`. The suite covers desktop and phone layouts, staged loading, focus, scrolling, the chat composer, and the transaction flow. It uses synthetic data and a fixture model. Set `SPHERE_BROWSER_CHANNEL=chrome` to use an installed Chrome instead. The **Playwright UI Regression** GitHub workflow runs only when manually dispatched. Use `npm run eval:browser` for the full browser suite.
 
 ## Vercel review preview
 

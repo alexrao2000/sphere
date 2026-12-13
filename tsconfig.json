@@ -1,15 +1,15 @@
 {
   "compilerOptions": {
     "target": "ES2023",
-    "lib": ["ES2023", "DOM", "DOM.Iterable", "ESNext.Disposable"],
+    "lib": ["ES2024", "DOM", "DOM.Iterable", "ESNext.Disposable"],
     "module": "preserve",
     "types": ["node"],
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "strict": true,
-    "allowJs": true,
+    "allowJs": false,
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["public/**/*.ts", "public/**/*.tsx", "shared/**/*.ts", "server/**/*.ts"]
+  "include": ["public/**/*.ts", "public/**/*.tsx", "shared/**/*.ts", "server/**/*.ts", "scripts/**/*.ts"]
 }

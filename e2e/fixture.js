@@ -1,6 +1,6 @@
-import { makeExploration } from '../server/exploration.js';
+import { makeExploration } from '../server/exploration.ts';
 import { createApp } from '../test-support/database.js';
-import { scenario } from '../test-support/scenario.js';
+import { scenario } from '../test-support/scenario.ts';
 
 const app = await createApp({
   clock: () => new Date('2026-12-10T18:00:00Z'),

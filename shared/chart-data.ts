@@ -1,5 +1,5 @@
 import { matchesTransaction, type TransactionFilters } from './filters.ts';
-import { continentFor } from './markets.js';
+import { continentFor } from './markets.ts';
 import { rates, usdCents, type Currency, type Transaction } from './money.ts';
 import { dayMs, isoDay, utcWeekStart, weekMs } from './dates.ts';
 
@@ -8,10 +8,10 @@ const dateLabels = {
   month: new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', year: '2-digit' }),
 };
 type TimeGroup = keyof typeof dateLabels;
-type Group = TimeGroup | 'region' | 'country' | 'continent' | 'customer' | 'rep' | 'currency' | 'customer-day';
-type Metric = 'revenue' | 'count' | 'average';
-type DateRange = Pick<TransactionFilters, 'from' | 'until'> & { until: string };
-interface ChartOptions extends Pick<TransactionFilters, 'continent' | 'region' | 'country'> {
+export type Group = TimeGroup | 'region' | 'country' | 'continent' | 'customer' | 'rep' | 'currency' | 'customer-day';
+export type Metric = 'revenue' | 'count' | 'average';
+export type DateRange = Pick<TransactionFilters, 'from' | 'until'> & { until: string };
+export interface ChartOptions extends Pick<TransactionFilters, 'continent' | 'region' | 'country'> {
   metric: Metric;
   group: Group;
   period: string;

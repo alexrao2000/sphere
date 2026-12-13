@@ -6,26 +6,26 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
-import { importSqlite } from '../server/import-sqlite.js';
+import { importSqlite } from '../server/import-sqlite.ts';
 import { setTimeout as sleep } from 'node:timers/promises';
 import test from 'node:test';
 import { createTRPCClient, httpLink } from '@trpc/client';
-import { completeMarkdown } from '../public/chat-stream.js';
-import { dropdownPlacement, matchingOptions } from '../public/searchable-select.js';
-import { continentAt, normalizeLongitude, projectMarket } from '../public/globe.js';
+import { completeMarkdown } from '../public/chat-stream.ts';
+import { dropdownPlacement, matchingOptions } from '../public/select-options.ts';
+import { continentAt, normalizeLongitude, projectMarket } from '../public/globe.ts';
 import { createApp, openStore, fixtureDatabase } from '../test-support/database.js';
-import { openAIAutoModel, openAIModel } from '../server/model.js';
-import { ModelSpendLimitError, modelSpendMeter } from '../server/model-spend.js';
+import { openAIAutoModel, openAIModel } from '../server/model.ts';
+import { ModelSpendLimitError, modelSpendMeter } from '../server/model-spend.ts';
 import { detectDrift, usdCents } from '../server/sales.ts';
-import { makeExploration, runExploration } from '../server/exploration.js';
-import { createTelemetry, noTelemetry } from '../server/telemetry/index.js';
-import { publishRegression } from '../server/telemetry/regression.js';
+import { makeExploration, runExploration } from '../server/exploration.ts';
+import { createTelemetry, noTelemetry } from '../server/telemetry/index.ts';
+import { publishRegression } from '../server/telemetry/regression.ts';
 import { chartData, chartQuestion } from '../shared/chart-data.ts';
-import { conversationTitle } from '../shared/chat-conversation.js';
+import { conversationTitle } from '../shared/chat-conversation.ts';
 import { matchesTransaction, transactionViewFilters, transactionViewUrl } from '../shared/filters.ts';
-import { continents } from '../shared/geography.js';
-import { countriesWithRevenue, countryFor, markets } from '../shared/markets.js';
-import { regions, scenario } from '../test-support/scenario.js';
+import { continents } from '../shared/geography.ts';
+import { countriesWithRevenue, countryFor, markets } from '../shared/markets.ts';
+import { regions, scenario } from '../test-support/scenario.ts';
 
 const now = new Date('2026-12-10T18:00:00Z');
 const clock = () => new Date(now);
@@ -2248,6 +2248,30 @@ test('agent evaluation uses the saved open form for short replies without a draf
   assert.equal((await app.get('/api/snapshot')).transactions.length, before.transactions.length);
 });
 
+test('agent evaluation displays an inferred meaning and acknowledges a retraction in chat', async t => {
+  const prompts = new Map([
+    ['I think Marmalade would be a good fit.', { status: 'answer', meaningAssumption: 'Marmalade is a prospective customer', message: null }],
+    ['JK', { status: 'acknowledge', meaningAssumption: null, message: null }],
+  ]);
+  const app = await start(t, { model: async request => {
+    if (request.schemaName === 'sales_scenario') return scenario;
+    assert.equal(request.schemaName, 'conversation_reply');
+    assert.ok(request.schema.required.includes('meaningAssumption'));
+    assert.ok(request.schema.properties.status.enum.includes('acknowledge'));
+    return prompts.get(request.input.query);
+  } });
+  const scope = randomUUID();
+  const statement = await app.ask(scope, 'I think Marmalade would be a good fit.');
+  const retraction = await app.ask(scope, 'JK');
+  assert.equal(statement.message, 'I’m assuming Marmalade is a prospective customer.');
+  assert.equal(retraction.message, 'Got it.');
+  for (const reply of [statement, retraction]) {
+    assert.equal(reply.kind, 'note');
+    assert.equal(reply.tool, undefined);
+    assert.equal(reply.filters, undefined);
+  }
+});
+
 test('agent evaluation keeps useful clarification and refusal feedback from both planning routes', async t => {
   const prompts = new Map([
     ['Parkside Council?', ['conversation_reply', 'needs_context', 'Are you adding a sale for Parkside Council or looking up their past sales?']],
@@ -2270,6 +2294,27 @@ test('agent evaluation keeps useful clarification and refusal feedback from both
     assert.equal(reply.tool, undefined);
     if (status === 'out_of_scope') assert.equal(reply.reasonCode, 'out_of_scope');
   }
+});
+
+test('agent evaluation preserves a name exchange without replacing the previous sales result', async t => {
+  const app = await start(t, { model: async request => {
+    if (request.schemaName === 'sales_scenario') return scenario;
+    assert.equal(request.schemaName, 'conversation_reply');
+    assert.equal(request.input.query, 'be mark');
+    assert.equal(request.input.previous.topic, 'identity');
+    assert.match(request.input.previous.answer, /Julie/);
+    return { status: 'identity_change', message: 'I’ll keep going by Julie here.' };
+  } });
+  const scope = randomUUID();
+  const first = await app.ask(scope, 'What was total revenue in West?');
+  await app.ask(scope, 'What should I call you?');
+  const reply = await app.ask(scope, 'be mark');
+  assert.equal(reply.message, 'I’ll keep going by Julie here.');
+  assert.equal(reply.topic, 'identity');
+  assert.equal(reply.filters, undefined);
+  const followUp = await app.ask(scope, 'How many of those?');
+  assert.deepEqual(followUp.filters, first.filters);
+  assert.equal(followUp.report.metric, 'count');
 });
 
 test('agent evaluation', async t => {
@@ -2800,7 +2845,7 @@ test('OpenTelemetry and Langfuse export separate metadata-only traces', async t 
   try { createRequire(import.meta.url).resolve('@opentelemetry/sdk-trace-base'); }
   catch { return t.skip('Tracing dependencies were intentionally omitted.'); }
 
-  const { backfillChatTraces } = await import('../server/telemetry/backfill.js');
+  const { backfillChatTraces } = await import('../server/telemetry/backfill.ts');
   const exports = [];
   const recovered = new Map();
   let readbackRequests = 0;

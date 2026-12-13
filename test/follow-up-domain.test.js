@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { makeExploration, runExploration, validateExploration } from '../server/exploration.js';
-import { createAgent } from '../server/agent.js';
+import { makeExploration, runExploration, validateExploration } from '../server/exploration.ts';
+import { createAgent } from '../server/agent.ts';
 import { openStore } from '../test-support/database.js';
 import { body, figure, followUpNow, followUpSeed } from '../test-support/follow-up-cases.js';
 

@@ -82,3 +82,39 @@ test('Julie reopens a saved reply with an inline transaction preview', async ({ 
   await expect(page).toHaveURL(/view=transactions&region=West#transactions-heading$/);
   await expect(page.locator('#transaction-table').getByRole('row').nth(1)).toContainText(first.customer);
 });
+
+for (const width of [1320, 390]) {
+  test(`the transcript fades a clipped message at the top at ${width}px`, { tag: '@ui-regression' }, async ({ page }) => {
+    await page.setViewportSize({ width, height: 750 });
+    const id = '6ed868dc-1252-47d3-997e-6aab660aeebd';
+    const entries = Array.from({ length: 16 }, (_, index) => [
+      { kind: 'user', message: `Question ${index + 1} about this month's sales` },
+      { kind: 'note', message: 'The answer appears below the question in the transcript.' },
+    ]).flat();
+    const history = await page.request.post('/api/chat/history', { data: {
+      active: id, threads: [{ id, title: 'Monthly sales', greeting: 'Hello', draft: [], latestChoice: null,
+        updatedAt: Date.now(), entries }],
+    } });
+    expect(history.ok()).toBe(true);
+
+    await page.goto('/chat');
+    await page.getByRole('button', { name: 'Dismiss tour' }).click();
+    const scroll = page.locator('#chat-scroll');
+    const first = scroll.locator('.user-message > p').first();
+    await expect(first).toHaveText(entries[0].message);
+    await scroll.evaluate(node => {
+      const viewport = node.getBoundingClientRect();
+      const message = node.querySelector('.user-message > p').getBoundingClientRect();
+      node.scrollTop += message.top - viewport.top + message.height / 2;
+    });
+    await expect(scroll).toHaveAttribute('data-clipped-top', '');
+    await expect(scroll).toHaveCSS('mask-image', /linear-gradient/);
+    const [viewport, message] = await Promise.all([scroll.boundingBox(), first.boundingBox()]);
+    expect(message.y).toBeLessThan(viewport.y);
+    expect(message.y + message.height).toBeGreaterThan(viewport.y);
+
+    await scroll.evaluate(node => { node.scrollTop = 0; });
+    await expect(scroll).toHaveCSS('mask-image', 'none');
+    await expect(first).toBeInViewport({ ratio: 1 });
+  });
+}

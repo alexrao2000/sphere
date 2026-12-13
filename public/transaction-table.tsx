@@ -3,8 +3,8 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { matchesTransaction, type TransactionFilters } from '../shared/filters.ts';
 import { usdCents, type Transaction } from '../shared/money.ts';
-import { bindContextSource } from './context-drag.js';
-import { describeFilters, getStored, icon, localDateTime, money, putStored } from './ui.js';
+import { bindContextSource } from './context-drag.ts';
+import { describeFilters, getStored, icon, localDateTime, money, putStored } from './ui.ts';
 
 const pageSizes = [7, 25, 50, 100];
 const rowBatch = 20;

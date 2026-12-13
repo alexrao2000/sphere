@@ -5,10 +5,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp, openStore } from '../test-support/database.js';
-import { configuredModel } from '../server/model.js';
-import { publishRegression, regressionConfigured } from '../server/telemetry/regression.js';
+import { configuredModel } from '../server/model.ts';
+import { publishRegression, regressionConfigured } from '../server/telemetry/regression.ts';
 import { usdCents } from '../shared/money.ts';
-import { scenario } from '../test-support/scenario.js';
+import { scenario } from '../test-support/scenario.ts';
 import { comprehensivePrompt, compositionPrompts, compositionSeed, verifyComposition } from '../test-support/composition-cases.js';
 
 const publish = process.env.SPHERE_REPORT_TO_LANGFUSE === '1';
@@ -361,7 +361,9 @@ async function runLive() {
 
     const fixture = compositionSeed();
     cases.push(...compositionPrompts.map(({ id, prompt }) => ({
-      name: 'live composition ' + id, prompt, composition: true, modelCalls: [1, 2, 3],
+      name: 'live composition ' + id, prompt, composition: true,
+      // Planning and explanation can each make one repair call.
+      modelCalls: [1, 2, 3, 4],
       verify: reply => verifyComposition(id, reply, fixture.rows),
     })));
     const checks = selected ? cases.filter(check => check.name.toLowerCase().includes(selected)) : cases;
@@ -391,7 +393,7 @@ async function runLive() {
         const response = await fetch(`${baseUrl}/api/chat`, {
           method: 'POST', headers: { 'content-type': 'application/json', ...(cookie && { cookie }) },
           body: JSON.stringify({ scope, message, replyTo, transactionDraft, conversationId }),
-          signal: AbortSignal.timeout(30_000),
+          signal: AbortSignal.timeout(check.composition ? 75_000 : 30_000),
         });
         assert.equal(response.status, 200);
         return response.json();

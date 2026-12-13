@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { createApp } from '../test-support/database.js';
-import { scenario } from '../test-support/scenario.js';
+import { scenario } from '../test-support/scenario.ts';
 
 const user = message => ({ kind: 'user', message });
 const julie = message => ({ kind: 'note', message });

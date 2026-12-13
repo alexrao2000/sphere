@@ -1,4 +1,5 @@
 import { saleInput } from './transaction-rpc.ts';
+import type { TransactionDraft } from './transaction-draft.ts';
 
 type ReviewedSale = ReturnType<typeof saleInput.parse>;
 
@@ -8,7 +9,7 @@ export function approvalDecision(message: string): 'approve' | 'cancel' | null {
   return null;
 }
 
-export function parseReviewedDraft(draft: Record<string, string> | null | undefined, id: string): ReviewedSale | undefined {
+export function parseReviewedDraft(draft: TransactionDraft | null | undefined, id: string): ReviewedSale | undefined {
   const result = saleInput.safeParse({ ...draft, country: draft?.country || '', id });
   if (result.success) return result.data;
 }
