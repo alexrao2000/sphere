@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { noTelemetry } from './telemetry/index.js';
+import { claudeSpendReservation, claudeUsageMicros, ModelSpendLimitError, modelSpendMeter,
+  openAISpendReservation, openAIUsageMicros } from './model-spend.js';
 
 const run = promisify(execFile);
 
@@ -11,18 +13,39 @@ function traceModel(model, { telemetry, provider, requestedModel, reasoningEffor
   });
 }
 
+async function openAIResponse(request, url, options, spend, model, maxOutputTokens) {
+  options.signal?.throwIfAborted();
+  const customEndpoint = new URL(url).origin !== 'https://api.openai.com';
+  const ratedModel = customEndpoint ? undefined : model;
+  const settle = await spend?.reserve(openAISpendReservation(ratedModel, options.body, maxOutputTokens));
+  const response = await request(url, options);
+  if (!response.ok) {
+    if ([400, 401, 403, 404, 413, 422, 429].includes(response.status)) await settle?.(0);
+    if (response.status === 429) {
+      const failure = await response.json().catch(() => null);
+      if (['api_key_spend_limit_exceeded', 'project_spend_limit_exceeded', 'organization_spend_limit_exceeded']
+        .includes(failure?.error?.code)) throw new ModelSpendLimitError('The provider spending limit was reached.');
+    }
+    throw new Error(`Model request returned HTTP ${response.status}.`);
+  }
+  const result = await response.json();
+  await settle?.(openAIUsageMicros(ratedModel, result.usage, customEndpoint));
+  return result;
+}
+
 export function openAIModel({
   key = process.env.OPENAI_API_KEY,
   baseUrl = process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
   name = process.env.OPENAI_MODEL || 'gpt-4o-mini',
   request = fetch,
   telemetry = noTelemetry,
+  spend,
 } = {}) {
   if (!key && !process.env.OPENAI_BASE_URL) return null;
   return traceModel(async ({ schemaName, schema, instructions, input, timeoutMs, maxTokens = 800 }, record) => {
     const headers = { 'content-type': 'application/json' };
     if (key) headers.authorization = `Bearer ${key}`;
-    const response = await request(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
+    const { choices, usage, model } = await openAIResponse(request, `${baseUrl.replace(/\/$/, '')}/chat/completions`, {
       method: 'POST',
       headers,
       signal: AbortSignal.timeout(timeoutMs),
@@ -36,9 +59,7 @@ export function openAIModel({
         ],
         response_format: { type: 'json_schema', json_schema: { name: schemaName, strict: true, schema } },
       }),
-    });
-    if (!response.ok) throw new Error(`Model request returned HTTP ${response.status}.`);
-    const { choices, usage, model } = await response.json();
+    }, spend, name, maxTokens);
     record({ responseModel: model, inputTokens: usage?.prompt_tokens, outputTokens: usage?.completion_tokens });
     const choice = choices?.[0];
     if (choice?.finish_reason !== 'stop' || choice.message?.refusal || !choice.message?.content) {
@@ -55,6 +76,7 @@ export function openAIAutoModel({
   baseUrl = process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
   request = fetch,
   telemetry = noTelemetry,
+  spend,
 } = {}) {
   if (!key && !process.env.OPENAI_BASE_URL) return null;
   const headers = { 'content-type': 'application/json' };
@@ -63,22 +85,21 @@ export function openAIAutoModel({
   return async input => {
     const { schemaName, schema, instructions, input: data, timeoutMs, maxTokens = 800 } = input;
     const prompt = data.query ?? data.question ?? '';
-    const effort = prompt.length > 700 || deliberation.test(prompt) ? 'medium' : 'low';
+    const effort = input.recovery || prompt.length > 700 || deliberation.test(prompt) ? 'medium' : 'low';
     const signal = AbortSignal.timeout(timeoutMs);
 
     function attempt(name, reasoningEffort) {
       return traceModel(async (_input, record) => {
-        const response = await request(`${baseUrl.replace(/\/$/, '')}/responses`, {
+        const maxOutputTokens = Math.max(maxTokens, reasoningEffort === 'medium' ? 2400 : 1500);
+        const { status, incomplete_details: incomplete, output, model, usage } = await openAIResponse(request, `${baseUrl.replace(/\/$/, '')}/responses`, {
           method: 'POST', headers, signal,
           body: JSON.stringify({
             model: name, store: false, instructions, input: JSON.stringify(data),
             reasoning: { effort: reasoningEffort },
-            max_output_tokens: Math.max(maxTokens, reasoningEffort === 'medium' ? 2400 : 1500),
+            max_output_tokens: maxOutputTokens,
             text: { format: { type: 'json_schema', name: schemaName, strict: true, schema } },
           }),
-        });
-        if (!response.ok) throw new Error(`Model request returned HTTP ${response.status}.`);
-        const { status, incomplete_details: incomplete, output, model, usage } = await response.json();
+        }, spend, name, maxOutputTokens);
         record({ responseModel: model, inputTokens: usage?.input_tokens, outputTokens: usage?.output_tokens });
         if (status === 'incomplete' && incomplete?.reason === 'max_output_tokens') {
           record({ fallbackReason: 'output_limit' });
@@ -99,19 +120,32 @@ export function openAIAutoModel({
   };
 }
 
-function claudeCliModel(telemetry) {
-  return traceModel(async ({ schema, instructions, input, timeoutMs }, record) => {
+function claudeCliModel(telemetry, spend) {
+  return traceModel(async ({ schemaName, schema, instructions, input, timeoutMs, maxTokens, chat }, record) => {
+    const useHaiku = Boolean(input.explorationRequested) || schemaName === 'conversation_title';
+    if (useHaiku) record({ requestedModel: 'haiku', reasoningEffort: 'low' });
+    const settle = await spend?.reserve(claudeSpendReservation(instructions, input, maxTokens));
     let stdout;
+    let failed = false;
     try {
       ({ stdout } = await run('claude', [
         '-p', '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands',
         '--no-session-persistence', '--output-format', 'json', '--json-schema', JSON.stringify(schema),
+        ...(chat ? ['--max-turns', '1'] : []),
+        ...(useHaiku ? ['--model', 'haiku', '--effort', 'low'] : []),
         '--system-prompt', instructions, '--', JSON.stringify(input),
-      ], { timeout: timeoutMs, maxBuffer: 2_000_000 }));
-    } catch {
-      throw new Error('Claude CLI model call failed. Check that the CLI is installed, signed in, and reachable.');
+      ], {
+        timeout: timeoutMs, maxBuffer: 2_000_000,
+        ...(chat && { env: { ...process.env, CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(maxTokens) } }),
+      }));
+    } catch (error) {
+      failed = true;
+      if (error.code === 'ENOENT') await settle?.(0);
+      if (!error.stdout) throw new Error('Claude CLI model call failed. Check that the CLI is installed, signed in, and reachable.');
+      stdout = error.stdout;
     }
     const result = JSON.parse(stdout);
+    await settle?.(claudeUsageMicros(result));
     const models = Object.keys(result.modelUsage || {});
     const usage = result.usage;
     record({
@@ -121,12 +155,15 @@ function claudeCliModel(telemetry) {
         : undefined,
       outputTokens: usage?.output_tokens,
     });
-    if (result.is_error || !result.structured_output) throw new Error('Claude CLI did not return structured output.');
+    if (failed || result.is_error || !result.structured_output) throw new Error('Claude CLI did not return structured output.');
     return result.structured_output;
   }, { telemetry, provider: 'anthropic' });
 }
 
-export function configuredModel(telemetry) {
-  if (process.env.MODEL_PROVIDER === 'claude-cli') return claudeCliModel(telemetry);
-  return process.env.OPENAI_MODEL === 'auto' ? openAIAutoModel({ telemetry }) : openAIModel({ telemetry });
+export function configuredModel(telemetry = noTelemetry, ledger) {
+  const spend = ledger && modelSpendMeter(ledger, { limitUsd: process.env.SPHERE_MODEL_SPEND_LIMIT_USD });
+  if (process.env.MODEL_PROVIDER === 'claude-cli') return claudeCliModel(telemetry, spend);
+  const primary = process.env.OPENAI_MODEL === 'auto' ? openAIAutoModel({ telemetry, spend }) : openAIModel({ telemetry, spend });
+  const title = openAIModel({ telemetry, spend, name: 'gpt-4o-mini' });
+  return primary && (request => (request.schemaName === 'conversation_title' ? title : primary)(request));
 }

@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1488" height="724" viewBox="0 0 1488 724" role="img" aria-labelledby="diagram-title diagram-description">
+<title id="diagram-title">Sphere architecture</title>
+<desc id="diagram-description">The browser uses a Node.js server for session-scoped chat history, sales transactions through tRPC, and Julie’s analysis. PostgreSQL holds durable application data. Julie uses a configured model when needed. OpenTelemetry writes metadata to a local file and can forward it to Langfuse or an OTLP collector.</desc>
+<defs>
+  <marker id="arrow" markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto-start-reverse" markerUnits="strokeWidth"><path d="M0 0L6 3.5L0 7Z" fill="#72a7d8"/></marker>
+  <marker id="violet-arrow" markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto-start-reverse" markerUnits="strokeWidth"><path d="M0 0L6 3.5L0 7Z" fill="#bb9bec"/></marker>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill: #eaf1fa; }
+    .title { font-size: 38px; font-weight: 680; letter-spacing: -.8px; }
+    .subtitle { font-size: 19px; fill: #b0c6df; }
+    .section { font-size: 15px; font-weight: 700; letter-spacing: 1.5px; fill: #9cb8d8; }
+    .name { font-size: 22px; font-weight: 670; letter-spacing: -.25px; }
+    .body { font-size: 16px; fill: #c1d3e8; }
+    .edge { font-size: 16px; font-weight: 600; fill: #a9cbeb; }
+    .frame { fill: #122338; stroke: #385475; stroke-width: 1.3; }
+    .card { fill: #192e48; stroke: #466485; stroke-width: 1.2; }
+    .postgres { fill: #163137; stroke: #4e797a; stroke-width: 1.3; }
+    .provider { fill: #1d2c42; stroke: #637492; stroke-width: 1.3; }
+    .traces { fill: #28223c; stroke: #745c94; stroke-width: 1.3; }
+    .flow { fill: none; stroke: #72a7d8; stroke-width: 2; }
+    .trace-flow { fill: none; stroke: #bb9bec; stroke-width: 2; }
+  </style>
+</defs>
+<rect width="1488" height="724" fill="#0b1829"/>
+<text x="36" y="55" class="title">Sphere architecture</text>
+<text x="37" y="82" class="subtitle">Browser dashboard and Julie chat backed by one local server</text>
+
+<rect x="36" y="107" width="1084" height="119" rx="14" class="frame"/>
+<rect x="36" y="307" width="1084" height="380" rx="14" class="frame"/>
+
+<path d="M343 210V352" class="flow" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<path d="M446 210V352" class="flow" marker-end="url(#arrow)"/>
+<path d="M710 352V210" class="flow" marker-end="url(#arrow)"/>
+<path d="M808 210V352" class="flow" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<path d="M84 476V553" class="flow" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<path d="M446 476V553" class="flow" marker-end="url(#arrow)"/>
+<path d="M808 476V553" class="flow" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<path d="M1096 410H1162" class="flow" stroke-dasharray="5 5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<path d="M1120 550H1162" class="trace-flow" marker-end="url(#violet-arrow)"/>
+
+<text x="59" y="133" class="section">BROWSER</text>
+<rect x="60" y="146" width="312" height="64" rx="9" class="card"/>
+<rect x="422" y="146" width="312" height="64" rx="9" class="card"/>
+<rect x="784" y="146" width="312" height="64" rx="9" class="card"/>
+<text x="83" y="172" class="name">Conversation history</text>
+<text x="83" y="193" class="body">HTTP-only session cookie</text>
+<text x="445" y="172" class="name">Sales dashboard</text>
+<text x="445" y="193" class="body">Charts, React table and sale forms</text>
+<text x="807" y="172" class="name">Julie chat</text>
+<text x="807" y="193" class="body">Confidence, replies and live insights</text>
+
+<text x="326" y="272" text-anchor="end" class="edge">Load and save chats</text>
+<text x="463" y="254" class="edge">Catalog and save via tRPC</text>
+<text x="692" y="279" text-anchor="end" class="edge">Sales and alerts via SSE</text>
+<text x="826" y="272" class="edge">Question and streamed reply</text>
+
+<text x="59" y="336" class="section">NODE.JS SERVER</text>
+<rect x="60" y="352" width="312" height="124" rx="9" class="card"/>
+<rect x="422" y="352" width="312" height="124" rx="9" class="card"/>
+<rect x="784" y="352" width="312" height="124" rx="9" class="card"/>
+<text x="83" y="383" class="name">Chat history API</text>
+<text x="83" y="410" class="body">Looks up the browser session</text>
+<text x="83" y="433" class="body">Loads and saves threads and drafts</text>
+<text x="445" y="383" class="name">Transaction service</text>
+<text x="445" y="410" class="body">Validates form and simulated sales</text>
+<text x="445" y="433" class="body">Checks regional deal-size drift</text>
+<text x="445" y="456" class="body">Publishes sales and any new alert</text>
+<text x="807" y="383" class="name">Julie agent</text>
+<text x="807" y="410" class="body">Loads context and learned corrections</text>
+<text x="807" y="433" class="body">Interprets and validates requests</text>
+<text x="807" y="456" class="body">Queries sales and explains results</text>
+
+<text x="102" y="520" class="edge">Session data</text>
+<text x="464" y="520" class="edge">Commit sale and alert together</text>
+<text x="826" y="520" class="edge">Sales queries and memory</text>
+
+<rect x="60" y="553" width="1036" height="110" rx="9" class="postgres"/>
+<text x="83" y="588" class="name">PostgreSQL</text>
+<path d="M402 603V642M765 603V642" stroke="#4e797a" stroke-width="1"/>
+<text x="83" y="617" class="body">Browser sessions</text>
+<text x="83" y="641" class="body">Chat transcripts and drafts</text>
+<text x="445" y="617" class="body">Sales transactions and drift alerts</text>
+<text x="445" y="641" class="body">Separate sandbox edits</text>
+<text x="807" y="617" class="body">Learned corrections</text>
+<text x="807" y="641" class="body">Query and reply context</text>
+
+<rect x="1162" y="344" width="290" height="132" rx="9" class="provider"/>
+<text x="1182" y="370" class="section">WHEN A MODEL IS NEEDED</text>
+<text x="1182" y="403" class="name">Model providers</text>
+<text x="1182" y="430" class="body">Claude CLI in the local preview</text>
+<text x="1182" y="454" class="body">OpenAI also supported</text>
+
+<rect x="1162" y="508" width="290" height="179" rx="9" class="traces"/>
+<text x="1182" y="535" class="section" style="fill:#d3b7f1">METADATA TRACES</text>
+<text x="1182" y="566" class="name">OpenTelemetry</text>
+<text x="1182" y="592" class="body">Routes, timings and model usage</text>
+<path d="M1182 608H1432" stroke="#745c94" stroke-width="1"/>
+<text x="1182" y="636" class="body">Local trace file by default</text>
+<text x="1182" y="660" class="body">Langfuse or OTLP if configured</text>
+</svg>

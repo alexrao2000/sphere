@@ -1,14 +1,15 @@
-import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { detectDrift, driftWindow, summarize, usdCents } from './sales.js';
-import { matchesTransaction } from '../shared/filters.js';
+import { createChatHistory } from './chat-history.js';
+import { randomUUID } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { dealSizeChange, detectDrift, driftWindow, summarize, usdCents } from './sales.ts';
+import { matchesTransaction } from '../shared/filters.ts';
 import { countryFor } from '../shared/markets.js';
+import { relatedSalesObservation } from './sales-observation.js';
 
-const columns = 'id, customer, amount_cents AS amountCents, currency, region, rep, date, country';
+const columns = 'id, customer, amount_cents AS "amountCents", currency, region, rep, date, country';
 
-function dealSummary({ customer, amountCents, currency, rep, date }) {
-  return { customer, amountCents, currency, rep, date };
+function dealSummary({ id, customer, amountCents, currency, rep, date }) {
+  return { id, customer, amountCents, currency, rep, date };
 }
 
 function summarizeReport(metric, rows, filters) {
@@ -40,120 +41,288 @@ function summarizeReport(metric, rows, filters) {
   return { metric, cents, count: rows.length, currency, usdEquivalent: !useNative };
 }
 
-export function openStore(filename) {
-  if (filename !== ':memory:') mkdirSync(dirname(filename), { recursive: true });
-  const db = new DatabaseSync(filename);
-  db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA busy_timeout = 5000;
-    CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
-    CREATE TABLE IF NOT EXISTS reps (name TEXT PRIMARY KEY, home_region TEXT NOT NULL) STRICT;
-    CREATE TABLE IF NOT EXISTS transactions (
-      id TEXT PRIMARY KEY, customer TEXT NOT NULL, amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
-      currency TEXT NOT NULL, region TEXT NOT NULL, rep TEXT NOT NULL REFERENCES reps(name), date TEXT NOT NULL, country TEXT
-    ) STRICT;
-    CREATE INDEX IF NOT EXISTS transactions_region_currency_date ON transactions(region, currency, date DESC);
-    CREATE TABLE IF NOT EXISTS insights (
-      id TEXT PRIMARY KEY REFERENCES transactions(id), date TEXT NOT NULL, payload TEXT NOT NULL
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS aliases (
-      scope TEXT NOT NULL, field TEXT NOT NULL, alias TEXT NOT NULL, value TEXT NOT NULL,
-      PRIMARY KEY (scope, field, alias)
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS agent_turns (scope TEXT PRIMARY KEY, payload TEXT NOT NULL) STRICT;
-  `);
-  atomic(() => {
-    if (!db.prepare('PRAGMA table_info(transactions)').all().some(column => column.name === 'country')) {
-      db.exec('ALTER TABLE transactions ADD COLUMN country TEXT');
-    }
-  });
+export function openStore(database) {
+  const connection = new AsyncLocalStorage();
+  const query = (text, values) => (connection.getStore() ?? database).query(text, values);
+  const prepare = text => {
+    const run = (...values) => query(text, values);
+    return {
+      run,
+      all: async (...values) => (await run(...values)).rows,
+      get: async (...values) => (await run(...values)).rows[0],
+    };
+  };
 
-  const seedSource = db.prepare("SELECT value FROM metadata WHERE key = 'seed_source'");
-  const insertRep = db.prepare('INSERT INTO reps (name, home_region) VALUES (?, ?)');
-  const listReps = db.prepare('SELECT name, home_region AS homeRegion FROM reps ORDER BY name');
-  const insertRow = db.prepare('INSERT INTO transactions (id, customer, amount_cents, currency, region, rep, date, country) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-  const getRow = db.prepare(`SELECT ${columns} FROM transactions WHERE id = ?`);
-  const listRows = db.prepare(`SELECT ${columns} FROM transactions ORDER BY date DESC, rowid DESC`);
-  const sampleRows = db.prepare('SELECT amount_cents AS amountCents FROM transactions WHERE region = ? AND currency = ? ORDER BY date DESC, rowid DESC LIMIT ?');
-  const insertInsight = db.prepare('INSERT INTO insights (id, date, payload) VALUES (?, ?, ?)');
-  const listInsights = db.prepare('SELECT payload FROM insights ORDER BY date DESC, rowid DESC LIMIT 30');
-  const listAliases = db.prepare('SELECT field, alias, value FROM aliases WHERE scope = ?');
-  const upsertAlias = db.prepare(`
-    INSERT INTO aliases (scope, field, alias, value) VALUES (?, ?, ?, ?)
+  const seedSource = prepare("SELECT value FROM metadata WHERE key = 'seed_source'");
+  const insertRep = prepare('INSERT INTO reps (name, home_region) VALUES ($1, $2)');
+  const listReps = prepare('SELECT name, home_region AS "homeRegion" FROM reps ORDER BY name');
+  const findRep = prepare('SELECT 1 FROM reps WHERE name = $1');
+  const insertRow = prepare('INSERT INTO transactions (id, customer, amount_cents, currency, region, rep, date, country) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)');
+  const getRow = prepare(`SELECT ${columns} FROM transactions WHERE id = $1`);
+  const editRow = prepare('UPDATE transactions SET customer = $1, amount_cents = $2, currency = $3, region = $4, rep = $5, country = $6 WHERE id = $7');
+  const deleteRow = prepare('DELETE FROM transactions WHERE id = $1');
+  const deleteInsight = prepare('DELETE FROM insights WHERE id = $1');
+  const listRows = prepare(`SELECT ${columns} FROM transactions ORDER BY date DESC, sequence DESC`);
+  const workspaceRows = prepare(`SELECT ${columns}, change_id AS revision FROM transactions
+    LEFT JOIN transaction_change_heads ON transaction_id = transactions.id ORDER BY date DESC, sequence DESC`);
+  const explorationRows = prepare(`SELECT ${columns} FROM transactions
+    WHERE date >= $1 AND date < $2 ORDER BY date DESC, sequence DESC LIMIT $3`);
+  const sampleRows = prepare('SELECT amount_cents AS "amountCents" FROM transactions WHERE region = $1 AND currency = $2 ORDER BY date DESC, sequence DESC LIMIT $3');
+  const priorSampleRows = prepare(`SELECT amount_cents AS "amountCents" FROM transactions
+    WHERE region = $1 AND currency = $2 AND sequence < (SELECT sequence FROM transactions WHERE id = $3)
+    ORDER BY date DESC, sequence DESC LIMIT $4`);
+  const hasEarlierSale = prepare('SELECT 1 FROM transactions WHERE sequence < (SELECT sequence FROM transactions WHERE id = $1) LIMIT 1');
+  const insertInsight = prepare('INSERT INTO insights (id, date, payload) VALUES ($1, $2, $3)');
+  const getInsight = prepare('SELECT id, date, payload FROM insights WHERE id = $1');
+  const listInsights = prepare('SELECT payload FROM insights ORDER BY date DESC, sequence DESC LIMIT 30');
+  const listAliases = prepare('SELECT field, alias, value FROM aliases WHERE scope = $1');
+  const upsertAlias = prepare(`
+    INSERT INTO aliases (scope, field, alias, value) VALUES ($1, $2, $3, $4)
     ON CONFLICT (scope, field, alias) DO UPDATE SET value = excluded.value
   `);
-  const loadTurn = db.prepare('SELECT payload FROM agent_turns WHERE scope = ?');
-  const saveTurn = db.prepare(`
-    INSERT INTO agent_turns (scope, payload) VALUES (?, ?)
+  const clearModelSpend = prepare('DELETE FROM model_spend WHERE started_at <= $1');
+  const totalModelSpend = prepare('SELECT coalesce(sum(micros), 0)::bigint AS total FROM model_spend');
+  const addModelSpend = prepare('INSERT INTO model_spend (started_at, micros) VALUES ($1, $2) RETURNING id');
+  const settleModelSpend = prepare('UPDATE model_spend SET micros = $1 WHERE id = $2');
+  const loadTurn = prepare('SELECT payload FROM agent_turns WHERE scope = $1');
+  const saveTurn = prepare(`
+    INSERT INTO agent_turns (scope, payload) VALUES ($1, $2)
     ON CONFLICT (scope) DO UPDATE SET payload = excluded.payload
   `);
+  const loadReplyContext = prepare('SELECT payload FROM agent_reply_context WHERE scope = $1');
+  const saveReplyContext = prepare(`
+    INSERT INTO agent_reply_context (scope, payload) VALUES ($1, $2)
+    ON CONFLICT (scope) DO UPDATE SET payload = excluded.payload
+  `);
+  const clearReplyContext = prepare('DELETE FROM agent_reply_context WHERE scope = $1');
+  const getSandbox = prepare('SELECT plan_id AS "planId", payload FROM sandbox_rows WHERE scope = $1 AND transaction_id = $2');
+  const listSandbox = prepare('SELECT transaction_id AS id, plan_id AS "planId", payload FROM sandbox_rows WHERE scope = $1 ORDER BY sequence DESC');
+  const putSandbox = prepare(`
+    INSERT INTO sandbox_rows (scope, transaction_id, plan_id, payload) VALUES ($1, $2, $3, $4)
+    ON CONFLICT (scope, transaction_id) DO UPDATE SET plan_id = excluded.plan_id, payload = excluded.payload
+  `);
+  const insertPlan = prepare("INSERT INTO sandbox_plans (id, scope, conversation, status, payload) VALUES ($1, $2, $3, 'pending', $4)");
+  const findPlan = prepare('SELECT status, payload FROM sandbox_plans WHERE id = $1 AND scope = $2 AND conversation = $3');
+  const settlePlan = prepare('UPDATE sandbox_plans SET status = $1 WHERE id = $2');
+  const appendChange = prepare('INSERT INTO transaction_change_events (id, scope, at, undo_of, payload) VALUES ($1, $2, $3, $4, $5)');
+  const getChange = prepare('SELECT payload, at, undo_of AS "undoOf" FROM transaction_change_events WHERE id = $1 AND scope = $2');
+  const findReversal = prepare('SELECT 1 FROM transaction_change_events WHERE undo_of = $1');
+  const listChanges = prepare('SELECT id, payload, at, undo_of AS "undoOf" FROM transaction_change_events WHERE scope = $1 ORDER BY sequence DESC LIMIT 20');
+  const getHead = prepare('SELECT change_id AS id FROM transaction_change_heads WHERE transaction_id = $1');
+  const setHead = prepare(`INSERT INTO transaction_change_heads (transaction_id, change_id) VALUES ($1, $2)
+    ON CONFLICT (transaction_id) DO UPDATE SET change_id = excluded.change_id`);
+  const clearHead = prepare('DELETE FROM transaction_change_heads WHERE transaction_id = $1');
 
   function atomic(write) {
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      const result = write();
-      db.exec('COMMIT');
-      return result;
-    } catch (error) {
-      db.exec('ROLLBACK');
-      throw error;
-    }
+    return database.transaction(client => connection.run(client, async () => {
+      // Keep ordered writes, idempotency checks, and the spend cap serialized across connections.
+      await client.query('SELECT pg_advisory_xact_lock(197332584, 2)');
+      return write();
+    }));
+  }
+
+  async function observationFor(id, comparison) {
+    return comparison.sampleSize || await hasEarlierSale.get(id) ? comparison : { ...comparison, firstWorkspaceDeal: true };
   }
 
   function insert(transaction) {
-    insertRow.run(transaction.id, transaction.customer, transaction.amountCents, transaction.currency,
+    return insertRow.run(transaction.id, transaction.customer, transaction.amountCents, transaction.currency,
       transaction.region, transaction.rep, transaction.date, transaction.country ?? null);
   }
 
+  function sameRow(a, b) {
+    if (!a || !b) return !a && !b;
+    return Object.keys(a).every(field => a[field] === b[field]);
+  }
+
+  async function recordChange(scope, plan, at) {
+    const id = (plan.after ?? plan.before).id;
+    await appendChange.run(plan.id, scope, at, null, JSON.stringify(plan));
+    await setHead.run(id, plan.id);
+  }
+
+  async function writeChange(before, after) {
+    if (!after) {
+      await deleteInsight.run(before.id);
+      await deleteRow.run(before.id);
+    }
+    else if (!before) await insert(after);
+    else await editRow.run(after.customer, after.amountCents, after.currency, after.region, after.rep, after.country ?? null, after.id);
+  }
+
+  const canUndo = async plan => {
+    const id = (plan.after ?? plan.before).id;
+    return (await getHead.get(id))?.id === plan.id && sameRow(await getRow.get(id), plan.after);
+  };
+  async function undoState(scope, id) {
+    const change = await getChange.get(id, scope);
+    if (!change || change.undoOf) return { status: 'undo_unavailable' };
+    const { removedInsight, ...plan } = JSON.parse(change.payload);
+    const status = await findReversal.get(id) ? 'undone' : await canUndo(plan) ? 'applied' : 'undo_stale';
+    return { plan, removedInsight, status };
+  }
+
+  const recentInsights = async () => (await listInsights.all()).map(row => JSON.parse(row.payload));
+
+  async function matchingSales(filters) {
+    return (await listRows.all()).filter(row => matchesTransaction(row, filters));
+  }
+
+  const unpackSandbox = row => row && { ...row, transaction: row.payload === null ? null : JSON.parse(row.payload) };
+
+  async function sandboxSales(scope) {
+    const original = await listRows.all();
+    const changed = new Map((await listSandbox.all(scope)).map(row => [row.id, unpackSandbox(row)]));
+    return original.flatMap(row => {
+      const copy = changed.get(row.id);
+      if (copy) return copy.transaction ? [{ row: copy.transaction, revision: copy.planId }] : [];
+      return [{ row: { ...row, country: countryFor(row) }, revision: null }];
+    });
+  }
+
   return {
-    seedSource: () => seedSource.get()?.value,
-    seed: ({ reps, rows, source }) => atomic(() => {
-      if (seedSource.get()) return;
-      for (const rep of reps) insertRep.run(rep.name, rep.region);
-      for (const row of rows) insert(row);
-      db.prepare("INSERT INTO metadata (key, value) VALUES ('seed_source', ?)").run(source);
+    history: createChatHistory(prepare, atomic),
+    modelSpend: {
+      reserve: (time, cutoff, limit, micros) => atomic(async () => {
+        await clearModelSpend.run(cutoff);
+        if ((await totalModelSpend.get()).total + micros > limit) return null;
+        return (await addModelSpend.get(time, micros)).id;
+      }),
+      settle: (id, micros) => settleModelSpend.run(micros, id),
+    },
+    matchingSales,
+    explorationRows: (from, until, limit) => explorationRows.all(from, until, limit),
+    recentInsights,
+    transaction: id => getRow.get(id),
+    sandboxSales,
+    async workspaceSales() {
+      return (await workspaceRows.all()).map(({ revision, ...row }) => ({ row, revision }));
+    },
+    sandboxChanges: async scope => Promise.all((await listSandbox.all(scope)).map(async row => ({
+      before: await getRow.get(row.id), after: unpackSandbox(row).transaction,
+    }))),
+    async proposeSandboxChange(scope, conversation, plan) {
+      await insertPlan.run(plan.id, scope, conversation, JSON.stringify(plan));
+      return { ...plan, status: 'pending' };
+    },
+    settleSandboxChange(scope, conversation, id, approve, now) {
+      return atomic(async () => {
+        const entry = await findPlan.get(id, scope, conversation);
+        if (!entry) return null;
+        const plan = JSON.parse(entry.payload);
+        if (entry.status !== 'pending') return { ...plan, status: entry.status };
+        if (plan.workspace) {
+          const current = await getRow.get(plan.before.id);
+          const revision = (await getHead.get(plan.before.id))?.id ?? null;
+          const status = !approve ? 'cancelled' : revision !== plan.revision || !sameRow(current, plan.before) ? 'stale' : 'applied';
+          if (status === 'applied') {
+            const removedInsight = !plan.after && await getInsight.get(plan.before.id);
+            await writeChange(plan.before, plan.after);
+            await recordChange(scope, { ...plan, ...(removedInsight && { removedInsight }) }, now.toISOString());
+          }
+          await settlePlan.run(status, id);
+          return { ...plan, status, ...(status === 'applied' && { changed: true }) };
+        }
+        const current = await getSandbox.get(scope, plan.before.id);
+        const status = !approve ? 'cancelled' : (current?.planId ?? null) !== plan.revision ? 'stale' : 'applied';
+        if (status === 'applied') await putSandbox.run(scope, plan.before.id, id, plan.after && JSON.stringify(plan.after));
+        await settlePlan.run(status, id);
+        return { ...plan, status };
+      });
+    },
+    transactionChanges: async scope => Promise.all((await listChanges.all(scope)).map(async ({ payload, at, undoOf }) => {
+      const { removedInsight, ...plan } = JSON.parse(payload);
+      return { ...plan, at, undoOf, canUndo: !undoOf && await canUndo(plan) };
+    })),
+    transactionUndoStatus: async (scope, id) => (await undoState(scope, id)).status,
+    undoTransactionChange(scope, id, now) {
+      return atomic(async () => {
+        const { plan, removedInsight, status } = await undoState(scope, id);
+        if (!plan) return null;
+        if (status !== 'applied') return { ...plan, status, ...(status === 'undone' && { alreadyUndone: true }) };
+        const transactionId = (plan.before ?? plan.after).id;
+        await writeChange(plan.after, plan.before);
+        if (removedInsight) await insertInsight.run(removedInsight.id, removedInsight.date, removedInsight.payload);
+        const reversal = { id: randomUUID(), workspace: true, before: plan.after, after: plan.before };
+        await appendChange.run(reversal.id, scope, now.toISOString(), id, JSON.stringify(reversal));
+        if (plan.revision) await setHead.run(transactionId, plan.revision);
+        else await clearHead.run(transactionId);
+        await settlePlan.run('undone', id);
+        return { ...plan, status: 'undone', changed: true };
+      });
+    },
+    seedSource: async () => (await seedSource.get())?.value,
+    seed: ({ reps, rows, source }) => atomic(async () => {
+      if (await seedSource.get()) return;
+      for (const rep of reps) await insertRep.run(rep.name, rep.region);
+      for (const row of rows) await insert(row);
+      await prepare("INSERT INTO metadata (key, value) VALUES ('seed_source', $1)").run(source);
     }),
-    catalog: () => ({
-      reps: listReps.all(),
-      customers: db.prepare('SELECT DISTINCT customer FROM transactions ORDER BY customer').all().map(row => row.customer),
+    hasRep: async name => typeof name === 'string' && Boolean(await findRep.get(name)),
+    catalog: async () => ({
+      reps: await listReps.all(),
+      customers: (await prepare('SELECT DISTINCT customer FROM transactions ORDER BY customer').all()).map(row => row.customer),
     }),
-    snapshot(now) {
-      const transactions = listRows.all().map(row => ({ ...row, country: countryFor(row) }));
+    async snapshot(now) {
+      const transactions = (await listRows.all()).map(row => ({ ...row, country: countryFor(row) }));
       return {
         asOf: now.toISOString(),
         transactions,
         analytics: summarize(transactions, now),
-        insights: listInsights.all().reverse().map(row => JSON.parse(row.payload)),
-        seedSource: seedSource.get()?.value,
+        insights: (await recentInsights()).reverse(),
+        seedSource: (await seedSource.get())?.value,
       };
     },
-    reports(metrics, filters, preview = false) {
-      const rows = listRows.all().filter(row => matchesTransaction(row, filters));
+    async analyze(metrics, filters, previewLimit, order = 'recent') {
+      const rows = await matchingSales(filters);
       const reports = metrics.map(metric => summarizeReport(metric, rows, filters));
-      if (preview) {
-        reports[0].dealCount = rows.length;
-        reports[0].deals = rows.slice(0, 5).map(dealSummary);
+      if (previewLimit && order !== 'recent') {
+        const value = filters.currency ? row => row.amountCents : usdCents;
+        const direction = order === 'smallest' ? 1 : -1;
+        rows.sort((a, b) => direction * (value(a) - value(b)));
       }
-      return reports;
+      const preview = previewLimit ? { total: rows.length, order, deals: rows.slice(0, previewLimit).map(dealSummary) } : undefined;
+      return {
+        reports, preview,
+        relatedObservation: order === 'recent' ? relatedSalesObservation(rows, Boolean(filters.currency), { metrics }) : undefined,
+      };
     },
-    add: transaction => atomic(() => {
-      const existing = getRow.get(transaction.id);
+    add: (transaction, auditScope) => atomic(async () => {
+      const previousChange = auditScope && await getChange.get(transaction.id, auditScope);
+      if (previousChange && !await getRow.get(transaction.id)) return { conflict: true };
+      const existing = await getRow.get(transaction.id);
       if (existing) {
         const fields = ['customer', 'amountCents', 'currency', 'region', 'rep', 'country'];
         const conflict = fields.some(field => existing[field] !== transaction[field]);
-        return { transaction: { ...existing, country: countryFor(existing) }, duplicate: true, conflict };
+        const sample = await priorSampleRows.all(existing.region, existing.currency, existing.id, driftWindow);
+        const comparison = dealSizeChange(existing, sample);
+        return { transaction: { ...existing, country: countryFor(existing) }, duplicate: true, conflict,
+          ...(previousChange && { change: JSON.parse(previousChange.payload) }),
+          observation: await observationFor(existing.id, comparison) };
       }
-      const insight = detectDrift(transaction, sampleRows.all(transaction.region, transaction.currency, driftWindow));
-      insert(transaction);
-      if (insight) insertInsight.run(insight.id, insight.date, JSON.stringify(insight));
-      return { transaction: { ...transaction, country: countryFor(transaction) }, insight, duplicate: false };
+      const sample = await sampleRows.all(transaction.region, transaction.currency, driftWindow);
+      const comparison = dealSizeChange(transaction, sample);
+      const insight = detectDrift(transaction, sample, comparison);
+      await insert(transaction);
+      const change = auditScope && { id: transaction.id, workspace: true, before: null, after: transaction, revision: null };
+      if (change) await recordChange(auditScope, change, transaction.date);
+      if (insight) await insertInsight.run(insight.id, insight.date, JSON.stringify(insight));
+      return { transaction: { ...transaction, country: countryFor(transaction) }, insight, duplicate: false, ...(change && { change }),
+        observation: await observationFor(transaction.id, comparison) };
     }),
     aliases: scope => listAliases.all(scope),
-    turn: scope => JSON.parse(loadTurn.get(scope)?.payload ?? 'null'),
-    saveResolution: (scope, turn, learned, aliasScope = scope) => atomic(() => {
-      if (learned) upsertAlias.run(aliasScope, learned.field, learned.alias, learned.value);
-      saveTurn.run(scope, JSON.stringify(turn));
+    turn: async scope => JSON.parse((await loadTurn.get(scope))?.payload ?? 'null'),
+    replyContext: async scope => JSON.parse((await loadReplyContext.get(scope))?.payload ?? 'null'),
+    rememberReply: (scope, context) => context ? saveReplyContext.run(scope, JSON.stringify(context)) : clearReplyContext.run(scope),
+    rememberDraftLocation: (draftScope, pending, aliasScope, learned) => atomic(async () => {
+      if (learned) await upsertAlias.run(aliasScope, learned.field, learned.alias, learned.value);
+      if (pending) await saveReplyContext.run(draftScope, JSON.stringify(pending));
+      else await clearReplyContext.run(draftScope);
     }),
-    close: () => db.close(),
+    saveResolution: (scope, turn, learned, aliasScope = scope) => atomic(async () => {
+      if (learned) await upsertAlias.run(aliasScope, learned.field, learned.alias, learned.value);
+      await saveTurn.run(scope, JSON.stringify(turn));
+    }),
+    close: () => database.close(),
   };
 }

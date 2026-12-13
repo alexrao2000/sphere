@@ -1,12 +1,19 @@
 import { marketByName } from '../shared/markets.js';
 
-const followUp = /^(?:and|also|only|just|now only|what about|how about|same|keep|narrow|refine|limit|in|from|on|by|for|above|below|over|under|between|at least|at most|this (?:week|month|quarter|year)|last (?:week|month|quarter|year)|today|yesterday)\b/;
-const referencesResult = /\b(?:of (?:those|these|them)|(?:those|these|the same) (?:deals|sales|transactions|results|filters)|the same (?:for|in|by|with)|within (?:that|this) (?:scope|set|selection))\b/;
-const freshSearch = /\b(?:new (?:query|search)|start (?:over|fresh)|across all|in all (?:regions|countries)|all (?:regions|countries|currencies)|all time|regardless of)\b/;
+const followUp = /^(?:and|also|only|just|now (?:only|do|use|try)|what about|how about|same|keep|narrow|refine|limit|in|from|on|by|for|above|below|over|under|between|at least|at most|this (?:week|month|quarter|year)|last (?:week|month|quarter|year)|today|yesterday)\b/;
+export const referencesAnalysis = /\b(?:(?:(?:the )?(?:very )?same|that|this|previous|(?:the )?(?:first|earlier|original|initial))(?: exact)? (?:comparison|analysis|breakdown|ranking|report|scope|answer|results?))\b/;
+const referencesResult = /\b(?:of (?:that|those|these|them)|(?:those|these|the same) (?:deals|sales|transactions|results|filters)|the same (?:for|in|by|with)|within (?:that|this) (?:scope|set|selection)|(?:which|what) (?:deal|sale|transaction) was that|(?:keep|leave) (?:the )?rest (?:alone|as is|unchanged))\b/;
+const changeConstraint = /^(?:raise|lower|change|adjust|increase|decrease|drop|remove|relax|tighten|set) (?:the |that )?(?:(?:deal size|deal value|sample|amount|revenue) )?(?:cutoff|threshold|minimum|maximum|filter)\b/;
+const freshSearch = /\b(?:new (?:query|search)|start (?:over|fresh)|across all (?!currencies\b)|in all (?:regions|countries)|all (?:regions|countries)|all time|regardless of)\b/;
+const groupCount = '(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten)';
+const groupNoun = '(?:groups?|customers?|clients?|accounts?|(?:sales )?(?:reps?|representatives?)|regions?|countries|continents|currencies|markets?)';
+export const asksForRemainingGroups = new RegExp(
+  `^(?:(?:what|who|which) (?:are|were|is|was) |(?:(?:can|could|would) you )?(?:show|list|name|tell) (?:me )?)(?:the (?:(?:other|remaining)(?: ${groupCount})?(?: ${groupNoun})?|rest(?: of (?:them|those|these))?|others))$`,
+);
 
 export function queryScope(text) {
   if (freshSearch.test(text)) return 'new';
-  if (followUp.test(text.replace(/^actually /, '')) || referencesResult.test(text)) return 'refine';
+  if (followUp.test(text.replace(/^actually /, '')) || changeConstraint.test(text) || referencesResult.test(text) || referencesAnalysis.test(text) || asksForRemainingGroups.test(text)) return 'refine';
   if (/\binstead$/.test(text) && !/^(?:show|list|find|give me)\b/.test(text)) return 'refine';
   return null;
 }
@@ -41,11 +48,20 @@ export function refineQuery(previous, parsed, replaceAmount) {
     delete bindings[field];
   }
 
-  const newReport = parsed.metrics?.length || parsed.preview || parsed.listTransactions;
+  const newReport = parsed.analysis || parsed.metrics?.length || parsed.preview || parsed.listTransactions;
+  let analysis = newReport ? parsed.analysis : previous.analysis;
+  if (parsed.analysis?.groupOnly && previous.analysis?.kind === 'trend') {
+    analysis = { ...previous.analysis, group: parsed.analysis.group };
+  }
+  if (analysis?.baseline && ('from' in next || 'until' in next) && !parsed.analysis?.baseline) {
+    analysis = { ...analysis, baseline: undefined, equalElapsed: undefined };
+  }
   return {
     ...parsed, filters: { ...filters, ...next }, bindings: { ...bindings, ...parsed.bindings },
+    analysis,
     metrics: newReport ? parsed.metrics : previous.metrics ?? (previous.metric ? [previous.metric] : undefined),
     preview: newReport ? parsed.preview : previous.preview,
+    selection: newReport ? parsed.selection : previous.selection,
     listTransactions: newReport ? parsed.listTransactions : previous.listTransactions,
     refined: true,
   };

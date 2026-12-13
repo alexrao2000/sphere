@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import { createAgent } from '../server/agent.js';
+import { followUpContext, storedResultContext } from '../server/chat-follow-up.js';
+import { makeExploration, runExploration, validateExploration } from '../server/exploration.js';
+import { resolveNames, vocabulary } from '../server/sales-intent.js';
+import { openStore } from '../test-support/database.js';
+import { compositionSeed } from '../test-support/composition-cases.js';
+
+const now = new Date('2026-12-10T18:00:00Z');
+const october = { from: '2026-10-01', until: '2026-11-01' };
+const november = { from: october.until, until: '2026-12-01' };
+const term = (field, ...values) => ({ field, operator: 'in', values });
+const ref = (query, metric = 'revenue', row = null) => ({ query, metric, row });
+const openFixture = async t => {
+  const store = await openStore(':memory:');
+  await store.seed(compositionSeed());
+  t.after(() => store.close());
+  return store;
+};
+
+test('agent evaluation composes named groups, native currencies, and comparable revenue shares', async t => {
+  const store = await openFixture(t);
+  const plan = makeExploration(['CAD', 'GBP'].map(currency => ({
+    ...november, terms: [term('currency', currency)], unit: 'native',
+    groupBy: ['customer'], metrics: ['count', 'revenue', 'median'], sortBy: 'revenue', limit: 1,
+  })));
+  plan.calculations = plan.queries.map((_, i) => ({
+    operation: 'share', left: ref(i, 'revenue', i ? 0 : 'shown'), right: ref(i),
+  }));
+  const catalog = { currency: ['CAD', 'GBP'], customer: (await store.catalog()).customers };
+  assert.equal(validateExploration(plan, catalog), true);
+  const { markdown, salesBreakdown } = await runExploration(store, plan, now, () => {});
+  assert.match(markdown, /\| CAD \| 6 \| CAD 162,000\.00 \| CAD 24,000\.00 \| Juniper Tools \| CAD 93,000\.00 \| 57\.41% \|/);
+  assert.match(markdown, /\| GBP \| 4 \| GBP 77,000\.00 \| GBP 21,000\.00 \| Harbor Fabrication \| GBP 35,000\.00 \| 45\.45% \|/);
+  assert.match(markdown, /CAD had the highest share/);
+  assert.doesNotMatch(markdown, /groups deals by customer/);
+  assert.match(salesBreakdown, /Juniper Tools \| 2 \| CAD 93,000\.00/);
+  assert.equal([...markdown.matchAll(/\]\(\/\?view=transactions&currency=/g)].length, 2);
+  plan.queries.push({ ...plan.queries[0], groupBy: [], metrics: ['revenue'], sortBy: null, limit: null });
+  plan.calculations[0].right = ref(2);
+  assert.match((await runExploration(store, plan, now, () => {})).markdown, /\| Juniper Tools \| CAD 93,000\.00 \| 57\.41% \|/);
+  plan.calculations.push({ operation: 'difference', left: ref(0), right: ref(1) });
+  assert.equal(validateExploration(plan, catalog), false);
+  plan.calculations = [{ operation: 'difference', left: ref(0, 'revenue', 'Juniper Tools'), right: ref(0, 'revenue', 'Delta Works') }];
+  assert.equal(validateExploration(plan, catalog), true);
+  assert.match((await runExploration(store, plan, now, () => {})).markdown, /Juniper Tools.*CAD 65,000\.00.*higher than.*Delta Works/);
+});
+
+test('agent evaluation describes concentration with one readable scope and both underlying amounts', async t => {
+  const store = await openFixture(t);
+  const west = { ...november, terms: [term('region', 'West')] };
+  const plan = makeExploration([{ ...west, groupBy: ['customer'], sortBy: 'revenue', limit: 2 }]);
+  plan.calculations = [{ operation: 'share', left: ref(0, 'revenue', 'shown'), right: ref(0) }];
+  const { markdown } = await runExploration(store, plan, now, () => {});
+  assert.match(markdown, /In November 2026, the top 2 customers accounted for \*\*95\.65%\*\* of West’s revenue\. That’s USD 88,000\.00 out of USD 92,000\.00\./);
+  assert.doesNotMatch(markdown, /from 2026-11-01|before 2026-12-01/);
+  assert.match(markdown, /from=2026-11-01[^)]*&until=2026-12-01/);
+
+  plan.queries[0].ascending = true;
+  assert.match((await runExploration(store, plan, now, () => {})).markdown, /the 2 customers shown accounted for \*\*41\.3%\*\*/);
+
+  const acrossRegions = makeExploration([west, { ...november, terms: [term('region', 'Central')] }]);
+  acrossRegions.calculations = [{ operation: 'ratio', left: ref(0), right: ref(1) }];
+  assert.match((await runExploration(store, acrossRegions, now, () => {})).markdown,
+    /In November 2026, the ratio for revenue \(region West\) compared with revenue \(region Central\) was \*\*0\.77×\*\*\./);
+});
+
+test('agent evaluation plans a follow-up from the groups displayed in the last sales result', async t => {
+  const store = await openFixture(t);
+  const scope = randomUUID(), conversationId = randomUUID(), turnId = randomUUID();
+  const turnScope = `${scope}:${conversationId}`;
+  const west = { ...november, terms: [term('region', 'West')], groupBy: ['customer'], sortBy: 'revenue' };
+  const previous = makeExploration([{ ...west, limit: 2 }]);
+  const firstQuestion = 'Show the two largest West customers by November revenue.';
+  const firstReply = { ...await runExploration(store, previous, now, () => {}), turnId };
+  const followUp = 'Who are the other groups?';
+  const clarification = { kind: 'clarify', message: 'Which customers should I exclude?' };
+  const entries = [{ kind: 'user', message: firstQuestion }, firstReply, { kind: 'user', message: followUp }, clarification];
+  const requests = [];
+  const agent = createAgent({ store, clock: () => now, model: async ({ schemaName, input }) => {
+    if (schemaName === 'conversation_reply') {
+      const answer = (input.previousResult ?? input.previous)?.answer;
+      return answer?.includes('Anchor Retail') ? { status: 'sales_query', message: null }
+        : { status: 'needs_context', message: clarification.message };
+    }
+    requests.push(input);
+    const terms = [...west.terms, { ...term('customer', 'Anchor Retail', 'Boreal Freight'), operator: 'exclude' }];
+    return { action: 'explore', exploration: makeExploration([{ ...west, terms }]) };
+  } });
+
+  for (const recent of [followUpContext(firstQuestion, firstReply), followUpContext(followUp, { ...clarification, trace: {} })]) {
+    await store.saveResolution(turnScope, { id: turnId, exploration: previous, filters: {}, bindings: {} });
+    await store.rememberReply(turnScope, recent);
+    const result = await agent.ask(scope, followUp, undefined, conversationId, [], undefined, undefined,
+      id => storedResultContext(entries, id));
+    assert.equal(result.trace.route, 'Sales exploration');
+    assert.match(result.markdown, /^The other one is Harbor Fabrication\./);
+    assert.match(result.markdown, /\| Harbor Fabrication \| USD 4,000\.00 \|/);
+  }
+  assert.equal(requests.length, 1);
+  const [input] = requests;
+  assert.equal(input.previousResult.question, firstQuestion);
+  assert.match(input.previousResult.answer, /Anchor Retail[\s\S]*Boreal Freight/);
+  assert.deepEqual(input.previousExploration.queries, previous.queries);
+});
+
+test('agent evaluation reads prior buyers across scopes and trims individual deals by converted size', async t => {
+  const store = await openFixture(t);
+  const lexicon = vocabulary(await store.catalog(), []);
+  assert.equal(resolveNames('What did first-time customers spend?', lexicon.groups).matches.length, 0);
+  assert.equal(resolveNames('What did First Meridian spend?', lexicon.groups).matches[0].choices[0], 'First Meridian');
+  const plan = makeExploration([
+    { ...november, terms: [term('region', 'International')], customerHistory: { before: november.from, status: 'returning' } },
+    { ...november, terms: [term('region', 'Central')], customerHistory: { before: november.from, status: 'first-time' } },
+    { ...november, unit: 'usd', dropLargest: 1 },
+    { ...november, unit: 'usd' },
+  ]);
+  plan.calculations = [{ operation: 'difference', left: ref(3), right: ref(2) }];
+  assert.equal(validateExploration(plan, { region: ['International', 'Central'], currency: [] }), true);
+  const { markdown } = await runExploration(store, plan, now, () => {});
+  assert.match(markdown, /returning customers as of Nov 1, 2026 \| USD 97,790\.00/);
+  assert.match(markdown, /first-time customers as of Nov 1, 2026 \| USD 30,340\.00/);
+  assert.match(markdown, /USD 38,100\.00\*\* higher than/);
+  assert.match(markdown, /Removed Largest Deals[\s\S]*?\[Harbor Fabrication\].*USD 38,100\.00/);
+});
+
+test('agent evaluation grounds the reporting unit and orders grouped changes from earlier to later', async t => {
+  const store = await openFixture(t);
+  const plan = makeExploration([october, november].map(window => ({
+    ...window, terms: [term('currency', 'USD')], minCents: 2_000_000, minDeals: 3, groupBy: ['rep'], metrics: ['revenue', 'count'],
+  })));
+  plan.currency = 'USD';
+  plan.calculations = [{ operation: 'group_delta', left: ref(0), right: ref(1) }];
+  plan.summarize = true;
+  const agent = createAgent({ store, clock: () => now, model: async ({ schemaName, input }) => {
+    if (schemaName !== 'sales_answer') return { action: 'explore', exploration: plan };
+    return input.question.includes('checklist') ? { layout: 'checklist', answer: '- Review Avery Lane’s largest deals.\n- Compare the deal mix across periods.' }
+      : { layout: 'summary', answer: 'Avery Lane led the ranking' };
+  } });
+  const question = 'Rank sales reps by the dollar change in revenue from October to November 2026 for deals worth at least USD 20,000 after conversion. Only include reps with 3 qualifying deals in each period.';
+  const reply = await agent.ask(randomUUID(), question);
+  assert.equal(reply.trace.route, 'Sales exploration');
+  assert.equal(reply.message, 'Avery Lane led the ranking.');
+  assert.match(reply.markdown, /\| Avery Lane \| USD 68,580\.00 \| USD 91,440\.00 \| \+USD 22,860\.00 \| 3 → 3 \|/);
+  assert.match(reply.markdown, /at least 20,000 USD equivalent per deal/);
+  const checklist = await agent.ask(randomUUID(), question + ' Please include a checklist of what to investigate.');
+  assert.match(checklist.markdown, /^- Review Avery Lane’s largest deals\.\n- Compare the deal mix across periods\./);
+  assert.match(checklist.markdown, /\| Avery Lane \|/);
+});

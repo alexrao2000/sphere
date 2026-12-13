@@ -1,8 +1,8 @@
 import { byId, getStored, putStored } from './ui.js';
-import { transactionViewFilters } from './filters.js';
+import { transactionViewFilters, transactionViewUrl } from '../shared/filters.ts';
+import { addResizeHandles, resizeBounds } from './resize-edges.js';
 
-function enableFloatingChat(popover, launcher, header, chat) {
-  const handle = byId('resize-assistant');
+function enableFloatingChat(popover, launcher, header, chat, { split, undock }) {
   const sizeKey = 'salesroom.popoverSize';
   const positionKey = 'salesroom.chatPosition';
   const margin = 16;
@@ -59,38 +59,56 @@ function enableFloatingChat(popover, launcher, header, chat) {
   const preferred = getStored(localStorage, sizeKey, null);
   if (preferred) resize(preferred.width, preferred.height);
 
-  function bindMove(surface, element) {
-    surface.addEventListener('pointerdown', event => {
-      if (element.hidden || element.inert || event.button !== 0 || gesture) return;
-      if (element === popover && event.target.closest('button')) return;
-      draggedLauncher = false;
-      const bounds = element.getBoundingClientRect();
-      surface.setPointerCapture(event.pointerId);
-      gesture = {
-        element, id: event.pointerId, x: event.clientX, y: event.clientY,
-        left: bounds.left, top: bounds.top,
-      };
-    });
-    surface.addEventListener('pointermove', event => {
-      if (gesture?.id !== event.pointerId || gesture.element !== element) return;
-      const dx = event.clientX - gesture.x;
-      const dy = event.clientY - gesture.y;
-      if (!element.hasAttribute('data-moving') && Math.hypot(dx, dy) < 5) return;
-      element.dataset.moving = '';
-      place(element, gesture.left + dx, gesture.top + dy);
-    });
-    surface.addEventListener('lostpointercapture', event => {
-      if (gesture?.id !== event.pointerId || gesture.element !== element) return;
-      gesture = null;
-      if (!element.hasAttribute('data-moving')) return;
-      delete element.dataset.moving;
-      draggedLauncher = element === launcher;
-      putStored(localStorage, positionKey, anchor);
-    });
+  function startMove(event, element) {
+    if (element.hidden || element.inert || event.button !== 0 || !event.isPrimary || gesture) return;
+    const bounds = element.getBoundingClientRect();
+    draggedLauncher = false;
+    gesture = {
+      element, id: event.pointerId, x: event.clientX, y: event.clientY,
+      left: bounds.left, top: bounds.top,
+    };
   }
 
-  bindMove(header, popover);
-  bindMove(launcher, launcher);
+  header.addEventListener('pointerdown', event => {
+    if (event.target.closest('button')) return;
+    if (!split.hidden) startMove(event, split);
+    else if (!popover.hidden) startMove(event, popover);
+  });
+  launcher.addEventListener('pointerdown', event => startMove(event, launcher));
+
+  const pointerSurface = document.body;
+  pointerSurface.addEventListener('pointermove', event => {
+    if (gesture?.id !== event.pointerId) return;
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+    if (!gesture.element.hasAttribute('data-moving')) {
+      if (Math.hypot(dx, dy) < 5) return;
+      // Keep capture on an ancestor that stays connected as the chat changes panes.
+      pointerSurface.setPointerCapture(event.pointerId);
+      if (gesture.element === split) {
+        undock();
+        gesture.element = popover;
+      }
+      gesture.element.dataset.moving = '';
+    }
+    place(gesture.element, gesture.left + dx, gesture.top + dy);
+  });
+
+  function finishMove(event) {
+    if (gesture?.id !== event.pointerId) return;
+    const { element } = gesture;
+    gesture = null;
+    if (!element.hasAttribute('data-moving')) return;
+    delete element.dataset.moving;
+    draggedLauncher = element === launcher;
+    putStored(localStorage, positionKey, anchor);
+  }
+
+  pointerSurface.addEventListener('pointerup', finishMove);
+  pointerSurface.addEventListener('pointercancel', finishMove);
+  pointerSurface.addEventListener('lostpointercapture', event => {
+    if (event.target === pointerSurface) finishMove(event);
+  });
   launcher.addEventListener('click', event => {
     if (draggedLauncher && event.detail !== 0) event.stopImmediatePropagation();
     draggedLauncher = false;
@@ -106,38 +124,37 @@ function enableFloatingChat(popover, launcher, header, chat) {
     putStored(localStorage, positionKey, anchor);
   });
 
-  handle.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || gesture) return;
-    handle.setPointerCapture(event.pointerId);
-    gesture = {
-      id: event.pointerId, x: event.clientX, y: event.clientY,
-      width: popover.offsetWidth, height: baseHeight(),
-    };
-    popover.dataset.resizing = '';
-  });
-  handle.addEventListener('pointermove', event => {
-    if (!popover.hasAttribute('data-resizing') || gesture?.id !== event.pointerId) return;
-    resize(gesture.width + gesture.x - event.clientX, gesture.height + gesture.y - event.clientY);
-  });
-  handle.addEventListener('lostpointercapture', event => {
-    if (!popover.hasAttribute('data-resizing') || gesture?.id !== event.pointerId) return;
-    gesture = null;
-    delete popover.dataset.resizing;
-    if (!popover.hidden) saveSize();
-  });
-
-  const directions = { ArrowLeft: [24, 0], ArrowRight: [-24, 0], ArrowUp: [0, 24], ArrowDown: [0, -24] };
-  handle.addEventListener('keydown', event => {
-    const delta = directions[event.key];
-    if (!delta) return;
-    event.preventDefault();
-    resize(popover.offsetWidth + delta[0], baseHeight() + delta[1]);
-    saveSize();
-  });
-  handle.addEventListener('click', event => {
-    if (event.detail !== 0) return;
-    resize();
-    putStored(localStorage, sizeKey, null);
+  addResizeHandles(popover, {
+    className: 'chat-resize ds-focus',
+    label: 'Resize chat',
+    onStart() {
+      if (popover.hidden || popover.inert || gesture) return false;
+      const bounds = popover.getBoundingClientRect();
+      gesture = { bounds, growth: bounds.height - baseHeight() };
+      popover.dataset.resizing = '';
+    },
+    onMove(edge, dx, dy) {
+      const { bounds, growth } = gesture;
+      const viewportWidth = document.documentElement.clientWidth;
+      const box = resizeBounds(bounds, edge, dx, dy, {
+        left: margin, top: margin, right: viewportWidth - margin, bottom: innerHeight - margin,
+        minWidth: Math.min(300, viewportWidth - 2 * margin),
+        minHeight: Math.min(280 + growth, innerHeight - 2 * margin),
+      });
+      anchor = { right: viewportWidth - box.left - box.width, bottom: innerHeight - box.top - box.height + growth };
+      resize(box.width, box.height - growth);
+    },
+    onEnd() {
+      gesture = null;
+      delete popover.dataset.resizing;
+      if (popover.hidden) return;
+      saveSize();
+      putStored(localStorage, positionKey, anchor);
+    },
+    onReset() {
+      resize();
+      putStored(localStorage, sizeKey, null);
+    },
   });
   window.addEventListener('resize', keepInView);
   keepInView();
@@ -150,6 +167,7 @@ export function createChatLayout(chat, dashboard) {
   const panel = byId('assistant');
   const page = byId('chat-page');
   const overview = byId('overview-page');
+  const transactions = byId('transactions');
   const tabs = document.querySelector('.top-tabs');
   const navLinks = [...tabs.querySelectorAll('.nav-link')];
   const launcher = byId('open-assistant');
@@ -168,15 +186,24 @@ export function createChatLayout(chat, dashboard) {
   let closeMotion = null;
   let overviewScroll = 0;
   let viewMotion = null;
-  const keepFloatingChatInView = enableFloatingChat(popover, launcher, panel.querySelector('.assistant-header'), chat);
+  const keepFloatingChatInView = enableFloatingChat(popover, launcher, panel.querySelector('.assistant-header'), chat, {
+    split,
+    undock: () => openPane(popover, launcher, false),
+  });
   const input = byId('chat-input');
+  const composerField = input.parentElement;
 
-  function syncDraftGrowth(height = input.getBoundingClientRect().height) {
+  function syncDraftGrowth(height = composerField.offsetHeight) {
     if (!height) return;
     const growth = Math.max(0, height - parseFloat(getComputedStyle(input).minBlockSize));
     for (const pane of [popover, split, page]) pane.style.setProperty('--draft-growth', `${growth}px`);
   }
-  new ResizeObserver(([entry]) => syncDraftGrowth(entry.borderBoxSize[0].blockSize)).observe(input, { box: 'border-box' });
+  new ResizeObserver(([entry]) => {
+    const height = entry.borderBoxSize[0].blockSize;
+    if (height) composerField.style.blockSize = `${height}px`;
+  }).observe(input, { box: 'border-box' });
+  new ResizeObserver(([entry]) => syncDraftGrowth(entry.borderBoxSize[0].blockSize))
+    .observe(composerField, { box: 'border-box' });
 
   function positionIndicator() {
     const active = navLinks.find(link => link.hasAttribute('aria-current'));
@@ -187,6 +214,19 @@ export function createChatLayout(chat, dashboard) {
   }
   const tabResize = new ResizeObserver(positionIndicator);
   for (const link of navLinks) tabResize.observe(link);
+
+  const header = tabs.closest('.topbar');
+  const hoverPointer = matchMedia('(hover: hover) and (pointer: fine)');
+  let hideTabsTimer;
+  header.addEventListener('pointerenter', () => {
+    clearTimeout(hideTabsTimer);
+    header.removeAttribute('data-tabs-hover-grace');
+  });
+  header.addEventListener('pointerleave', event => {
+    if (!hoverPointer.matches || event.pointerType === 'touch') return;
+    header.setAttribute('data-tabs-hover-grace', '');
+    hideTabsTimer = setTimeout(() => header.removeAttribute('data-tabs-hover-grace'), 500);
+  });
 
   function renderUnread() {
     badge.hidden = unread === 0;
@@ -272,24 +312,25 @@ export function createChatLayout(chat, dashboard) {
     if (closeMotion || (popover.hidden && split.hidden)) return;
     if (reduceMotion.matches || popover.hidden) return detachChat(true);
     animation?.cancel();
+    const from = popover.getBoundingClientRect();
+    launcher.hidden = false;
+    keepFloatingChatInView();
+    const to = launcher.getBoundingClientRect();
+    launcher.hidden = true;
     popover.inert = true;
     closeMotion = popover.animate([
-      { opacity: 1, transform: 'none' },
-      { opacity: 0, transform: 'translateY(10px) scale(.94)' },
-    ], { duration: 170, easing: 'ease-in', fill: 'forwards' });
-    closeMotion.onfinish = () => {
-      detachChat(true);
-      launcher.animate([
-        { opacity: 0, transform: 'scale(.85)' }, { opacity: 1, transform: 'none' },
-      ], { duration: 130, easing: 'ease-out' });
-    };
+      { transformOrigin: 'top left', transform: 'translate(0, 0) scale(1)' },
+      { transformOrigin: 'top left', transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width}, ${to.height / from.height})` },
+    ], { duration: 245, easing: 'cubic-bezier(.4,0,.25,1)', fill: 'forwards' });
+    closeMotion.onfinish = () => detachChat(true);
   }
 
-  function showRoute({ focus, slide, keepChat }) {
+  function showRoute({ focus, slide, keepChat, initial }) {
     if (!keepChat) detachChat();
     animation?.cancel();
     viewMotion?.cancel();
     const full = location.pathname === '/chat';
+    const enteringChat = full && page.hidden;
     const leavingOverview = full && !overview.hidden;
     const returningToOverview = !full && overview.hidden;
     if (leavingOverview) overviewScroll = window.scrollY;
@@ -306,10 +347,12 @@ export function createChatLayout(chat, dashboard) {
       else if (!current) link.removeAttribute('aria-current');
     }
     positionIndicator();
-    if (slide && !reduceMotion.matches && (leavingOverview || returningToOverview)) {
-      viewMotion = (full ? page : overview).animate([
-        { opacity: .65, translate: full ? '16px' : '-16px' }, { opacity: 1, translate: '0px' },
-      ], { duration: 210, easing: 'cubic-bezier(.2,.7,.25,1)' });
+    if (!reduceMotion.matches && ((enteringChat && (initial || slide)) || (slide && returningToOverview))) {
+      const keyframes = full
+        ? [{ opacity: 0, translate: slide ? '16px' : '0px' }, { opacity: 1, translate: '0px' }]
+        : [{ translate: '-16px' }, { translate: '0px' }];
+      viewMotion = (full ? page : overview).animate(keyframes,
+        { duration: full ? 240 : 210, easing: 'cubic-bezier(.2,.7,.25,1)' });
     }
     if (full) {
       chat.restoreViewport();
@@ -319,19 +362,24 @@ export function createChatLayout(chat, dashboard) {
     document.dispatchEvent(new Event('salesroom:route'));
   }
 
-  function navigate(path, focus = true, slide = false) {
-    if (path !== location.pathname + location.search + location.hash) history.pushState(null, '', path);
+  function navigate(path, focus = true, slide = false, state = null) {
+    if ((path === '/chat') !== (location.pathname === '/chat')) discardModifiedSource();
+    if (state || path !== location.pathname + location.search + location.hash) {
+      const { transactionSource, transactionFiltersChanged } = history.state ?? {};
+      history.pushState(state ?? (transactionSource ? { transactionSource, transactionFiltersChanged } : null), '', path);
+    }
     restoreRoute(focus, slide);
   }
 
   launcher.addEventListener('click', () => {
+    chat.discardUntouchedTransaction();
     if (unread) chat.openInsights();
     openPane(popover, launcher);
   });
   const newTransaction = byId('new-transaction');
   newTransaction.addEventListener('click', () => {
     if (split.hidden) openPane(popover, newTransaction);
-    chat.openTransaction();
+    chat.startTransactionDraft();
   });
 
   close.addEventListener('click', () => closePane());
@@ -365,20 +413,71 @@ export function createChatLayout(chat, dashboard) {
   });
 
   function showTransactions() {
+    if (location.pathname !== '/' || !transactionViewFilters(location.search)) return;
+    if (transactions.inert) {
+      document.addEventListener('salesroom:overview-ready', showTransactions, { once: true });
+      return;
+    }
     const target = byId('transactions-heading');
     target.focus({ preventScroll: true });
-    target.scrollIntoView({ block: 'start' });
+    transactions.scrollIntoView({ block: 'start' });
+  }
+
+  function replySource(reply) {
+    const mode = !page.hidden ? 'full' : !split.hidden ? 'split' : 'popover';
+    return { ...reply, mode };
+  }
+
+  function saveTransactionSource(source, changed, filters) {
+    const path = filters && location.pathname === '/' && transactionViewFilters(location.search) ? transactionViewUrl(filters) : undefined;
+    history.replaceState({ ...history.state, transactionSource: source, transactionFiltersChanged: changed }, '', path);
+  }
+
+  function discardModifiedSource() {
+    if (history.state?.transactionFiltersChanged) saveTransactionSource(null, false);
+  }
+
+  function updateChatReturn() {
+    const available = page.hidden && chat.hasReply(history.state?.transactionSource);
+    dashboard.setChatReturn(available ? (chat.chatReturnUsed ? 'used' : 'new') : null);
+  }
+
+  function returnToReply(source) {
+    if (source.mode === 'full') {
+      if (page.hidden) navigate('/chat', false);
+    } else if (page.hidden) {
+      openPane(source.mode === 'split' && canSplit.matches ? split : popover, launcher, false);
+    }
+    chat.focusReply(source);
   }
 
   panel.addEventListener('salesroom:view-transactions', event => {
-    navigate(event.detail, false);
+    const { path, reply } = event.detail;
+    if (!chat.hasReply(reply)) return navigate(path, false, false, {});
+    const source = replySource(reply);
+    history.replaceState({ ...history.state, resumeChat: source }, '');
+    navigate(path, false, false, { transactionSource: source });
   });
-  panel.addEventListener('salesroom:chat-filtered', () => {
+  transactions.addEventListener('salesroom:return-to-chat', () => {
+    const source = history.state?.transactionSource;
+    const hasReply = chat.hasReply(source);
+    if (hasReply) chat.markChatReturnUsed();
+    discardModifiedSource();
+    updateChatReturn();
+    if (hasReply) returnToReply(source);
+  });
+  transactions.addEventListener('salesroom:table-filtered-manually', event => {
+    const source = history.state?.transactionSource;
+    if (chat.hasReply(source)) saveTransactionSource(source, true, event.detail);
+  });
+  panel.addEventListener('salesroom:chat-filtered', event => {
+    const { filters, ...reply } = event.detail;
+    saveTransactionSource(chat.hasReply(reply) ? replySource(reply) : null, false, filters);
+    updateChatReturn();
     if (popover.hidden) return;
-    const target = byId('transactions-heading');
-    const { top, bottom } = target.getBoundingClientRect();
+    const { top, bottom } = byId('transactions-heading').getBoundingClientRect();
     if (top < 0 || bottom > innerHeight) {
-      target.scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'instant' : 'smooth' });
+      transactions.scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'instant' : 'smooth' });
     }
   });
 
@@ -393,29 +492,36 @@ export function createChatLayout(chat, dashboard) {
     if (!canSplit.matches && !split.hidden) openPane(popover, launcher, false);
     updateControls();
   });
-  function restoreRoute(focus = false, slide = false) {
+  function restoreRoute(focus = false, slide = false, initial = false, resumeChat = null) {
+    resumeChat = chat.hasReply(resumeChat) ? resumeChat : null;
     const filters = location.pathname === '/' && transactionViewFilters(location.search);
-    showRoute({ focus: focus && !filters, slide, keepChat: Boolean(filters) && page.hidden });
+    showRoute({ focus: focus && !filters && !resumeChat, slide,
+      keepChat: Boolean(filters || resumeChat) && page.hidden, initial: initial && !resumeChat });
+    updateChatReturn();
     if (filters) {
-      dashboard.setFilters(filters);
-      showTransactions();
+      if (!initial) dashboard.restoreFilters(filters);
+      if (!resumeChat) showTransactions();
     }
-    if (location.pathname === '/transactions/new') {
+    if (resumeChat) returnToReply(resumeChat);
+    if (!resumeChat && location.pathname === '/transactions/new') {
       openPane(popover, newTransaction);
-      chat.openTransaction();
+      chat.startTransactionDraft();
     }
   }
 
-  window.addEventListener('popstate', () => restoreRoute(true, true));
+  window.addEventListener('resize', () => closeMotion?.finish());
+  window.addEventListener('popstate', event => restoreRoute(true, !event.state?.resumeChat, false, event.state?.resumeChat));
   renderUnread();
-  restoreRoute();
+  const restoredFromHistory = performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
+  restoreRoute(false, false, true, restoredFromHistory ? history.state?.resumeChat : null);
 
   return {
     showOverview() {
       if (!page.hidden) navigate('/', false);
     },
-    revealChat() {
-      if (page.hidden && split.hidden) openPane(popover, launcher);
+    revealChat(full) {
+      if (full) navigate('/chat', false);
+      else if (page.hidden && split.hidden) openPane(popover, launcher);
     },
     showInsights(count) {
       if (!count || !popover.hidden || !split.hidden || !page.hidden) return;

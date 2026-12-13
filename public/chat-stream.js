@@ -1,6 +1,15 @@
+import MarkdownIt from 'markdown-it';
 import { safe } from './ui.js';
 
-const renderer = globalThis.markdownit?.({ html: false, linkify: false, breaks: true }).disable('image');
+const renderer = new MarkdownIt({ html: false, linkify: false, breaks: true }).disable('image');
+const rules = renderer.renderer.rules;
+const currencySymbols = { USD: '$', CAD: '$', EUR: '€', GBP: '£' };
+const showCurrencySymbol = text => text.replace(/\b(USD|CAD|EUR|GBP)([ \u00a0\u202f]+)(-?)(?=\d[\d,]*\.\d{2}(?![\d.]))/g,
+  (_, code, space, sign) => `${code}${space}${sign}${currencySymbols[code]}`);
+rules.text = (tokens, index) => safe(showCurrencySymbol(tokens[index].content));
+rules.table_open = () => '<div class="markdown-table ds-focus" role="region" aria-label="Table in reply" tabindex="0"><table>\n';
+rules.table_close = () => '</table></div>\n';
+
 const minimumShortReplyMs = 240;
 
 export function completeMarkdown(source) {
@@ -32,7 +41,7 @@ export function completeMarkdown(source) {
 }
 
 export function renderText(text, markdown, partial = false) {
-  if (!markdown || !renderer) return `<p>${safe(text)}</p>`;
+  if (!markdown) return `<p>${safe(showCurrencySymbol(text))}</p>`;
   return renderer.render(partial ? completeMarkdown(text) : text);
 }
 

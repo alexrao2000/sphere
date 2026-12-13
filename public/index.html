@@ -7,15 +7,15 @@
   <title>Sphere · Overview</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/icon.png">
   <link rel="stylesheet" href="/controls.css">
+  <link rel="stylesheet" href="/resize-edges.css">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/atmosphere.css">
-  <script defer src="/markdown-it.js"></script>
   <script type="module" src="/app.js"></script>
 </head>
-<body>
+<body data-atmosphere="on">
   <div class="atmosphere" id="atmosphere">
     <div class="atmosphere-stars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-    <div class="earth" id="earth">
+    <div class="earth" id="earth" data-starting inert>
       <canvas width="580" height="580" aria-hidden="true"></canvas>
       <div id="country-markers" aria-label="Globe filters">
         <div class="territory-controls" id="us-territory-controls" role="group" aria-label="U.S. sales territories" hidden></div>
@@ -31,7 +31,7 @@
       <div class="top-tabs-slot">
         <nav class="top-tabs" aria-label="Workspace">
           <a class="nav-link ds-focus" href="/" data-workspace-link aria-current="page">Overview</a>
-          <a class="nav-link ds-focus" href="/chat" data-workspace-link>Chat</a>
+          <a class="nav-link ds-focus" id="chat-tab" href="/chat" data-workspace-link>Chat</a>
         </nav>
       </div>
       <div class="topbar-actions">
@@ -46,10 +46,16 @@
       <section id="overview-page" data-context-topic="the sales overview" aria-labelledby="overview-title">
         <header class="page-title">
           <h1 id="overview-title" tabindex="-1">Overview</h1>
+          <button type="button" class="button secondary ds-focus layout-reset" id="reset-panel-order" hidden>Reset order</button>
+          <span class="visually-hidden" id="panel-order-help">Drag to rearrange or attach to Julie. To move by keyboard, hold Alt and press Up or Down.</span>
+          <span class="visually-hidden" id="panel-order-status" role="status"></span>
         </header>
+        <p class="visually-hidden" id="sales-loading-status" role="status">Loading sales…</p>
         <div class="dashboard-layout" id="dashboard-content" aria-busy="true">
-          <section class="metric-section" data-context-topic="the regional metrics" aria-label="Regional sales metrics">
-            <div class="region-toolbar">
+          <section class="metric-section" data-layout-row="metrics" data-pending inert data-context-topic="the regional metrics" aria-label="Regional sales metrics">
+            <span class="visually-hidden" id="item-order-help">Drag to rearrange or attach to Julie. To reorder with the keyboard, hold Alt and use the arrow keys.</span>
+            <span class="visually-hidden" id="item-order-status" role="status"></span>
+            <div class="region-toolbar ds-focus" data-panel-handle role="group" aria-label="Regional metrics toolbar" aria-describedby="panel-order-help" tabindex="0">
               <div class="region-navigation">
                 <div id="region-tabs" class="region-tabs" role="group" aria-label="Browse continents"></div>
                 <div class="region-arrows">
@@ -64,23 +70,28 @@
               </div>
             </div>
             <div class="region-rail" id="metrics" tabindex="0" role="region" aria-label="Swipe through regional metrics">
-              <div class="region-slide card" aria-label="All regions"><div class="metric-loading skeleton"></div></div>
             </div>
+            <button type="button" class="panel-resize ds-focus" data-panel-resize="metrics" aria-label="Resize regional metrics" title="Drag or use Up and Down to resize. Press Enter to reset."></button>
           </section>
           <aside class="globe-stage" id="globe-stage" data-context-topic="regional navigation" aria-label="Regional navigation">
-            <div class="globe-tools">
+            <div class="globe-tools" hidden>
               <div class="globe-control ds-focus" id="globe" tabindex="0" role="group" aria-label="Rotate Earth" aria-describedby="globe-keys">
                 Drag Earth to rotate
-                <span class="visually-hidden" id="globe-keys">Use the arrow keys to rotate Earth in any direction.</span>
+                <span class="visually-hidden" id="globe-keys">Use the arrow keys to rotate Earth in any direction, or Alt and Enter to attach it to Julie.</span>
               </div>
-              <button type="button" class="component-grip ds-focus" data-attach-control="Earth" aria-label="Attach Earth to chat" title="Drag or click to attach Earth">
-                <span data-icon="grip"></span>
-              </button>
             </div>
           </aside>
 
-            <section class="card revenue-card" data-context-topic="the activity chart" aria-labelledby="revenue-heading">
-              <div class="card-header"><h2 id="revenue-heading" data-help-topic="the activity chart">Activity</h2>
+            <section class="card revenue-card" id="activity-chart" data-layout-row="activity" data-pending inert data-context-topic="the activity chart" aria-labelledby="revenue-heading">
+              <span class="visually-hidden" id="chart-order-status" role="status"></span>
+              <span class="visually-hidden" id="chart-control-help">Drag to rearrange or attach to Julie. Use Alt and an arrow key to reorder, or Alt and Enter to attach.</span>
+              <span class="visually-hidden" id="chart-note-help">Has a chart note. Select this point to read it.</span>
+              <div class="card-header" data-panel-handle><h2 id="revenue-heading" class="ds-focus" data-panel-handle data-help-topic="the activity chart" aria-describedby="panel-order-help" tabindex="0">Activity</h2>
+                <div class="chart-zoom" id="chart-zoom" hidden>
+                  <span class="chart-zoom-full" id="chart-zoom-range" role="status"></span>
+                  <span class="chart-zoom-compact" id="chart-zoom-compact" aria-hidden="true"></span>
+                  <button class="icon-button ds-focus" id="chart-zoom-reset" type="button" aria-label="Reset chart zoom" aria-describedby="chart-zoom-range"><span data-icon="zoom-out"></span></button>
+                </div>
                 <div class="segmented" id="chart-views" role="group" aria-label="Chart type">
                   <button class="ds-focus" data-chart-view="bar" type="button" aria-pressed="true">Bar</button>
                   <button class="ds-focus" data-chart-view="line" type="button" aria-pressed="false">Line</button>
@@ -89,47 +100,56 @@
                 </div>
               </div>
               <div class="chart-controls" aria-label="Chart data">
-                <div class="chart-field"><div class="chart-field-heading"><label for="chart-metric">Metric</label><button class="component-grip ds-focus" type="button" data-chart-grip="chart-metric" aria-label="Attach metric to chat" title="Drag or click to attach metric"><span data-icon="grip"></span></button></div><span class="select-field"><select class="ds-field" id="chart-metric"><option value="revenue">Revenue</option><option value="count">Transactions</option><option value="average">Average deal</option></select></span></div>
-                <div class="chart-field"><div class="chart-field-heading"><label for="chart-currency">Currency</label><button class="component-grip ds-focus" type="button" data-chart-grip="chart-currency" aria-label="Attach currency to chat" title="Drag or click to attach currency"><span data-icon="grip"></span></button></div><span class="select-field"><select class="ds-field" id="chart-currency" title="Converts chart amounts using fixed demo rates"><option value="USD">USD</option></select></span></div>
-                <div class="chart-field"><div class="chart-field-heading"><label for="chart-group">Group by</label><button class="component-grip ds-focus" type="button" data-chart-grip="chart-group" aria-label="Attach group by to chat" title="Drag or click to attach group by"><span data-icon="grip"></span></button></div><span class="select-field"><select class="ds-field" id="chart-group"><option value="week">Week</option><option value="month">Month</option><option value="region">Region</option><option value="continent">Continent</option><option value="country">Country</option><option value="customer">Client</option><option value="rep">Sales Rep</option></select></span></div>
-                <div class="chart-field" id="scatter-client-field" hidden><div class="chart-field-heading"><label for="scatter-client">Client</label><button class="component-grip ds-focus" type="button" aria-label="Attach client to chat" title="Drag or click to attach client"><span data-icon="grip"></span></button></div><span class="select-field"><select class="ds-field" id="scatter-client"><option value="">Find a client</option></select></span></div>
-                <div class="chart-field"><div class="chart-field-heading"><label for="chart-period-select">Date range</label><button class="component-grip ds-focus" type="button" data-chart-grip="chart-period-select" aria-label="Attach date range to chat" title="Drag or click to attach date range"><span data-icon="grip"></span></button></div><span class="select-field"><select class="ds-field" id="chart-period-select"><option value="4">Last 4 weeks</option><option value="12" selected>Last 12 weeks</option><option value="year">Year to date</option><option value="all">All time</option></select></span></div>
-                <div class="chart-field"><div class="chart-field-heading"><label for="chart-region">Region</label><button class="component-grip ds-focus" type="button" data-chart-grip="chart-region" aria-label="Attach region to chat" title="Drag or click to attach region"><span data-icon="grip"></span></button></div><span class="select-field"><select class="ds-field" id="chart-region"><option value="">All regions</option></select></span></div>
-                <div class="chart-field"><div class="chart-field-heading"><label for="chart-country">Country</label><button class="component-grip ds-focus" type="button" data-chart-grip="chart-country" aria-label="Attach country to chat" title="Drag or click to attach country"><span data-icon="grip"></span></button></div><span class="select-field"><select class="ds-field" id="chart-country"><option value="">All countries</option></select></span></div>
+                <div class="chart-field"><label for="chart-metric">Metric</label><span class="select-field"><select class="ds-field" id="chart-metric"><option value="revenue">Revenue</option><option value="count">Transactions</option><option value="average">Average Deal</option></select></span></div>
+                <div class="chart-field"><label for="chart-currency">Currency</label><span class="select-field"><select class="ds-field" id="chart-currency" title="Converts chart amounts using fixed demo rates"><option value="USD">USD</option></select></span></div>
+                <div class="chart-field"><label for="chart-group">Group By</label><span class="select-field"><select class="ds-field" id="chart-group"><option value="week">Week</option><option value="month">Month</option><option value="region">Region</option><option value="continent">Continent</option><option value="country">Country</option><option value="customer">Client</option><option value="rep">Sales Rep</option></select></span></div>
+                <div class="chart-field" id="scatter-client-field" hidden><label for="scatter-client">Client</label><span class="select-field"><select class="ds-field" id="scatter-client"><option value="">Find a client</option></select></span></div>
+                <div class="chart-field"><label for="chart-period-select">Date Range</label><span class="select-field"><select class="ds-field" id="chart-period-select"><option value="4">Last 4 Weeks</option><option value="12" selected>Last 12 Weeks</option><option value="year">Year to Date</option><option value="all">All Time</option></select></span></div>
+                <div class="chart-field"><label for="chart-region">Region</label><span class="select-field"><select class="ds-field" id="chart-region"><option value="">All Regions</option></select></span></div>
+                <div class="chart-field"><label for="chart-country">Country</label><span class="select-field"><select class="ds-field" id="chart-country"><option value="">All Countries</option></select></span></div>
               </div>
-              <div class="scatter-axis-setting" id="scatter-axis-setting" hidden>
-                <span id="scatter-axis-label">X axis</span>
-                <div class="segmented" role="group" aria-labelledby="scatter-axis-label">
-                  <button class="ds-focus" type="button" data-scatter-axis="date" aria-pressed="true">Date</button>
-                  <button class="ds-focus" type="button" data-scatter-axis="count" aria-pressed="false" title="Available with Revenue or Average deal">Transactions</button>
+              <div class="chart-extras">
+                <div class="scatter-axis-setting" id="scatter-axis-setting" hidden>
+                  <span id="scatter-axis-label">X-Axis</span>
+                  <div class="scatter-axis-choices" role="group" aria-labelledby="scatter-axis-label">
+                    <button class="ds-focus" type="button" data-scatter-axis="date" aria-pressed="true">Date</button>
+                    <button class="ds-focus" type="button" data-scatter-axis="count" aria-pressed="false">Transactions</button>
+                  </div>
                 </div>
               </div>
-              <div class="plot skeleton" id="revenue-plot" role="group" aria-label="Activity chart"></div>
-              <div class="chart-readout">
-                <output id="chart-readout"></output>
-                <button class="button text-button ds-focus" id="chart-view-sales" type="button" hidden>Show transactions</button>
-                <button class="button text-button ds-focus" id="chart-ask" type="button" hidden>Ask chat</button>
+              <div class="plot" id="revenue-plot" role="group" aria-label="Activity chart"></div>
+              <button class="icon-button ds-focus" id="chart-note-action" type="button" aria-label="Add note" aria-haspopup="dialog" hidden><span data-icon="note"></span></button>
+              <div class="chart-readout-slot">
+                <div class="chart-readout" id="chart-detail" hidden>
+                  <output id="chart-readout">
+                    <span class="chart-readout-heading">
+                      <span class="chart-readout-mode" data-readout-part="mode" hidden>Selected</span>
+                      <strong id="chart-detail-label" data-readout-part="label"></strong>
+                    </span>
+                    <span class="chart-detail-context">
+                      <span class="chart-detail-metric"><span id="chart-detail-metric" data-readout-part="metric"></span><strong id="chart-detail-value" data-readout-part="value"></strong><span class="visually-hidden" id="chart-detail-metric-name" data-readout-part="metricName"></span></span>
+                      <time id="chart-detail-date" data-readout-part="date" hidden><span data-icon="calendar"></span><span id="chart-date-full" data-readout-part="dateFull"></span><span id="chart-date-short" data-readout-part="dateShort" aria-hidden="true"></span></time>
+                      <span id="chart-detail-count" data-readout-part="count" hidden><span data-icon="stack"></span><span id="chart-detail-count-value" data-readout-part="countValue"></span><span class="visually-hidden" id="chart-detail-count-unit" data-readout-part="countUnit"></span></span>
+                    </span>
+                  </output>
+                  <div class="chart-detail-actions" id="chart-detail-actions" hidden>
+                    <button class="icon-button ds-focus" id="chart-view-sales" type="button" aria-label="Show transactions"><span data-icon="table"></span></button>
+                    <button class="icon-button ds-focus" id="chart-ask" type="button" aria-label="Ask Julie"><span data-icon="julie"></span></button>
+                    <button class="icon-button ds-focus" id="chart-clear" type="button" aria-label="Clear chart selection" data-tooltip="Clear chart selection (Esc)" aria-keyshortcuts="Escape"><span data-icon="close"></span></button>
+                  </div>
+                  <p id="chart-note" class="chart-note" hidden></p>
+                </div>
               </div>
+              <button type="button" class="panel-resize ds-focus" data-panel-resize="activity" aria-label="Resize Activity vertically" title="Drag or use Up and Down to resize. Press Enter to reset."></button>
             </section>
 
-          <section class="chat-split" id="chat-split" aria-labelledby="assistant-heading" hidden></section>
-            <section class="card transactions-card" id="transactions" data-context-topic="the transaction table" aria-labelledby="transactions-heading">
-              <div class="card-header table-heading">
-                <div><h2 id="transactions-heading" data-help-topic="the transaction table">Transactions</h2><p id="table-summary" role="status">Loading transactions…</p></div>
-                <button class="button text-button ds-focus" id="clear-filters" type="button" hidden>Clear filters</button>
-              </div>
-              <div class="filters" id="active-filters" aria-label="Active transaction filters" hidden></div>
-              <div class="table-scroll" role="region" aria-label="Sales transactions" tabindex="0">
-                <table>
-                  <thead><tr><th scope="col" title="Your local time">Date &amp; time</th><th scope="col">Client Name</th><th scope="col" class="numeric">Amount</th><th scope="col">Region</th><th scope="col">Sales Rep</th></tr></thead>
-                  <tbody id="transaction-rows"></tbody>
-                </table>
-              </div>
-              <footer class="pagination">
-                <span id="page-count"></span>
-                <div><button type="button" class="icon-button ds-focus" id="previous-page" aria-label="Previous page" disabled><span data-icon="chevron-left"></span></button>
-                  <button type="button" class="icon-button ds-focus" id="next-page" aria-label="Next page" disabled><span data-icon="chevron-right"></span></button></div>
-              </footer>
+          <section class="chat-split" id="chat-split" aria-labelledby="assistant-heading" hidden>
+            <button type="button" class="panel-resize ds-focus" data-panel-resize="activity" aria-label="Resize docked chat" title="Drag or use Up and Down to resize the shared row. Press Enter to reset."></button>
+          </section>
+            <section class="card transactions-card" id="transactions" data-layout-row="transactions" data-pending inert data-context-topic="the transaction table" aria-labelledby="transactions-heading">
+              <div id="transaction-table"></div>
+              <button type="button" class="panel-resize ds-focus" data-panel-resize="transaction-top" data-panel-edge="top" aria-label="Resize Transactions from the top" title="Drag or use Up and Down to resize. Press Enter to reset."></button>
+              <button type="button" class="panel-resize ds-focus" data-panel-resize="transactions" aria-label="Resize Transactions" title="Drag or use Up and Down to resize. Press Enter to reset."></button>
             </section>
         </div>
       </section>
@@ -140,17 +160,17 @@
               <span class="assistant-icon" data-icon="julie"></span>
               <h1 class="assistant-title" id="assistant-heading" tabindex="-1">Julie</h1>
               <div class="assistant-actions">
-                <button class="bare-icon ds-focus" type="button" id="new-chat" aria-label="New chat" title="New chat"><span data-icon="plus"></span></button>
-                <button class="bare-icon ds-focus" type="button" id="toggle-chat-history" aria-label="Conversation history" aria-controls="chat-history" aria-expanded="false" title="Conversation history"><span data-icon="history"></span></button>
-                <button class="bare-icon ds-focus" type="button" id="expand-assistant" aria-label="Expand to full chat" title="Expand to full chat"><span data-icon="expand"></span></button>
-                <button class="bare-icon ds-focus" type="button" id="split-assistant" aria-label="Show chat beside dashboard" title="Show chat beside dashboard"><span data-icon="split"></span></button>
-                <button class="bare-icon ds-focus" type="button" id="dock-assistant" aria-label="Return to chat popover" title="Return to chat popover" hidden><span data-icon="dock"></span></button>
+                <button class="bare-icon ds-focus" type="button" id="new-chat" data-chat-topic="starting a new chat" aria-label="New chat" title="New chat"><span data-icon="plus"></span></button>
+                <button class="bare-icon ds-focus" type="button" id="toggle-chat-history" data-chat-topic="conversation history" aria-label="Conversation history" aria-controls="chat-history" aria-expanded="false" title="Conversation history"><span data-icon="history"></span></button>
+                <button class="bare-icon ds-focus" type="button" id="expand-assistant" data-chat-topic="full-screen chat" aria-label="Expand to full chat" title="Expand to full chat"><span data-icon="expand"></span></button>
+                <button class="bare-icon ds-focus" type="button" id="split-assistant" data-chat-topic="split view" aria-label="Show chat beside dashboard" title="Show chat beside dashboard"><span data-icon="split"></span></button>
+                <button class="bare-icon ds-focus" type="button" id="dock-assistant" data-chat-topic="the chat popover" aria-label="Return to chat popover" title="Return to chat popover" hidden><span data-icon="dock"></span></button>
                 <button class="bare-icon ds-focus" type="button" id="close-assistant" aria-label="Close chat" title="Close chat"><span data-icon="close"></span></button>
               </div>
             </div></header>
             <div class="assistant-content">
               <aside class="chat-history" id="chat-history" aria-label="Conversation history">
-                <h2>History</h2>
+                <h2 data-chat-topic="conversation history">History</h2>
                 <div id="chat-history-list"></div>
               </aside>
               <div class="chat-body">
@@ -163,14 +183,16 @@
                     <p class="chat-file-error" id="chat-file-error" role="alert" hidden></p>
                     <input type="file" id="chat-files" multiple accept=".csv,.tsv,.txt,.json,.md,.markdown" hidden>
                     <div class="composer">
-                      <button type="button" class="bare-icon ds-focus" id="attach-file" aria-label="Attach files" title="Attach files"><span data-icon="paperclip"></span></button>
-                      <div class="ds-field" id="chat-input" role="textbox" aria-label="Ask about your sales" aria-multiline="true" contenteditable="true" data-empty></div>
+                      <button type="button" class="bare-icon ds-focus" id="attach-file" data-chat-topic="file attachments" aria-label="Attach files" title="Attach files"><span data-icon="paperclip"></span></button>
+                      <div class="composer-field">
+                        <div class="ds-field" id="chat-input" role="textbox" aria-label="Ask about your sales" aria-multiline="true" aria-errormessage="chat-draft-error" contenteditable="true" data-empty></div>
+                      </div>
                       <button type="submit" class="button primary send-button ds-focus" id="chat-send" aria-label="Send message" disabled><span data-icon="arrow-up"></span></button>
                     </div>
-                    <p class="chat-file-error" id="chat-draft-error" role="status" hidden>Shorten the message or remove an attachment to send it.</p>
+                    <p class="chat-file-error" id="chat-draft-error" role="status" hidden></p>
                   </form>
                   <div class="suggestions" id="chat-suggestions"></div>
-                  <button class="chat-table-link ds-focus" type="button" id="chat-live-insights" hidden><span data-icon="trend"></span>New insight</button>
+                  <button class="chat-table-link ds-focus" type="button" id="chat-live-insights" data-chat-topic="live insights" hidden><span data-icon="trend"></span>New insight</button>
                   <p id="chat-status" class="visually-hidden" role="status"></p>
                 </div></div>
               </div>
@@ -180,14 +202,14 @@
 
       <template id="transaction-template">
         <form class="transaction-form" data-context-topic="the transaction form" aria-label="New transaction">
-          <h3 class="transaction-form-title">New transaction</h3>
+          <h3 class="transaction-form-title" data-chat-topic="the transaction form">New Transaction</h3>
           <div class="form-fields">
-            <label class="form-field wide"><span>Client Name</span><input class="ds-field" name="customer" required maxlength="80" placeholder="e.g. Northstar Labs"></label>
-            <label class="form-field"><span>Amount</span><input class="ds-field" name="amount" required inputmode="decimal" maxlength="11" placeholder="0.00"></label>
-            <div class="form-field"><label for="transaction-currency">Currency</label><span class="select-field"><select class="ds-field" id="transaction-currency" name="currency" required></select></span></div>
-            <div class="form-field"><label for="transaction-region">Region</label><span class="select-field"><select class="ds-field" id="transaction-region" name="region" required></select></span></div>
-            <div class="form-field"><label for="transaction-rep">Sales Rep</label><span class="select-field"><select class="ds-field" id="transaction-rep" name="rep" required></select></span></div>
-            <div class="form-field wide"><label for="transaction-country">Country</label><span class="select-field"><select class="ds-field" id="transaction-country" name="country" aria-label="Country"></select></span></div>
+            <label class="form-field wide"><span data-chat-topic="the transaction form">Client Name</span><input class="ds-field" name="customer" required maxlength="80" placeholder="e.g. Northstar Labs"></label>
+            <label class="form-field"><span data-chat-topic="the transaction form">Amount</span><input class="ds-field" name="amount" required inputmode="decimal" maxlength="11" placeholder="0.00"></label>
+            <div class="form-field"><label for="transaction-currency" data-chat-topic="the transaction form">Currency</label><span class="select-field"><select class="ds-field" id="transaction-currency" name="currency" aria-label="Currency" required></select></span></div>
+            <div class="form-field"><label for="transaction-region" data-chat-topic="the transaction form">Region</label><span class="select-field"><select class="ds-field" id="transaction-region" name="region" aria-label="Region" required></select></span></div>
+            <div class="form-field"><label for="transaction-rep" data-chat-topic="the transaction form">Sales Rep</label><span class="select-field"><select class="ds-field" id="transaction-rep" name="rep" aria-label="Sales Rep" required></select></span></div>
+            <div class="form-field wide"><label for="transaction-country" data-chat-topic="the transaction form">Country</label><span class="select-field"><select class="ds-field" id="transaction-country" name="country" aria-label="Country"></select></span></div>
           </div>
           <p class="form-error" role="alert" hidden></p>
           <div class="form-footer">
@@ -199,8 +221,6 @@
     </main>
   </div>
   <section class="chat-popover" id="chat-popover" aria-labelledby="assistant-heading" hidden>
-    <button class="chat-resize ds-focus" id="resize-assistant" type="button" aria-label="Resize chat" aria-describedby="resize-help" title="Drag or use the arrow keys to resize"><span data-icon="resize"></span></button>
-    <span class="visually-hidden" id="resize-help">Use the arrow keys to move the top left corner. Press Enter to reset the size.</span>
   </section>
   <section class="tour-card" id="tour" data-context-topic="the quick tour" aria-labelledby="tour-heading" hidden>
     <header><p id="tour-step"></p><button class="icon-button ds-focus" type="button" id="tour-dismiss" aria-label="Dismiss tour"><span data-icon="close"></span></button></header>
@@ -219,6 +239,21 @@
         <button type="submit" class="button secondary ds-focus" value="cancel" autofocus>Cancel</button>
         <button type="submit" class="button primary ds-focus" value="start">Start simulation</button>
       </div>
+    </form>
+  </dialog>
+  <dialog class="chart-note-dialog" id="chart-note-dialog" aria-label="Chart note" aria-describedby="chart-note-context">
+    <span class="chart-note-opening-icon" aria-hidden="true"><span data-icon="note"></span></span>
+    <form method="dialog">
+      <p class="visually-hidden" id="chart-note-context"><span id="chart-note-point"></span> <span id="chart-note-date" hidden></span></p>
+      <label for="chart-note-input" class="visually-hidden">Note</label>
+      <span id="chart-note-limit" class="visually-hidden">240 characters maximum</span>
+      <textarea id="chart-note-input" class="ds-field" rows="3" maxlength="240" aria-describedby="chart-note-limit" placeholder="Write a note" required autofocus></textarea>
+      <footer class="chart-note-editor-actions">
+        <span id="chart-note-count" aria-hidden="true"></span>
+        <button type="submit" class="icon-button ds-focus chart-note-remove" value="remove" aria-label="Remove note" title="Remove note" formnovalidate hidden><span data-icon="trash"></span></button>
+        <button type="submit" class="icon-button ds-focus" value="cancel" aria-label="Close chart note" title="Close chart note (Esc)" formnovalidate><span data-icon="close"></span></button>
+        <button type="submit" class="icon-button ds-focus chart-note-save" value="save" aria-label="Save note" title="Save note"><span data-icon="check"></span></button>
+      </footer>
     </form>
   </dialog>
   <div class="control-tooltip" id="control-tooltip" role="tooltip" hidden></div>

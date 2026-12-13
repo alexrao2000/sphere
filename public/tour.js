@@ -45,7 +45,7 @@ export function createTour({ showOverview }) {
   let index = 0;
   let marked = null;
   let frame = 0;
-  const visible = element => element?.getClientRects().length;
+  const visible = element => element?.getClientRects().length && getComputedStyle(element).visibility === 'visible';
 
   function targetForStep() {
     const { target, fallback } = stops[index];
@@ -125,12 +125,19 @@ export function createTour({ showOverview }) {
   window.addEventListener('scroll', followTarget, { passive: true });
   window.addEventListener('resize', followTarget, { passive: true });
   new ResizeObserver(followTarget).observe(panel);
-  new MutationObserver(followTarget).observe(byId('revenue-plot'), { childList: true });
+  const targetUpdates = new MutationObserver(followTarget);
+  targetUpdates.observe(byId('revenue-plot'), { childList: true });
+  targetUpdates.observe(byId('earth'), { attributes: true, attributeFilter: ['data-starting'] });
   document.addEventListener('salesroom:route', followTarget);
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !event.defaultPrevented && !panel.hidden &&
       (panel.contains(document.activeElement) || marked?.contains(document.activeElement))) finish();
   });
 
-  if (!getStored(localStorage, key, false)) show();
+  function showFirstRun() {
+    if (panel.hidden && !getStored(localStorage, key, false)) show();
+  }
+
+  if (byId('dashboard-content').getAttribute('aria-busy') === 'false') showFirstRun();
+  else document.addEventListener('salesroom:overview-ready', showFirstRun, { once: true });
 }

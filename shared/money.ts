@@ -1,16 +1,28 @@
 export const rates = { USD: 1, EUR: 1.08, GBP: 1.27, CAD: 0.74 };
+export type Currency = keyof typeof rates;
 
-export function usdCents(transaction) {
+export interface Transaction {
+  id: string;
+  customer: string;
+  amountCents: number;
+  currency: Currency;
+  region: string;
+  rep: string;
+  date: string;
+  country?: string | null;
+}
+
+export function usdCents(transaction: Pick<Transaction, 'amountCents' | 'currency'>) {
   return Math.round(transaction.amountCents * rates[transaction.currency]);
 }
 
-export function salesMetrics(transactions) {
+export function salesMetrics(transactions: readonly Transaction[], useNative = false) {
   let revenueCents = 0;
   let largestCents = 0;
-  const activeReps = new Set();
-  const customers = new Map();
+  const activeReps = new Set<string>();
+  const customers = new Map<string, number>();
   for (const row of transactions) {
-    const cents = usdCents(row);
+    const cents = useNative ? row.amountCents : usdCents(row);
     revenueCents += cents;
     largestCents = Math.max(largestCents, cents);
     activeReps.add(row.rep);

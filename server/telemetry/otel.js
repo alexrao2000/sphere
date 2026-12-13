@@ -1,4 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { appendFile, mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { ROOT_CONTEXT, SpanStatusCode, trace } from '@opentelemetry/api';
 import { ExportResultCode } from '@opentelemetry/core';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
@@ -12,10 +14,32 @@ const operations = {
   chat: { type: 'span', fields: {
     outcome: 'salesroom.chat.outcome', confidence: 'salesroom.chat.confidence', tool: 'salesroom.chat.tool',
     attachmentCount: 'salesroom.chat.attachment_count', followUp: 'salesroom.chat.follow_up',
-    learned: 'salesroom.chat.learned', route: 'salesroom.chat.route',
+    learned: 'salesroom.chat.learned', route: 'salesroom.chat.route', reasonCode: 'salesroom.chat.reason_code',
+    draftSource: 'salesroom.chat.draft_source',
+  } },
+  'agent.memory': { type: 'span', fields: {
+    action: 'salesroom.memory.action', aliases: 'salesroom.memory.alias_count',
+    hasContext: 'salesroom.memory.has_context', learned: 'salesroom.memory.learned',
+  } },
+  'agent.interpret': { type: 'span', fields: { route: 'salesroom.interpret.route' } },
+  'agent.validate': { type: 'span', fields: {
+    source: 'salesroom.validate.source', outcome: 'salesroom.validate.outcome', filterCount: 'salesroom.validate.filter_count',
+  } },
+  'agent.tool': { type: 'span', fields: { tool: 'salesroom.tool.name', outcome: 'salesroom.tool.outcome' } },
+  'agent.recover': { type: 'span', fields: {
+    operation: 'salesroom.recovery.operation', outcome: 'salesroom.recovery.outcome',
+  } },
+  'agent.query': { type: 'span', fields: {
+    operation: 'salesroom.query.operation', count: 'salesroom.query.result_count', filterCount: 'salesroom.query.filter_count',
+    baselineCount: 'salesroom.query.baseline_count', groups: 'salesroom.query.group_count',
+    queryCount: 'salesroom.query.query_count', calculationCount: 'salesroom.query.calculation_count',
+    limited: 'salesroom.query.limited',
   } },
   transaction: { fields: {
     source: 'salesroom.transaction.source', duplicate: 'salesroom.transaction.duplicate', drift: 'salesroom.transaction.drift',
+  } },
+  'transaction.approval': { type: 'span', fields: {
+    decision: 'salesroom.approval.decision', outcome: 'salesroom.approval.outcome',
   } },
   model: {
     type: 'generation',
@@ -51,44 +75,71 @@ export function langfuseAuthorization({ publicKey, secretKey }) {
   return 'Basic ' + Buffer.from(`${publicKey}:${secretKey}`).toString('base64');
 }
 
-function langfuseExporter(config, warn) {
+export function langfuseTransport(config) {
   const target = endpoint(config.url, '/api/public/otel/v1/traces');
   const authorization = langfuseAuthorization(config);
+  return async body => {
+    const response = await fetch(target, {
+      method: 'POST',
+      headers: {
+        authorization,
+        'content-type': 'application/json',
+        'x-langfuse-ingestion-version': '4',
+      },
+      body,
+      signal: AbortSignal.timeout(3500),
+      redirect: 'error',
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(`Langfuse rejected the trace export (HTTP ${response.status}).`);
+    }
+    const bodyText = await response.text();
+    const result = bodyText ? JSON.parse(bodyText) : {};
+    if (Number(result.partialSuccess?.rejectedSpans) > 0) throw new Error('Langfuse rejected some spans.');
+  };
+}
+
+function langfuseExporter(config, warn) {
+  const send = langfuseTransport(config);
   let reported = false;
   return {
     export(spans, complete) {
-      fetch(target, {
-        method: 'POST',
-        headers: {
-          authorization,
-          'content-type': 'application/json',
-          'x-langfuse-ingestion-version': '4',
-        },
-        body: JsonTraceSerializer.serializeRequest(spans),
-        signal: AbortSignal.timeout(3500),
-        redirect: 'error',
-      }).then(async response => {
-        if (!response.ok) {
-          await response.body?.cancel();
-          throw new Error('Langfuse rejected the trace export');
-        }
-        const body = await response.text();
-        const result = body ? JSON.parse(body) : {};
-        if (Number(result.partialSuccess?.rejectedSpans) > 0) {
-          throw new Error('Langfuse rejected some spans');
-        }
-      }).then(() => complete({ code: ExportResultCode.SUCCESS }), () => {
-        if (!reported) warn('Langfuse trace export failed. Check the project keys and endpoint.');
-        reported = true;
-        complete({ code: ExportResultCode.FAILED });
-      });
+      send(JsonTraceSerializer.serializeRequest(spans))
+        .then(() => complete({ code: ExportResultCode.SUCCESS }), () => {
+          if (!reported) warn('Langfuse trace export failed. Check the project keys and endpoint.');
+          reported = true;
+          complete({ code: ExportResultCode.FAILED });
+        });
     },
     shutdown: async () => {},
   };
 }
 
-export function openTelemetry({ collector, collectorBase, langfuse, serviceName, warn }) {
+function localTraceExporter(filename, warn) {
+  let reported = false;
+  let pending = Promise.resolve();
+  return {
+    export(spans, complete) {
+      const request = JsonTraceSerializer.serializeRequest(spans);
+      const line = Buffer.concat([request, Buffer.from('\n')]);
+      pending = pending.then(() => mkdir(dirname(filename), { recursive: true, mode: 0o700 }))
+        .then(() => appendFile(filename, line, { mode: 0o600 }))
+        .then(() => complete({ code: ExportResultCode.SUCCESS }), () => {
+          if (!reported) warn('Local trace export failed. Check that the trace file is writable.');
+          reported = true;
+          complete({ code: ExportResultCode.FAILED });
+        });
+    },
+    shutdown: () => pending,
+  };
+}
+
+export function openTelemetry({ collector, collectorBase, langfuse, traceFile, serviceName, warn }) {
   const processors = [];
+  if (traceFile) {
+    processors.push(new BatchSpanProcessor(localTraceExporter(traceFile, warn), { scheduledDelayMillis: 1000 }));
+  }
   if (collector) {
     try {
       const exporter = new OTLPTraceExporter({
@@ -136,12 +187,16 @@ export function openTelemetry({ collector, collectorBase, langfuse, serviceName,
       span.end(end);
       return { traceId: ids.traceId, observationId: ids.spanId };
     },
-    async run(operation, work) {
-      const spec = operations[operation];
-      const attributes = spec.type ? { [type]: spec.type } : {};
-      const span = tracer.startSpan(`salesroom.${operation}`, { attributes }, context.getStore() || ROOT_CONTEXT);
+    async run(operation, work, sessionId) {
+      const parent = context.getStore();
+      const session = sessionId ?? parent?.session;
+      const parentContext = parent?.context ?? ROOT_CONTEXT;
+      const spec = Object.hasOwn(operations, operation) ? operations[operation] : undefined;
+      const attributes = spec?.type ? { [type]: spec.type } : {};
+      if (session) attributes['langfuse.session.id'] = session;
+      const span = tracer.startSpan(`salesroom.${operation}`, { attributes }, parentContext);
       const record = detail => {
-        for (const [key, attribute] of Object.entries(spec.fields)) {
+        for (const [key, attribute] of Object.entries(spec?.fields ?? {})) {
           const value = detail[key];
           if (typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value)) {
             span.setAttribute(attribute, value);
@@ -153,7 +208,7 @@ export function openTelemetry({ collector, collectorBase, langfuse, serviceName,
       };
 
       try {
-        return await context.run(trace.setSpan(context.getStore() || ROOT_CONTEXT, span),
+        return await context.run({ context: trace.setSpan(parentContext, span), session },
           () => work(record, span.spanContext().traceId));
       } catch (error) {
         if (Number.isInteger(error?.status)) span.setAttribute('http.response.status_code', error.status);
@@ -164,9 +219,8 @@ export function openTelemetry({ collector, collectorBase, langfuse, serviceName,
       }
     },
     async shutdown() {
-      try {
-        await provider.shutdown();
-      } catch {
+      const results = await Promise.allSettled(processors.map(processor => processor.shutdown()));
+      if (results.some(result => result.status === 'rejected')) {
         warn('Some queued traces could not be exported during shutdown.');
       }
     },

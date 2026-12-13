@@ -1,0 +1,84 @@
+import { expect, test } from '@playwright/test';
+
+test('Julie migrates existing chats and restores new messages and drafts from SQLite', async ({ page, context }) => {
+  const id = 'a5464dbe-7de8-46e6-b96d-94159affd6b6';
+  await page.addInitScript(threadId => {
+    if (sessionStorage.getItem('test.history.seeded')) return;
+    sessionStorage.setItem('test.history.seeded', '1');
+    sessionStorage.setItem('salesroom.activeChat', JSON.stringify(threadId));
+    localStorage.setItem('salesroom.conversations', JSON.stringify({
+      [threadId]: {
+        id: threadId,
+        greeting: 'How can I help?',
+        entries: [{ kind: 'note', message: 'This reply is from before the upgrade.' }],
+        latestChoice: null,
+        updatedAt: Date.now(),
+        draft: ['What’s our total revenue?'],
+      },
+    }));
+  }, id);
+
+  const historyUrl = '**/api/chat/history';
+  const openJulie = () => page.getByRole('button', { name: 'Open Julie' }).click();
+  await page.route(historyUrl, route => route.abort());
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Dismiss tour' }).click();
+  await openJulie();
+  await expect(page.locator('#chat-history-error')).toContainText('couldn’t load saved chats');
+  expect(await page.evaluate(() => localStorage.getItem('salesroom.conversations'))).toContain(id);
+
+  await page.unroute(historyUrl);
+  await page.reload();
+  await openJulie();
+  const input = page.getByRole('textbox', { name: 'Ask about your sales' });
+  await expect(page.getByText('This reply is from before the upgrade.')).toBeVisible();
+  await expect(input).toHaveText('What’s our total revenue?');
+  const chatCookies = (await context.cookies()).filter(cookie => cookie.name.startsWith('sphere_chat'));
+  expect(chatCookies).toHaveLength(1);
+  expect(chatCookies[0]).toMatchObject({ httpOnly: true, sameSite: 'Strict' });
+
+  await input.fill('What is our total revenue?');
+  await input.press('Enter');
+  await expect(page.locator('.reply-report')).toContainText('Total revenue');
+  await expect(page.locator('.reply-observation')).toContainText(/Among these deals/);
+  await input.fill('Break those down by region');
+  const check = () => page.request.get('/api/chat/history').then(response => response.json());
+  await expect.poll(async () => (await check()).threads.find(thread => thread.id === id)?.draft)
+    .toEqual(['Break those down by region']);
+  expect(await page.evaluate(() => [
+    localStorage.getItem('salesroom.conversations'), localStorage.getItem('salesroom.scope'),
+    sessionStorage.getItem('salesroom.activeChat'),
+  ])).toEqual([null, null, null]);
+
+  await page.reload();
+  await openJulie();
+  await expect(page.getByText('This reply is from before the upgrade.')).toBeVisible();
+  await expect(page.locator('.reply-report')).toContainText('Total revenue');
+  await expect(page.locator('.reply-observation')).toContainText(/Among these deals/);
+  await expect(input).toHaveText('Break those down by region');
+});
+
+test('Julie reopens a saved reply with an inline transaction preview', async ({ page }) => {
+  const id = '79c9a629-4cf5-4e0d-9e68-78adf165e8d2';
+  const snapshot = await page.request.get('/api/snapshot').then(response => response.json());
+  const first = snapshot.transactions.find(row => row.region === 'West');
+  const markdown = `West had recorded sales.\n\n[View West transactions](/?view=transactions&region=West#transactions-heading)\n\n[Open one transaction](/?view=transactions&transactionId=${first.id}#transactions-heading)`;
+  const history = await page.request.post('/api/chat/history', { data: {
+    active: id,
+    threads: [{ id, greeting: 'How can I help?', draft: ['Break that down by rep'],
+      latestChoice: null, updatedAt: Date.now(), entries: [{ kind: 'note', message: 'West had recorded sales.', markdown }] }],
+  } });
+  expect(history.ok()).toBe(true);
+
+  await page.goto('/chat');
+  await expect(page.getByRole('textbox', { name: 'Ask about your sales' })).toHaveText('Break that down by rep');
+  const preview = page.getByRole('table', { name: 'Preview of View West transactions' });
+  await expect(preview.getByRole('row').nth(1)).toContainText(first.customer);
+  await expect(page.getByRole('link', { name: 'View West transactions', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Open one transaction' })).toBeVisible();
+
+  await expect(page.locator('.reply-source-preview:not([popover])')).not.toContainText(/Showing \d+ of/);
+  await page.getByRole('link', { name: 'View All West transactions' }).click();
+  await expect(page).toHaveURL(/view=transactions&region=West#transactions-heading$/);
+  await expect(page.locator('#transaction-table').getByRole('row').nth(1)).toContainText(first.customer);
+});

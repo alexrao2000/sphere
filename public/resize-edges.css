@@ -1,0 +1,30 @@
+[data-resize-edge] {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  border: 0;
+  padding: 0;
+  border-radius: 5px;
+  background: transparent;
+  touch-action: none;
+}
+[data-resize-edge="n"], [data-resize-edge="s"] { height: 10px; left: 13px; right: 13px; }
+[data-resize-edge="e"], [data-resize-edge="w"] { width: 10px; top: 13px; bottom: 13px; }
+[data-resize-edge="n"] { top: -5px; cursor: ns-resize; }
+[data-resize-edge="s"] { bottom: -5px; cursor: ns-resize; }
+[data-resize-edge="e"] { right: -5px; cursor: ew-resize; }
+[data-resize-edge="w"] { left: -5px; cursor: ew-resize; }
+[data-resize-edge="nw"], [data-resize-edge="ne"], [data-resize-edge="se"], [data-resize-edge="sw"] {
+  width: 20px;
+  height: 20px;
+}
+[data-resize-edge="nw"] { top: -6px; left: -6px; cursor: nwse-resize; }
+[data-resize-edge="ne"] { top: -6px; right: -6px; cursor: nesw-resize; }
+[data-resize-edge="se"] { bottom: -6px; right: -6px; cursor: nwse-resize; }
+[data-resize-edge="sw"] { bottom: -6px; left: -6px; cursor: nesw-resize; }
+button[data-resize-edge]:focus-visible { outline: 2px solid var(--ds-focus, currentColor); }
+@media (pointer: coarse) {
+  [data-resize-edge="n"], [data-resize-edge="s"] { height: 18px; left: 19px; right: 19px; }
+  [data-resize-edge="e"], [data-resize-edge="w"] { width: 18px; top: 19px; bottom: 19px; }
+  [data-resize-edge="nw"], [data-resize-edge="ne"], [data-resize-edge="se"], [data-resize-edge="sw"] { width: 25px; height: 25px; }
+}

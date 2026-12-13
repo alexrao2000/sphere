@@ -7,7 +7,7 @@ export function componentChip(label, symbol, removable = false) {
     <span class="component-icon">${icon(symbol || 'stack')}</span><strong title="${safe(label)}">${safe(label)}</strong>${remove}</span>`;
 }
 
-export function createComposer(input, onChange) {
+export function createComposer(input, { onChange, pasteParts }) {
   const chips = new WeakMap();
   let lastCaret = null;
 
@@ -79,6 +79,10 @@ export function createComposer(input, onChange) {
 
   function insert(parts, { point, replaceSelection = false } = {}) {
     if (!parts.length) return;
+    if (input.hasAttribute('data-empty') && input.hasChildNodes()) {
+      input.replaceChildren();
+      lastCaret = null;
+    }
     let range = rangeAt(point);
     if (!range || !input.contains(range.commonAncestorContainer)) range = activeRange() ?? lastCaret?.cloneRange();
     if (!range || !input.contains(range.commonAncestorContainer)) {
@@ -110,7 +114,7 @@ export function createComposer(input, onChange) {
   input.addEventListener('paste', event => {
     event.preventDefault();
     const text = event.clipboardData.getData('text/plain');
-    if (text) insert([text], { replaceSelection: true });
+    if (text) insert(pasteParts(text), { replaceSelection: true });
   });
   input.addEventListener('drop', event => {
     if (event.dataTransfer.types.includes('Files')) return;

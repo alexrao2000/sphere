@@ -100,6 +100,12 @@ export function createGlobe({ onContinent, onCountry, onTerritory, onAsk }) {
       territoryControls.style.left = usPin.style.left;
       territoryControls.style.top = usPin.style.top;
     }
+    if (earth.hasAttribute('data-starting')) {
+      earth.removeAttribute('data-starting');
+      earth.inert = false;
+      hint.hidden = false;
+      if (!motion.matches) earth.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+    }
   }
 
   function resize() {
@@ -221,6 +227,11 @@ export function createGlobe({ onContinent, onCountry, onTerritory, onAsk }) {
 
   const arrows = { ArrowLeft: [-25, 0], ArrowRight: [25, 0], ArrowUp: [0, 20], ArrowDown: [0, -20] };
   control.addEventListener('keydown', event => {
+    if (event.altKey && event.key === 'Enter') {
+      event.preventDefault();
+      onAsk({ question: 'Tell me', scope: ' about regional navigation', label: 'Earth', icon: 'globe' });
+      return;
+    }
     const delta = arrows[event.key];
     if (!delta) return;
     event.preventDefault();

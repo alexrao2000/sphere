@@ -19,19 +19,42 @@ export function installTooltips() {
     trigger = null;
   }
 
-  function show(control, text) {
-    if (!control.isConnected || !control.getClientRects().length) return hide();
+  function show(control) {
+    const text = control.dataset.tooltip || control.getAttribute('aria-label');
+    if (!text || !control.isConnected || !control.getClientRects().length) return hide();
+    const beside = control.hasAttribute('data-tooltip-side');
     tooltip.textContent = text;
+    tooltip.style.inlineSize = beside ? 'max-content' : '';
+    tooltip.style.maxInlineSize = '';
+    tooltip.style.overflowWrap = beside ? 'anywhere' : '';
     tooltip.hidden = false;
-    const box = control.getBoundingClientRect();
+    const aboveAnchor = byId(control.dataset.tooltipAbove);
+    const box = (aboveAnchor ?? control).getBoundingClientRect();
     const margin = 8;
-    const left = Math.max(margin, Math.min((box.left + box.right - tooltip.offsetWidth) / 2,
-      document.documentElement.clientWidth - tooltip.offsetWidth - margin));
-    const below = box.bottom + 6;
-    const top = below + tooltip.offsetHeight <= innerHeight - margin ? below : box.top - tooltip.offsetHeight - 6;
+    const viewportWidth = document.documentElement.clientWidth;
+    let left;
+    let top;
+    if (beside) {
+      const gap = 8;
+      const rightRoom = viewportWidth - box.right - margin - gap;
+      const leftRoom = box.left - margin - gap;
+      const onRight = rightRoom >= tooltip.offsetWidth || (leftRoom < tooltip.offsetWidth && rightRoom >= leftRoom);
+      const room = onRight ? rightRoom : leftRoom;
+      if (room < 64) return hide();
+      if (room < tooltip.offsetWidth) tooltip.style.maxInlineSize = `${room}px`;
+      left = onRight ? box.right + gap : box.left - gap - tooltip.offsetWidth;
+      top = Math.min((box.top + box.bottom - tooltip.offsetHeight) / 2, innerHeight - tooltip.offsetHeight - margin);
+    } else {
+      left = Math.max(margin, Math.min((box.left + box.right - tooltip.offsetWidth) / 2,
+        viewportWidth - tooltip.offsetWidth - margin));
+      const below = box.bottom + 6;
+      const above = box.top - tooltip.offsetHeight - 6;
+      top = aboveAnchor || below + tooltip.offsetHeight > innerHeight - margin ? above : below;
+    }
     tooltip.style.left = `${left}px`;
     tooltip.style.top = `${Math.max(margin, top)}px`;
-    if (text !== control.getAttribute('aria-label')) {
+    const name = control.getAttribute('aria-label') ?? (beside ? control.textContent.trim() : null);
+    if (text !== name) {
       const describedBy = control.getAttribute('aria-describedby');
       control.setAttribute('aria-describedby', [describedBy, tooltip.id].filter(Boolean).join(' '));
     }
@@ -40,6 +63,7 @@ export function installTooltips() {
   function enter(control, delay) {
     if (!control || control === trigger) return;
     hide();
+    if (control.closest('dialog')) return;
     const title = control.getAttribute('title');
     if (title) {
       control.dataset.tooltip = title;
@@ -48,8 +72,8 @@ export function installTooltips() {
     const text = control.dataset.tooltip || control.getAttribute('aria-label');
     if (!text) return;
     trigger = control;
-    if (delay) timer = setTimeout(() => show(control, text), delay);
-    else show(control, text);
+    if (delay) timer = setTimeout(() => show(control), Number(control.dataset.tooltipHoverDelay ?? delay));
+    else show(control);
   }
 
   function leave(event) {

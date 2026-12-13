@@ -1,0 +1,49 @@
+name: Deploy Vercel Preview
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vercel-preview
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: vercel-preview
+    env:
+      SPHERE_API_ORIGIN: ${{ vars.SPHERE_API_ORIGIN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:vercel
+      - name: Check preview backend
+        run: |
+          set -o pipefail
+          curl --fail --silent --show-error --max-time 20 "${SPHERE_API_ORIGIN%/}/api/snapshot" |
+            jq --exit-status '.transactions | type == "array"' >/dev/null
+      - name: Deploy preview
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          : "${VERCEL_ORG_ID:?Set VERCEL_ORG_ID in the vercel-preview environment}"
+          : "${VERCEL_PROJECT_ID:?Set VERCEL_PROJECT_ID in the vercel-preview environment}"
+          : "${VERCEL_TOKEN:?Set VERCEL_TOKEN in the vercel-preview environment}"
+          url="$(npx --yes vercel@50.32.5 deploy --prebuilt --yes)"
+          DEPLOYMENT_URL="$url" node --input-type=module -e '
+            const url = new URL(process.env.DEPLOYMENT_URL);
+            if (url.protocol !== "https:" || url.origin !== process.env.DEPLOYMENT_URL ||
+                !url.hostname.endsWith(".vercel.app")) process.exit(1);
+          '
+          printf 'Sphere preview: %s\n' "$url" >> "$GITHUB_STEP_SUMMARY"

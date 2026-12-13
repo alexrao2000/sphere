@@ -11,6 +11,7 @@ html:has(body[data-atmosphere=on]) { background-color: #10213c; }
   box-shadow: 0 0 1px 1px #d9e9ff, 0 0 22px 8px #a1c5ff83, 0 0 72px 18px #8aaff469;
   pointer-events: auto; cursor: grab; touch-action: pan-y; user-select: none;
 }
+.earth[data-starting] { visibility: hidden; opacity: 0; }
 .earth canvas { display: block; inline-size: 100%; block-size: 100%; border-radius: inherit; }
 .earth::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;

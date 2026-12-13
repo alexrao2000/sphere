@@ -1,9 +1,16 @@
+import { dayMs } from '../shared/dates.ts';
+
 const icons = {
   file: '<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 13h6m-6 4h6"/>',
+  note: '<path d="M12 20H5V4h14v9m-11-5h8m-8 4h5m1 7 1-3 4-4 2 2-4 4-3 1Z"/>',
+  table: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M3 14.5h18M10 10v9"/>',
+  calendar: '<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10h16m-8 4h.01"/>',
   paperclip: '<path d="m8 12 6-6a3 3 0 0 1 4 4l-8 8a4.5 4.5 0 0 1-6-6l8-8m-4 8-1.5 1.5a1.5 1.5 0 0 0 2 2L15 9"/>',
   history: '<path d="M4 4v5h5M4.5 9A8 8 0 1 1 4 15m8-7v5l3 2"/>',
+  undo: '<path d="M9 14 4 9l5-5M4 9h10a5 5 0 0 1 0 10h-3"/>',
+  pin: '<path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
   search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/>',
-  grip: '<path d="M9 5h.01m6 0h.01M9 12h.01m6 0h.01M9 19h.01m6 0h.01" stroke-width="3"/>',
+  'zoom-out': '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4M8 10.5h5"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13 13 0 0 0 0 18m0-18a13 13 0 0 1 0 18"/>',
   'North America': '<path fill="currentColor" stroke="none" d="m2 6 4-2 3 1 4-2 5 1 4 3-3 3-2 3-4 1-2 3 3 3-1 1-4-3-2-4-4-3 1-2-2-1z"/>',
   'South America': '<path fill="currentColor" stroke="none" d="m6 3 5 1 3 3 5 2-1 5-4 3-2 5-2-2v-4l-3-3-1-3-2-3z"/>',
@@ -34,8 +41,10 @@ const icons = {
   repeat: '<path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/>',
   sparkles: '<path d="M9.2 4.2 11 8.8l4.6 1.8-4.6 1.8-1.8 4.6-1.8-4.6-4.6-1.8 4.6-1.8 1.8-4.6ZM17.8 3l.8 2.3 2.4.9-2.4.9-.8 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3ZM17.5 13l1.2 3.2 3.3 1.3-3.3 1.2-1.2 3.3-1.2-3.3-3.3-1.2 3.3-1.3 1.2-3.2Z"/>',
   filter: '<path d="M3 5h18l-7 8v5l-4 2v-7L3 5Z"/>',
+  'filter-clear': '<path d="M3 5h15l-6 7v5l-3 2v-7L3 5Zm13 9 5 5m0-5-5 5"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.7 9a2.4 2.4 0 1 1 3.5 2.1c-.8.4-1.2.9-1.2 1.9m0 3h.01"/>',
   close: '<path d="m6 6 12 12M6 18 18 6"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
   alert: '<path d="M12 22a2 2 0 0 0 2-2m-4 0a2 2 0 0 0 2 2m6-10a6 6 0 1 0-12 0c0 4-2 5-2 5h16s-2-1-2-5Z"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
@@ -75,6 +84,7 @@ const fieldLabels = { customer: 'Customer', rep: 'Rep', region: 'Region', contin
 
 export function describeFilters(filters = {}) {
   const parts = [];
+  if (filters.transactionId) parts.push({ keys: ['transactionId'], label: 'Triggering transaction' });
   for (const [key, label] of Object.entries(fieldLabels)) {
     if (filters[key]) parts.push({ keys: [key], label: `${label} · ${filters[key]}` });
   }
@@ -85,7 +95,7 @@ export function describeFilters(filters = {}) {
     ].filter(Boolean).join(' · ');
     parts.push({ keys: ['from', 'until'], label });
   } else if (filters.from || filters.until) {
-    const lastDay = filters.until ? new Date(Date.parse(filters.until) - 86400000) : null;
+    const lastDay = filters.until ? new Date(Date.parse(filters.until) - dayMs) : null;
     const label = filters.from && lastDay && filters.from === lastDay.toISOString().slice(0, 10)
       ? shortDate(filters.from)
       : [filters.from && `From ${shortDate(filters.from)}`, lastDay && `Through ${shortDate(lastDay)}`].filter(Boolean).join(' · ');

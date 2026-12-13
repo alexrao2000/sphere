@@ -19,7 +19,8 @@ export async function createTelemetry(env = process.env, warn = console.warn) {
     publicKey,
     secretKey,
   };
-  if (!collector && !langfuse) return noTelemetry;
+  const database = env.DATABASE_PATH && env.DATABASE_PATH !== ':memory:' ? env.DATABASE_PATH : '.data/salesroom.sqlite';
+  const traceFile = env.SPHERE_TRACE_FILE || database + '.traces.jsonl';
 
   try {
     const { openTelemetry } = await import('./otel.js');
@@ -27,11 +28,12 @@ export async function createTelemetry(env = process.env, warn = console.warn) {
       collector,
       collectorBase: !env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT,
       langfuse,
+      traceFile,
       serviceName: env.OTEL_SERVICE_NAME || 'salesroom',
       warn,
     });
   } catch {
-    warn('Tracing is unavailable. Check the optional dependencies and exporter configuration.');
+    warn('Tracing is unavailable. Check that the OpenTelemetry dependencies are installed.');
     return noTelemetry;
   }
 }

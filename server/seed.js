@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { currencies, dayMs, regions } from './sales.js';
+import { currencies, regions } from './sales.ts';
+import { dayMs, utcWeekStart, weekMs } from '../shared/dates.ts';
 
 const demoReps = { 'John Smith': 'West', 'John Doe': 'East', 'Sarah Chen': 'West' };
 const marketsByTerritory = {
@@ -108,8 +109,7 @@ function materialize(scenario, now) {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
     return state / 4294967296;
   };
-  const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
+  const monday = utcWeekStart(now);
   const rows = [];
   for (const territory of scenario.regions) {
     const accounts = scenario.customers.filter(customer => customer.region === territory.name);
@@ -117,7 +117,7 @@ function materialize(scenario, now) {
     const marketDeals = new Map();
     let territoryIndex = 0;
     for (const [week, multiplier] of scenario.weeklyMultipliers.entries()) {
-      const start = monday.getTime() - (11 - week) * 7 * dayMs;
+      const start = monday - (11 - week) * weekMs;
       const duration = Math.max(1, Math.min(5 * dayMs, now.getTime() - start));
       const elapsed = week === 11 ? Math.max(0.35, duration / (5 * dayMs)) : 1;
       const count = Math.max(1, Math.round(territory.weeklyDeals * multiplier * elapsed));

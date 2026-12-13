@@ -2,12 +2,13 @@
 
 ## Quick browser demo
 
-Start from this repository with Node 24 or later.
+Start from this repository with Node 24 or later and a PostgreSQL database.
 
 ```sh
 npm ci
 cp .env.example .env
-# Set OPENAI_API_KEY in .env.
+# Set DATABASE_URL and OPENAI_API_KEY in .env.
+npm run db:migrate
 npm run dev
 ```
 
@@ -42,15 +43,31 @@ npm test
 npm run eval
 ```
 
-The assistant evals run against the actual chat endpoint with a model double that counts provider calls. They compare totals, counts, averages, largest deals, recent rows, and empty results with fixture data. Cases combine metrics with country, rep, currency, amount, and calendar filters and check that unsupported forecasts, groupings, and comparisons receive guidance. They cover everyday conversation, requests with greetings, corrections, confirmations, preservation of pending choices, attachment validation, and unsupported or adversarial requests. Greetings and acknowledgments must return the expected short reply with zero model calls and no change to sales state. The cases use Sphere’s data and draw on published task-oriented dialogue categories and evaluation guidance. [Schema-Guided Dialogue](https://github.com/google-research-datasets/dstc8-schema-guided-dialogue) · [OpenAI evaluation best practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices)
+The assistant evals run against the actual chat endpoint with a model double that counts provider calls. They compare totals, counts, averages, largest deals, recent rows, and empty results with fixture data. Cases cover scoped metrics, broad answers, ranked deals, mixed requests, specific limitations, and alert investigation. They cover everyday conversation, requests with greetings, corrections, confirmations, preservation of pending choices, attachment validation, and unsupported or adversarial requests. Greetings and acknowledgments must return the expected short reply with zero model calls and no change to sales state. The cases use Sphere’s data and draw on published task-oriented dialogue categories and evaluation guidance. [Schema-Guided Dialogue](https://github.com/google-research-datasets/dstc8-schema-guided-dialogue) · [OpenAI evaluation best practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices)
 
 The full suite also checks seeding, transaction persistence and retries, live updates, drift, search and menu placement, and metadata-only OTLP export to local receivers. A separate CLI model run seeded 176 deals in a fresh database with country-specific rosters. The Chat Completions adapter uses a simulated HTTP response. A live Langfuse project requires credentials.
 
 ### Browser regressions
 
-Install Chromium once with `npx playwright install chromium`, then run `npm run eval:browser`. The browser suite starts Sphere with an in-memory database and a fixture model on port 4315. It checks the moving tab star, scrolling wordmark, searchable dropdown alignment, country selection during globe rotation, the one-drag hint, Julie's compact landing and history, file chips and tool forms, split-view geometry, the tutorial focus, component drag-and-drop, and phone-width metrics.
+Install Chromium once with `npx playwright install chromium`, then run `npm run eval:browser`. The browser suite starts Sphere with an embedded PostgreSQL database and a fixture model on port 4315. It checks the moving tab star, scrolling wordmark, searchable dropdown alignment, country selection during globe rotation, the one-drag hint, Julie's compact landing and history, file chips and tool forms, split-view geometry, the tutorial focus, component drag-and-drop, and phone-width metrics.
+
+For a manual comparison, run the CAD and GBP question from the [composition cases](test-support/composition-cases.js). Look for a takeaway followed by a table with one row per currency. Confirm the source previews show up to three matching deals, with each filter carried into the transaction view. Hover a source link with a mouse or use its preview button with a keyboard or touch.
 
 Turn chat feedback into named regression cases with synthetic customers and fixture data. Assert the interpretation, what Julie shows, and any state change. Cover layout and transactions that span multiple tabs in the browser suite.
+
+### Live model checks
+
+Run `npm run eval:live` with a configured model to verify provider interpretation, a new revenue-concentration question, and an ambiguity that should stay local. The command uses synthetic sales, prints case verdicts and timings, and never publishes by default. Compare live runs separately from deterministic regressions.
+
+### Chat traces
+
+For local debugging, start Sphere with `SPHERE_DEBUG_TRACE_IDS=1`, then open **Thought for** above a Julie reply and copy its trace ID. Trace IDs remain hidden in production. The default trace file is `.data/salesroom.sqlite.traces.jsonl`. Set `SPHERE_TRACE_FILE` to choose a different path. Each line contains an OTLP JSON batch.
+
+```sh
+jq -c '.. | objects | select(.traceId? == "TRACE_ID")' .data/salesroom.sqlite.traces.jsonl
+```
+
+Set a Sphere project's `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` in the untracked `.env` and restart Sphere to forward subsequent chat traces automatically. Use `LANGFUSE_BASE_URL` for the project’s region or a self-hosted instance.
 
 ### Langfuse baseline
 
@@ -59,9 +76,24 @@ Set `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` in `.env`. If your project u
 ```sh
 npm run eval:langfuse
 SPHERE_REPORT_TO_LANGFUSE=1 npm run eval:browser
+SPHERE_REPORT_TO_LANGFUSE=1 npm run eval:live
 ```
 
-Find the backend and browser experiment runs in Langfuse under the `regression` environment. The backend export includes agent cases, seeding, live updates, and drift. Each completed case has its own trace, duration, and Boolean `regression_pass` score. The test cases stay in Git and use stable IDs across runs. Exports contain case names and verdicts. The regular test commands run locally. Production chat traces carry outcomes, confidence, learned-correction flags, and attachment counts. [Langfuse experiment spans](https://langfuse.com/integrations/native/opentelemetry/experiments) · [Langfuse custom scores](https://langfuse.com/docs/evaluation/evaluation-methods/scores-via-sdk)
+Find the backend, browser, and opt-in live model runs in Langfuse under the `regression` environment. The backend export includes agent cases, seeding, live updates, and drift. Each completed case has its own trace, duration, and Boolean `regression_pass` score. The test cases stay in Git and use stable IDs across runs. Exports contain case names and verdicts. The regular test commands run locally. Chat traces link the recorded outcome to memory, interpretation, validation, query, and provider stages when they run. [Langfuse experiment spans](https://langfuse.com/integrations/native/opentelemetry/experiments) · [Langfuse custom scores](https://langfuse.com/docs/evaluation/evaluation-methods/scores-via-sdk)
+
+## UI regression checks
+
+Run `npm run test:ui` after installing Chromium with `npx playwright install chromium`. The suite covers desktop and phone layouts, staged loading, focus, scrolling, the chat composer, and the transaction flow. It uses synthetic data and a fixture model. Set `SPHERE_BROWSER_CHANNEL=chrome` to use an installed Chrome instead. The **UI Regression** GitHub workflow runs only when manually dispatched. Use `npm run eval:browser` for the full browser suite.
+
+## Vercel review preview
+
+The Vercel build serves the dashboard assets and forwards same-origin `/api/*` requests to the Node API. Use a dedicated review backend seeded with fictional data. It needs a public HTTPS origin, one running Node process for live updates, and a separate PostgreSQL database. Set `DATABASE_URL` and run `npm run db:migrate` against that database. For Supabase, use a direct connection or a session pooler URL. Run `npm run db:seed-demo` for fictional sales, or configure the Node host’s model provider before seeding. Set `SPHERE_HOST=0.0.0.0` on hosts that proxy into the Node process. Keep database and model credentials on the Node host.
+
+1. Create/select a Vercel review project and set the GitHub environment `vercel-preview` variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, and `SPHERE_API_ORIGIN` to the review project and backend. Add `VERCEL_TOKEN` as an environment secret.
+2. Dispatch **Deploy Vercel Preview**. The workflow builds only the browser assets, checks the review backend snapshot, and publishes a Vercel preview URL.
+3. Open the preview, load a conversation, save a fictional transaction, and verify it appears in both browser tabs. Restart the review backend and confirm the transaction and conversation can still be opened.
+
+For a local prebuilt preview, build with `SPHERE_API_ORIGIN=https://your-review-backend.example npm run build:vercel` and deploy the output with the Vercel CLI linked to the review project using `vercel deploy --prebuilt`.
 
 ## API and state checks
 
@@ -79,10 +111,15 @@ jq -C . /tmp/salesroom-invalid.json
 
 The last request should return 400 with an amount validation message.
 
-Stop the app with Ctrl+C. To run the seed again without changing the original database, start with a new path.
+## Import an existing SQLite workspace
+
+Point `DATABASE_URL` at a new PostgreSQL database and stop writes to the SQLite workspace before taking a backup. Then run:
 
 ```sh
-DATABASE_PATH=".data/demo-$(date +%s).sqlite" npm run dev
+npm run db:import-sqlite -- /path/to/salesroom.sqlite
+npm run dev
 ```
 
-A new database requires a configured model. If generation fails, the process exits and the next startup retries with the same path. An existing database can start without provider access. To verify, restart with the same database and unset model configuration, then repeat the query from the same browser.
+The import creates the PostgreSQL schema, reads the SQLite file without modifying it, and refuses a destination that already contains Sphere records. Check the imported transaction count and open a saved conversation from the original browser and URL before switching traffic. Cookies are scoped to the browser’s original origin, so a new host starts with its own session.
+
+For a clean demo, point `DATABASE_URL` at an empty PostgreSQL database and run `npm run db:migrate`, then `npm run db:seed-demo`. Restart with the same URL to verify persistence.

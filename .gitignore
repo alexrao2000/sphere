@@ -2,7 +2,10 @@
 .env.*
 !.env.example
 .data/
+*.traces.jsonl
 node_modules/
 .DS_Store
 test-results/
 playwright-report/
+.build/
+.vercel/

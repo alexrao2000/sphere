@@ -1,6 +1,8 @@
 import { createChat } from './chat.js';
 import { createChatLayout } from './chat-layout.js';
 import { createDashboard } from './dashboard.js';
+import { enableDashboardResizing } from './panel-layout.js';
+import { enableDashboardOrdering } from './panel-order.js';
 import { bindContextSource } from './context-drag.js';
 import { createAtmosphere } from './atmosphere.js';
 import { createTour } from './tour.js';
@@ -10,33 +12,22 @@ import { api, byId, icon } from './ui.js';
 for (const element of document.querySelectorAll('[data-icon]')) element.innerHTML = icon(element.dataset.icon);
 installTooltips();
 
-const dashboard = createDashboard();
-const chat = createChat(dashboard);
-const layout = createChatLayout(chat, dashboard);
-const askAbout = ({ dropPoint, ...context }) => {
-  layout.revealChat();
-  chat.attach(context, dropPoint);
-};
-document.addEventListener('salesroom:ask-about', event => askAbout(event.detail));
-function componentContext(target) {
-  if (target.closest('input, select, textarea, #assistant, #open-assistant, #resize-assistant, #globe, #earth')) return null;
-  const topic = target.closest('[data-help-topic], [data-context-topic]');
-  if (!topic) return null;
-  const component = target.closest('button, a, label, th, h1, h2, output') ?? topic;
-  if (!topic.contains(component) || component.matches('.assistant-header, .assistant-title')) return null;
-  const help = topic.dataset.helpTopic || topic.dataset.contextTopic;
-  const label = (component.dataset.attachControl || component.getAttribute('aria-label') ||
-    (component.matches('label') && component.querySelector(':scope > span:first-child')?.textContent) ||
-    component.textContent).trim();
-  return { question: 'Tell me', scope: ` about ${help}`, label: label.length <= 72 && label ? label : help, icon: 'help' };
+if (location.pathname === '/chat') {
+  byId('overview-page').hidden = true;
+  byId('open-assistant').hidden = true;
 }
-bindContextSource(document, componentContext, askAbout, { touch: true });
-document.addEventListener('click', event => {
-  if (event.target.closest('[data-attach-control]')) askAbout(componentContext(event.target));
-});
 
+const dashboard = createDashboard();
+const chatReady = createChat(dashboard);
+enableDashboardResizing();
+const panels = enableDashboardOrdering(byId('dashboard-content'));
 createAtmosphere();
-createTour(layout);
+
+let attachContext;
+document.addEventListener('salesroom:ask-about', event => {
+  if (attachContext) attachContext(event.detail);
+  else void chatReady.then(() => attachContext(event.detail));
+});
 
 const connection = byId('connection');
 const simulation = byId('simulation-toggle');
@@ -87,13 +78,55 @@ confirmation.addEventListener('close', () => {
 });
 
 const events = new EventSource('/api/events');
+let hasSnapshot = false;
+let initialInsights;
+let newestInsights;
+let showInsights;
 events.addEventListener('snapshot', event => {
   const snapshot = JSON.parse(event.data);
   dashboard.update(snapshot);
+  document.dispatchEvent(new Event('salesroom:transactions-updated'));
   showSimulation(snapshot.simulationRunning === true);
-  layout.showInsights(chat.receiveInsights(snapshot.insights));
+  if (showInsights) showInsights(snapshot.insights, hasSnapshot);
+  else {
+    initialInsights ??= snapshot.insights;
+    newestInsights = snapshot.insights;
+  }
+  hasSnapshot = true;
   connection.hidden = true;
 });
 events.addEventListener('error', () => {
   connection.hidden = false;
 });
+
+const chat = await chatReady;
+const layout = createChatLayout(chat, dashboard);
+attachContext = ({ dropPoint, fullChat, ...context }) => {
+  layout.revealChat(fullChat);
+  chat.attach(context, dropPoint);
+};
+function componentContext(target) {
+  if (target.closest('#assistant')) return chat.contextFor(target);
+  if (target.closest('input, select, textarea, .select-trigger, #open-assistant, [data-resize-edge], [data-panel-resize], #reset-panel-order, #globe, #earth')) return null;
+  const panel = panels.contextFor(target);
+  if (panel) return panel;
+  const topic = target.closest('[data-help-topic], [data-context-topic]');
+  if (!topic) return null;
+  const component = target.closest('button, a, label, th, h1, h2, output') ?? topic;
+  if (!topic.contains(component) || component.matches('.assistant-header, .assistant-title')) return null;
+  const help = topic.dataset.helpTopic || topic.dataset.contextTopic;
+  const label = (component.getAttribute('aria-label') ||
+    (component.matches('label') && component.querySelector(':scope > span:first-child')?.textContent) ||
+    component.textContent).trim();
+  return { question: 'Tell me', scope: ` about ${help}`, label: label.length <= 72 && label ? label : help, icon: 'help' };
+}
+bindContextSource(document, componentContext, attachContext, { touch: true, alternateDrop: panels.startDrag });
+
+createTour(layout);
+
+showInsights = (insights, live) => layout.showInsights(chat.receiveInsights(insights, live));
+if (initialInsights) {
+  showInsights(initialInsights, false);
+  if (newestInsights !== initialInsights) showInsights(newestInsights, true);
+  initialInsights = newestInsights = undefined;
+}

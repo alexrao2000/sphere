@@ -7,15 +7,33 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "node --env-file-if-exists=.env --watch server/index.js",
+    "build": "node scripts/build-browser.js",
+    "build:vercel": "node scripts/build-vercel.js",
+    "test:ui": "playwright test --grep @ui-regression",
+    "typecheck": "tsc --noEmit",
+    "dev": "node --env-file-if-exists=.env --watch scripts/dev.js",
+    "prestart": "npm run build",
     "start": "node --env-file-if-exists=.env server/index.js",
+    "pretest": "npm run build",
     "test": "node --test",
+    "eval:live": "node --env-file-if-exists=.env scripts/live-agent-regression.js",
+    "eval:followups": "node --env-file-if-exists=.env scripts/live-follow-up-regression.js",
+    "traces:backfill": "node --env-file-if-exists=.env scripts/backfill-chat-traces.js",
     "eval:langfuse": "node --env-file-if-exists=.env scripts/backend-regression.js",
     "eval:browser": "node --env-file-if-exists=.env node_modules/@playwright/test/cli.js test",
-    "eval": "node --test --test-name-pattern='agent evaluation'"
+    "eval": "node --test --test-name-pattern='agent evaluation'",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate-postgres.js",
+    "db:import-sqlite": "node --env-file-if-exists=.env scripts/import-sqlite.js",
+    "db:seed-demo": "node --env-file-if-exists=.env scripts/seed-demo.js"
   },
   "dependencies": {
-    "markdown-it": "^15.0.3"
+    "@trpc/client": "11.36.13",
+    "@trpc/server": "11.36.13",
+    "markdown-it": "^15.0.3",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
   },
   "optionalDependencies": {
     "@opentelemetry/api": "^1.9.1",
@@ -26,6 +44,12 @@
     "@opentelemetry/sdk-trace-base": "^2.12.1"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.0"
+    "@electric-sql/pglite": "0.6.3",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
   }
 }

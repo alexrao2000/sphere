@@ -5,6 +5,7 @@ export function createSimulator({ sample, submit, delay = () => 5000 + Math.floo
   let timer;
   let source = [];
   let index = 0;
+  let generation = 0;
 
   function schedule() {
     timer = setTimeout(async () => {
@@ -31,12 +32,21 @@ export function createSimulator({ sample, submit, delay = () => 5000 + Math.floo
 
   return {
     get running() { return running; },
-    setRunning(next) {
+    async setRunning(next) {
       if (next === running) return false;
       running = next;
+      const current = ++generation;
       if (next) {
-        source = sample();
-        schedule();
+        try {
+          const rows = await sample();
+          if (current === generation) {
+            source = rows;
+            schedule();
+          }
+        } catch (error) {
+          if (current === generation) running = false;
+          throw error;
+        }
       } else {
         clearTimeout(timer);
         timer = undefined;

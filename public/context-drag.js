@@ -1,41 +1,53 @@
 import { icon } from './ui.js';
 
-const dropSelector = '#assistant, #open-assistant';
 const claimedPointers = new WeakSet();
 
-export function bindContextSource(element, contextFor, onDrop, { touch = false } = {}) {
-  element.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || claimedPointers.has(event) || (!touch && event.pointerType === 'touch')) return;
-    const context = contextFor(event.target);
+export function bindContextSource(element, contextFor, onDrop, { touch = false, alternateDrop } = {}) {
+  function startDrag(event) {
+    const sourceTarget = event.target;
+    const acceptsTouch = typeof touch === 'function' ? touch(sourceTarget) : touch;
+    if (event.button !== 0 || claimedPointers.has(event) || (!acceptsTouch && event.pointerType === 'touch')) return;
+    const context = contextFor(sourceTarget);
     if (!context) return;
     claimedPointers.add(event);
     const session = new AbortController();
     const { signal } = session;
-    const source = event.target.closest('button, a, td, th, label, h1, h2') ?? event.target;
+    const source = sourceTarget.closest('button, a, td, th, label, h1, h2, [data-chat-topic], [data-chat-deal]') ?? sourceTarget;
+    const dropSelector = source.closest('#assistant') ? '#assistant .composer' : '#assistant, #open-assistant, #chat-tab';
     const origin = { x: event.clientX, y: event.clientY, id: event.pointerId };
     let ghost;
     let target;
+    let alternate;
 
-    function finish(event) {
-      if (event.pointerId !== origin.id) return;
-      const underPointer = document.elementFromPoint(event.clientX, event.clientY);
-      const destination = event.type === 'pointerup' && underPointer?.closest(dropSelector);
+    function dropTargetAt(element) {
+      const candidate = element?.closest(dropSelector);
+      return candidate !== source ? candidate : null;
+    }
+
+    function finish(point, commit) {
+      const underPointer = point && document.elementFromPoint(point.clientX, point.clientY);
+      const destination = commit && dropTargetAt(underPointer);
       session.abort();
       ghost?.remove();
       target?.classList.remove('can-drop');
       if (!ghost) return;
       document.body.removeAttribute('data-context-drag');
-      if (source.contains(underPointer)) {
+      if (alternate || destination || source.contains(underPointer)) {
         const clickGuard = new AbortController();
+        const options = { capture: true, signal: clickGuard.signal };
         source.addEventListener('click', click => {
+          if (click.detail === 0) return;
           click.preventDefault();
           click.stopImmediatePropagation();
-        }, { capture: true, once: true, signal: clickGuard.signal });
-        setTimeout(() => clickGuard.abort(), 180);
+          clickGuard.abort();
+        }, options);
+        window.addEventListener('pointerdown', () => clickGuard.abort(), { ...options, once: true });
+        setTimeout(() => clickGuard.abort(), 500);
       }
+      alternate?.finish(point, commit && !destination);
       if (destination) {
-        const dropPoint = underPointer.closest('#chat-input') && { x: event.clientX, y: event.clientY };
-        onDrop(dropPoint ? { ...context, dropPoint } : context);
+        const dropPoint = underPointer.closest('#chat-input') && { x: point.clientX, y: point.clientY };
+        onDrop({ ...context, ...(dropPoint && { dropPoint }), ...(destination.id === 'chat-tab' && { fullChat: true }) });
       }
     }
 
@@ -53,8 +65,9 @@ export function bindContextSource(element, contextFor, onDrop, { touch = false }
         ghost.append(mark, label);
         document.body.append(ghost);
         document.body.dataset.contextDrag = '';
+        alternate = alternateDrop?.(sourceTarget);
       }
-      const next = document.elementFromPoint(event.clientX, event.clientY)?.closest(dropSelector);
+      const next = dropTargetAt(document.elementFromPoint(event.clientX, event.clientY));
       if (next !== target) {
         target?.classList.remove('can-drop');
         target = next;
@@ -62,9 +75,23 @@ export function bindContextSource(element, contextFor, onDrop, { touch = false }
       }
       ghost.style.left = `${Math.max(6, Math.min(event.clientX + 12, innerWidth - ghost.offsetWidth - 6))}px`;
       ghost.style.top = `${Math.max(6, event.clientY - 34)}px`;
+      alternate?.preview(event, Boolean(target));
     }, { signal });
-    window.addEventListener('pointerup', finish, { signal });
-    window.addEventListener('pointercancel', finish, { signal });
+    window.addEventListener('pointerup', event => {
+      if (event.pointerId === origin.id) finish(event, true);
+    }, { signal });
+    window.addEventListener('pointercancel', event => {
+      if (event.pointerId === origin.id) finish(event, false);
+    }, { signal });
+    window.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !ghost) return;
+      event.preventDefault();
+      event.stopPropagation();
+      finish(null, false);
+    }, { signal, capture: true });
+    window.addEventListener('blur', () => finish(null, false), { signal });
     element.addEventListener('dragstart', event => event.preventDefault(), { signal });
-  });
+  }
+  element.addEventListener('pointerdown', startDrag);
+  return () => element.removeEventListener('pointerdown', startDrag);
 }

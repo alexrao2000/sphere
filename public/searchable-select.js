@@ -203,7 +203,7 @@ function attachMenu() {
   window.visualViewport?.addEventListener('scroll', position);
 }
 
-export function createSearchableSelect(select) {
+export function createSearchableSelect(select, { openOnLabel = false } = {}) {
   attachMenu();
   const label = select.labels[0];
   const name = (select.getAttribute('aria-label') || label?.textContent || select.name).trim();
@@ -243,7 +243,7 @@ export function createSearchableSelect(select) {
   });
   trigger.addEventListener('click', () => open(instance));
   trigger.addEventListener('keydown', event => {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (!event.altKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       event.preventDefault();
       open(instance);
     }
@@ -251,6 +251,7 @@ export function createSearchableSelect(select) {
   label?.addEventListener('click', event => {
     event.preventDefault();
     trigger.focus();
+    if (openOnLabel && !trigger.disabled && picker !== instance) open(instance);
   });
   sync();
   return sync;

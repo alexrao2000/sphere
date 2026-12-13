@@ -1,11 +1,12 @@
-import { chartQuestion } from './chart-data.js';
-import { continents } from './geography.js';
-import { marketByName } from './markets.js';
-import { matchesTransaction } from './filters.js';
+import { chartQuestion } from '../shared/chart-data.ts';
+import { continents } from '../shared/geography.js';
+import { marketByName } from '../shared/markets.js';
+import { matchesTransaction } from '../shared/filters.ts';
 import { bindContextSource } from './context-drag.js';
 import { createGlobe } from './globe.js';
-import { byId, compactMoney, icon, money, safe } from './ui.js';
-import { salesMetrics } from './money.js';
+import { arrangeItems, loadItemOrder, moveItem, previewItemOrder } from './item-order.js';
+import { byId, compactMoney, icon, money, putStored, safe } from './ui.js';
+import { salesMetrics } from '../shared/money.ts';
 
 const metricFields = [
   ['revenue', 'Total revenue', 'revenueCents', 'revenue'],
@@ -16,14 +17,21 @@ const metricFields = [
   ['repeat', 'Repeat customers', 'repeatCustomers', 'repeat'],
 ];
 
-const views = ['', ...continents];
+const defaultViews = ['', ...continents];
+const metricById = new Map(metricFields.map(field => [field[0], field]));
+const viewOrderKey = 'salesroom.regionOrder';
+const metricOrderKey = 'salesroom.metricOrder';
+const directions = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 };
 
 export function createRegionNavigator({ onChange, onAsk }) {
   const rail = byId('metrics');
   const tabs = byId('region-tabs');
   const previous = byId('previous-metrics');
   const next = byId('next-metrics');
+  const status = byId('item-order-status');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let views = loadItemOrder(viewOrderKey, defaultViews);
+  let metricOrder = loadItemOrder(metricOrderKey, [...metricById.keys()]);
   let geography = { continent: '', country: '', region: '' };
   let snapshot;
   let settle;
@@ -53,11 +61,18 @@ export function createRegionNavigator({ onChange, onAsk }) {
     const continent = views.includes(filters.continent) && filters.continent
       ? filters.continent : marketByName.get(country)?.continent || '';
     if (source !== 'restore' && continent === geography.continent && country === geography.country && region === geography.region) return geography;
-    const index = indexFor(continent);
     geography = { continent, country, region };
     globe.select(country, region);
     const animate = source !== 'restore' && source !== 'globe' && source !== 'external' && !motion.matches;
     if (source !== 'globe') globe.orient(continent, country, source !== 'restore');
+    syncSelection({ alignRail: source !== 'scroll', animate });
+    renderMetrics();
+    if (source !== 'restore' && source !== 'external') onChange(geography);
+    return geography;
+  }
+
+  function syncSelection({ alignRail = true, animate = false } = {}) {
+    const index = indexFor();
     previous.disabled = index === 0;
     next.disabled = index === views.length - 1;
     for (const [i, button] of [...tabs.children].entries()) {
@@ -65,13 +80,10 @@ export function createRegionNavigator({ onChange, onAsk }) {
       rail.children[i].inert = i !== index;
     }
     const behavior = animate ? 'smooth' : 'instant';
-    if (source !== 'scroll') {
+    if (alignRail) {
       animationTarget = animate ? index : null;
       rail.scrollTo({ left: rail.clientWidth * index, behavior });
     }
-    renderMetrics();
-    if (source !== 'restore' && source !== 'external') onChange(geography);
-    return geography;
   }
 
   function step(direction) {
@@ -106,18 +118,67 @@ export function createRegionNavigator({ onChange, onAsk }) {
   });
   previous.addEventListener('click', () => step(-1));
   next.addEventListener('click', () => step(1));
+
+  function reorderViews(items) {
+    const slides = new Map(views.map((continent, index) => [continent, rail.children[index]]));
+    views = items.map(item => item.dataset.continent);
+    clearTimeout(settle);
+    arrangeItems(tabs, items);
+    arrangeItems(rail, views.map(continent => slides.get(continent)));
+    syncSelection();
+    putStored(localStorage, viewOrderKey, views);
+  }
+
+  function metricItems(slide) {
+    return [...slide.querySelectorAll('.metric')];
+  }
+
+  function reorderMetrics(items) {
+    metricOrder = items.map(item => item.dataset.report);
+    for (const slide of rail.children) {
+      const byReport = new Map(metricItems(slide).map(item => [item.dataset.report, item]));
+      arrangeItems(slide, metricOrder.map(report => byReport.get(report)));
+    }
+    putStored(localStorage, metricOrderKey, metricOrder);
+  }
+
+  function reorderWithKeyboard(event, item, items, reorder, arrows) {
+    const direction = arrows[event.key];
+    if (!event.altKey || !direction) return;
+    event.preventDefault();
+    const from = items.indexOf(item);
+    const ordered = moveItem(items, from, from + direction);
+    if (ordered !== items) reorderAndAnnounce(item, ordered, reorder);
+    item.focus({ preventScroll: true });
+  }
+
+  function reorderAndAnnounce(item, ordered, reorder) {
+    reorder(ordered);
+    status.textContent = `${item.getAttribute('aria-label').replace(/^Ask chat about /, '')} moved to position ${ordered.indexOf(item) + 1} of ${ordered.length}.`;
+  }
+
   tabs.addEventListener('click', event => {
-    const button = event.target.closest('[data-continent-index]');
+    const button = event.target.closest('[data-continent]');
     if (!button) return;
-    const continent = views[Number(button.dataset.continentIndex)];
+    const { continent } = button.dataset;
     select({ continent: continent === geography.continent && !geography.country && !geography.region ? '' : continent });
   });
+  tabs.addEventListener('keydown', event => {
+    const button = event.target.closest('[data-continent]');
+    if (button) reorderWithKeyboard(event, button, [...tabs.children], reorderViews, directions);
+  });
   bindContextSource(tabs, target => {
-    const button = target.closest('[data-continent-index]');
+    const button = target.closest('[data-continent]');
     if (!button) return null;
-    const continent = views[Number(button.dataset.continentIndex)];
+    const { continent } = button.dataset;
     return { ...chartQuestion('revenue', { continent }), label: continent || 'All regions', icon: 'globe' };
-  }, onAsk, { touch: true });
+  }, onAsk, {
+    touch: true,
+    alternateDrop(target) {
+      const button = target.closest('[data-continent]');
+      return previewItemOrder(button, [...tabs.children], ordered => reorderAndAnnounce(button, ordered, reorderViews));
+    },
+  });
 
   const metricButton = event => event.target.closest('[data-report]');
   function metricContext(button) {
@@ -127,7 +188,20 @@ export function createRegionNavigator({ onChange, onAsk }) {
   bindContextSource(rail, target => {
     const button = target.closest('[data-report]');
     return button && metricContext(button);
-  }, onAsk);
+  }, onAsk, {
+    touch: target => Boolean(target.closest('.metric-label')),
+    alternateDrop(target) {
+      const button = target.closest('[data-report]');
+      return previewItemOrder(button, metricItems(button.parentElement), ordered => reorderAndAnnounce(button, ordered, reorderMetrics));
+    },
+  });
+  rail.addEventListener('keydown', event => {
+    const button = metricButton(event);
+    if (!button) return;
+    reorderWithKeyboard(event, button, metricItems(button.parentElement), reorderMetrics, {
+      ...directions, ArrowUp: -3, ArrowDown: 3,
+    });
+  });
   rail.addEventListener('click', event => {
     const button = metricButton(event);
     if (button) onAsk(metricContext(button));
@@ -140,7 +214,7 @@ export function createRegionNavigator({ onChange, onAsk }) {
       const filtered = Object.values(scope).some(Boolean);
       const summary = filtered ? salesMetrics(transactions.filter(row => matchesTransaction(row, scope))) : analytics;
       const label = [scope.country, scope.region].filter(Boolean).join(' · ');
-      slide.querySelector('.region-scope').textContent = [label, 'All time · USD equivalent'].filter(Boolean).join(' · ');
+      slide.querySelector('.region-scope-place').textContent = label || 'All regions';
       for (const value of slide.querySelectorAll('[data-metric]')) {
         const key = value.dataset.metric;
         const monetary = key.endsWith('Cents');
@@ -158,19 +232,25 @@ export function createRegionNavigator({ onChange, onAsk }) {
       snapshot = nextSnapshot;
       globe.updateMarkets(snapshot.transactions);
       if (first) {
-        tabs.innerHTML = views.map((continent, i) => {
+        tabs.innerHTML = views.map(continent => {
           const label = safe(continent || 'All regions');
-          return `<button type="button" class="ds-focus" data-continent-index="${i}" aria-label="${label}" data-tooltip="${label}">
+          return `<button type="button" class="ds-focus" data-continent="${safe(continent)}" aria-describedby="item-order-help" aria-label="${label}" data-tooltip="${label}">
             <span class="region-icon">${icon(continent || 'globe')}</span>
           </button>`;
         }).join('');
         rail.innerHTML = views.map(continent => `<div class="region-slide card" aria-label="${safe(continent || 'All regions')}">
-          ${metricFields.map(([report, label, key, symbol]) => `<button type="button" class="metric ds-focus" data-report="${report}"
-              aria-label="Ask chat about ${label.toLowerCase()}" title="Ask chat about ${label.toLowerCase()}">
+          ${metricOrder.map(id => metricById.get(id)).map(([report, label, key, symbol]) => `<button type="button" class="metric ds-focus" data-report="${report}"
+              aria-describedby="item-order-help" aria-label="Ask chat about ${label.toLowerCase()}" title="Ask chat about ${label.toLowerCase()}">
             <span class="metric-label"><span class="metric-icon">${icon(symbol)}</span>${label}</span>
             <strong class="metric-value" data-metric="${key}"></strong>
           </button>`).join('')}
-          <small class="region-scope">All time · USD equivalent</small>
+          <small class="region-scope" data-panel-handle>
+            <span class="region-scope-place"></span>
+            <span class="region-scope-details">
+              <span class="region-scope-icon ds-focus" role="img" tabindex="0" aria-label="All time" data-tooltip="All time">${icon('history')}</span>
+              <span class="region-scope-icon ds-focus" role="img" tabindex="0" aria-label="USD equivalent" data-tooltip="USD equivalent"><span aria-hidden="true">$</span></span>
+            </span>
+          </small>
         </div>`).join('');
         select(initial, 'restore');
       } else renderMetrics();
