@@ -61,14 +61,16 @@ We run the same requests and sample data through two setups. **Julie** uses Sphe
 
 | Cases | Total | Julie Passed | Direct Luna Passed |
 | --- | ---: | ---: | ---: |
-| Live-suite cases | 33 | 33 | 23 |
+| Live-suite cases | 33 | 33 | 25 |
 | Multi-turn follow-ups | 32 | 32 | 23 |
 | Additional comparison cases | 13 | 13 | 12 |
-| **All cases** | 78 | 78 | 58 |
+| **All cases** | 78 | 78 | 60 |
 
-In the benchmark run measured without other live suites running, both passed 58 cases and Julie passed the other 20. On the cases both passed, median reply time was 2.25 s for Julie and 6.22 s for direct Luna. Each case time sums the wait for its replies. Using shared passes keeps cases that ended early from skewing the timing. Across all cases, Julie made 118 model calls and direct Luna made 334.
+### Latency and Estimated Model Cost
 
-Both passed all seven advanced sales prompts in the live suite. Their median times on that set were 9.64 s for Julie and 7.27 s for direct Luna.
+![Average latency per case across 60 cases both passed. Direct Luna took 6.88 seconds and Julie took 3.62 seconds.](docs/benchmark-average-latency.png)
+
+![Total estimated model cost across 78 attempts per setup. Direct Luna cost $0.0508 and Julie cost $0.0380.](docs/benchmark-total-cost.png)
 
 Run `npm run eval:baseline` for the paired comparison. Run `npm run eval:live`, `npm run eval:followups`, and `npm run eval:browser` to check the application’s behavior separately. [Evaluation setup and methodology](docs/build-and-operation.md#direct-model-baseline)
 
