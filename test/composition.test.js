@@ -31,12 +31,18 @@ test('agent evaluation composes named groups, native currencies, and comparable 
   }));
   const catalog = { currency: ['CAD', 'GBP'], customer: (await store.catalog()).customers };
   assert.equal(validateExploration(plan, catalog), true);
-  const { markdown, salesBreakdown } = await runExploration(store, plan, now, () => {});
+  const { markdown, trace } = await runExploration(store, plan, now, () => {});
   assert.match(markdown, /\| CAD \| 6 \| CAD 162,000\.00 \| CAD 24,000\.00 \| Juniper Tools \| CAD 93,000\.00 \| 57\.41% \|/);
   assert.match(markdown, /\| GBP \| 4 \| GBP 77,000\.00 \| GBP 21,000\.00 \| Harbor Fabrication \| GBP 35,000\.00 \| 45\.45% \|/);
   assert.match(markdown, /CAD had the highest share/);
-  assert.doesNotMatch(markdown, /groups deals by customer/);
-  assert.match(salesBreakdown, /Juniper Tools \| 2 \| CAD 93,000\.00/);
+  assert.match(markdown, /### Revenue by Customer \(CAD\)/);
+  assert.match(markdown, /### Revenue by Customer \(GBP\)/);
+  assert.match(markdown, /Juniper Tools \| 2 \| CAD 93,000\.00/);
+  assert.deepEqual(trace.steps.map(step => step.split(' for ')[0]), [
+    'Looked up 6 matching deals', 'Looked up 4 matching deals',
+    'Calculated the top customer’s share of revenue', 'Calculated the top customer’s share of revenue',
+    'Compared the shares across the groups.',
+  ]);
   assert.equal([...markdown.matchAll(/\]\(\/\?view=transactions&currency=/g)].length, 2);
   plan.queries.push({ ...plan.queries[0], groupBy: [], metrics: ['revenue'], sortBy: null, limit: null });
   plan.calculations[0].right = ref(2);
@@ -145,6 +151,17 @@ test('agent evaluation grounds the reporting unit and orders grouped changes fro
   assert.equal(reply.message, 'Avery Lane led the ranking.');
   assert.match(reply.markdown, /\| Avery Lane \| USD 68,580\.00 \| USD 91,440\.00 \| \+USD 22,860\.00 \| 3 → 3 \|/);
   assert.match(reply.markdown, /at least 20,000 USD equivalent per deal/);
+  assert.ok(reply.trace.steps.includes('Required at least 3 qualifying deals per sales rep in each period.'));
+  assert.ok(reply.trace.steps.includes('Ranked each sales rep by the dollar change in revenue from October 2026 to November 2026, using deals worth at least $20,000 USD equivalent.'));
+  const bothRankings = makeExploration([...plan.queries, ...plan.queries.map(query => ({ ...query, minCents: null }))]);
+  bothRankings.currency = 'USD';
+  bothRankings.calculations = [
+    { operation: 'group_delta', left: ref(1), right: ref(0) },
+    { operation: 'group_delta', left: ref(3), right: ref(2) },
+  ];
+  const comparison = await runExploration(store, bothRankings, now, () => {});
+  assert.ok(comparison.trace.steps.includes('Ran the same ranking across all deal sizes to check whether the cutoff changed who led.'));
+
   const checklist = await agent.ask(randomUUID(), question + ' Please include a checklist of what to investigate.');
   assert.match(checklist.markdown, /^- Review Avery Lane’s largest deals\.\n- Compare the deal mix across periods\./);
   assert.match(checklist.markdown, /\| Avery Lane \|/);

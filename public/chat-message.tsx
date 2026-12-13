@@ -36,11 +36,18 @@ export function mountAssistant() {
   return mountFrame(article, <>
     <div className="reply-thinking"><span>Thinking…</span></div>
     <details className="decision-trace" hidden>
-      <summary className="ds-focus" data-chat-topic="decision traces">
-        <span className="trace-label">Decision trace</span><Icon name="chevron-right" className="trace-chevron" />
+      <summary className="ds-focus" data-chat-topic="chat activity">
+        <span className="trace-label">Activity</span><Icon name="chevron-right" className="trace-chevron" />
       </summary>
       <div className="trace-body">
-        <p className="trace-reason" /><p className="trace-id" hidden>Trace ID <code /></p>
+        <section className="trace-scope" aria-label="Interpreted scope" hidden>
+          <strong>Scope</strong><div className="trace-scope-text" />
+        </section>
+        <section className="trace-actions" hidden>
+          <strong>How Julie Reached the Answer</strong><ul className="trace-steps" role="list" aria-label="Activity steps" />
+        </section>
+        <p className="trace-empty" hidden>No activity steps are available for this reply.</p>
+        <p className="trace-id" hidden>Trace ID <code /></p>
       </div>
     </details>
     <header className="reply-head" hidden>

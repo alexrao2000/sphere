@@ -3,7 +3,7 @@ import { safe } from './ui.ts';
 
 import type { TransactionFilters } from '../shared/filters.ts';
 
-export type ReplyTrace = { durationMs: number; route: string; reason: string; id?: string };
+export type ReplyTrace = { durationMs: number; route: string; reason: string; id?: string; steps?: string[] };
 
 export type StreamMetadata = {
   confidence?: string;

@@ -26,7 +26,7 @@ type Totals = Record<AnalysisMetric, number>;
 type Measure = (metric: AnalysisMetric, value: number) => string;
 type AnalysisResult = {
   headline: string; details: Array<string | undefined | false>; reason: string; interpretation: string[];
-  relatedObservation?: string; freshness?: string; evidence?: string[]; counts?: Record<string, number>;
+  relatedObservation?: string; freshness?: string; evidence?: string[]; counts?: Record<string, number>; steps?: string[];
 };
 
 const groups = {
@@ -255,6 +255,12 @@ async function trendReply(store: AnalysisStore, filters: TransactionFilters, ana
     headline, evidence, freshness,
     relatedObservation: relatedSalesObservation(currentRows, Boolean(filters.currency), { scope: 'In the current period' }),
     counts: { count: recent.count, baselineCount: earlier.count },
+    steps: [
+      'Looked up sales for the current period.',
+      'Looked up sales for the comparison period.',
+      'Compared revenue, deal count, and average deal size.',
+      ...(analysis.group ? [`Grouped the results by ${analysis.group}.`] : []),
+    ],
     interpretation: [analysis.group
       ? `Compare sales over time by ${groupLabels[group][0]}`
       : 'Compare revenue, deal count, and average deal size'],
@@ -306,6 +312,7 @@ async function breakdownReply(store: AnalysisStore, filters: TransactionFilters,
     headline,
     relatedObservation: relatedSalesObservation(rows, Boolean(filters.currency), { groupBy: [group] }),
     counts: { count: rows.length, groups: buckets.length },
+    steps: ['Looked up sales for the requested scope.', `Ranked the ${plural} by ${metricLabel}.`],
     interpretation: [`Rank ${plural} by ${metricLabel}`],
     details: [
       list.join('\n'),
@@ -331,7 +338,7 @@ export async function answerSalesAnalysis(
     style: 'currency', currency, currencyDisplay: currency === 'USD' ? 'symbol' : 'code',
   });
   const measure: Measure = (metric, value) => (metric === 'count' ? numeric.format(value) : money.format(value / 100)).replaceAll('\u00a0', ' ');
-  const { headline, details, reason, counts, interpretation, relatedObservation, freshness, evidence = [] } = await (analysis.kind === 'trend'
+  const { headline, details, reason, counts, interpretation, relatedObservation, freshness, evidence = [], steps } = await (analysis.kind === 'trend'
     ? trendReply(store, filters, analysis, now, measure)
     : breakdownReply(store, filters, analysis, now, measure));
   if (counts) record(counts);
@@ -341,6 +348,6 @@ export async function answerSalesAnalysis(
     [salesObservedAt]: now.toISOString(),
     kind: 'note', turnId: id, confidence: 'High', message: headline.replaceAll('**', ''), interpretation,
     relatedObservation, markdown: [headline, ...details].filter(Boolean).join('\n\n'),
-    trace: { route: 'Sales analysis', reason },
+    trace: { route: 'Sales analysis', reason, ...(steps && { steps }) },
   };
 }

@@ -29,7 +29,7 @@ import type { TransactionFilters } from '../shared/filters.ts';
 type Sale = ReturnType<typeof saleInput.parse>;
 type ApprovalAction = 'approve' | 'cancel' | 'undo';
 type PendingApproval = { id: string; sale: Sale; decision?: undefined } | { id: string; decision: 'approve' | 'undo'; sale?: undefined };
-type ChatTrace = { route: string; reason: string; durationMs?: number; id?: string };
+type ChatTrace = { route: string; reason: string; durationMs?: number; id?: string; steps?: string[] };
 type AgentReply = {
   kind: string; message: string; markdown?: string; confidence?: string; tool?: string; choices?: string[];
   filters?: TransactionFilters; interpretation?: string[]; trace?: ChatTrace; sandboxPlan?: HistoryEntry['sandboxPlan'];

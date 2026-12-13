@@ -158,6 +158,15 @@ export async function runSalesAssessment(store: Pick<ReturnType<typeof openStore
     kind: 'note', message: headline.replaceAll('**', ''), interpretation: [`Compare two adjacent ${days}-day windows`],
     markdown: [scope, ...sections.filter((section): section is [string, string] => Boolean(section)).map(([title, detail], i) => `### ${i + 1}. ${title}\n\n${detail}`),
       [link('Latest period transactions', current), link('Preceding period transactions', previous)].join('\n')].join('\n\n'),
-    trace: { route: 'Sales assessment', reason: 'Computed a comparative assessment from two bounded reads of recorded transactions.' },
+    trace: { route: 'Sales assessment', reason: 'Computed a comparative assessment from two bounded reads of recorded transactions.',
+      steps: [
+        'Looked up sales for the latest period.',
+        'Looked up sales for the preceding period.',
+        'Compared total revenue between the periods.',
+        ...groups.map(group => `Compared revenue changes by ${group}.`),
+        selected.includes('drivers') ? 'Compared the effects of deal volume and average deal size.' : '',
+        selected.includes('outliers') ? 'Checked how unusually large deals affected the comparison.' : '',
+        selected.includes('concentration') ? 'Compared how much revenue came from the largest customers.' : '',
+      ].filter(Boolean) },
   };
 }

@@ -611,7 +611,10 @@ body[data-view=chat][data-atmosphere=off] .brand { color: #f2f6ff; }
 .chat-history {
   display: none; padding: 14px 10px; overflow: auto; color: var(--cli-muted);
   background: #151f38; border-inline-end: 1px solid var(--cli-line);
+  scrollbar-width: thin; scrollbar-color: transparent transparent; scrollbar-gutter: stable;
+  overscroll-behavior: contain;
 }
+.chat-history[data-scrolling] { scrollbar-color: #8190b688 transparent; }
 .assistant[data-history-open] .chat-history {
   display: block; position: absolute; z-index: 2; inset: 0 auto 0 0; width: min(220px, 80%);
   box-shadow: 8px 0 26px #060a186b;
@@ -842,7 +845,13 @@ body[data-view=chat] main:has(.assistant[data-chat-state=conversation]) { paddin
 .trace-chevron { display: grid; place-items: center; width: 13px; height: 13px; opacity: .8; }
 .decision-trace[open] .trace-chevron { rotate: 90deg; }
 .trace-body { margin: 3px 0 8px 2px; padding-inline-start: 10px; border-inline-start: 1px solid var(--cli-line); line-height: 1.5; }
-.message .trace-body p + p { margin-top: 4px; }
+.trace-body > :not([hidden]) + :not([hidden]) { margin-block-start: 8px; }
+.trace-scope-text p { margin: 0; }
+.trace-scope-text p + p { margin-block-start: 6px; }
+.trace-scope-text span { display: block; }
+.trace-scope-text span:first-child { color: var(--cli-text); }
+.trace-steps { list-style: none; margin: 0; padding: 0; }
+.trace-steps li + li { margin-block-start: 4px; }
 .decision-trace code { overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .reply-thinking span {
@@ -1055,9 +1064,6 @@ body[data-context-drag], body[data-context-drag] * { cursor: grabbing !important
 .component-chip .component-icon { inline-size: .95em; block-size: .95em; padding: .13em; border-radius: .22em; }
 .component-chip .bare-icon { flex: none; inline-size: .95em; block-size: .95em; min-width: 0; min-height: 0; padding: .13em; }
 
-.reply-sales-breakdown { margin-block: 10px; }
-.reply-sales-breakdown summary { color: var(--cli-accent); font-size: .85em; cursor: pointer; }
-.reply-sales-breakdown[open] summary { margin-block-end: 8px; }
 .reply-source-link { display: inline; }
 .reply-source-toggle {
   display: inline-flex; vertical-align: middle; align-items: center; gap: 5px;

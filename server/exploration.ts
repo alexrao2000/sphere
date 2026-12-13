@@ -58,6 +58,16 @@ const measures = {
 const monetary = new Set<ExplorationMetric>(['revenue', 'average', 'median', 'p90', 'minimum', 'maximum']);
 const metrics = Object.keys(measures) as ExplorationMetric[];
 const operations = ['share', 'change', 'difference', 'ratio', 'sum', 'group_change', 'group_delta', 'group_share', 'group_membership', 'revenue_drivers'] as const;
+const calculationActivity: Record<Exclude<(typeof operations)[number], 'group_change' | 'group_delta'>, string> = {
+  share: 'Calculated the share of the total',
+  change: 'Compared the change between results',
+  difference: 'Checked the difference between results',
+  ratio: 'Compared one result as a multiple of another',
+  sum: 'Added the selected results',
+  group_share: 'Compared each group’s share of the total',
+  group_membership: 'Checked which groups entered or dropped out',
+  revenue_drivers: 'Compared the effects of deal volume and average deal size',
+};
 const queryLimit = 4;
 const calculationLimit = 4;
 const groupLimit = 10;
@@ -663,6 +673,46 @@ function rankingChangeLead(current: Result, prior?: Result | null) {
   ].filter(Boolean).join(' ');
 }
 
+function rankingActivity(
+  { operation, left, right }: ExplorationCalculation, results: Result[], calculations: readonly ExplorationCalculation[],
+) {
+  const current = results[left.query], earlier = results[right.query];
+  if (current.limited || earlier.limited) return ['A sales lookup was incomplete, so this ranking could not be calculated.'];
+
+  const { query } = current;
+  const group = query.groupBy.map(dimensionName).join(' and ');
+  const metric = measures[left.metric].toLowerCase();
+  const previousPeriod = calendarPeriod(earlier.query);
+  const currentPeriod = calendarPeriod(query);
+  const comparison = previousPeriod && currentPeriod && previousPeriod !== currentPeriod
+    ? ` from ${previousPeriod} to ${currentPeriod}` : '';
+  const dollars = monetary.has(left.metric) && [null, 'USD', 'CAD'].includes(current.unit);
+  const change = operation === 'group_change' ? 'percentage change' : dollars ? 'dollar change' : 'change';
+  const sameMinimum = query.minDeals && query.minDeals === earlier.query.minDeals && query.minDealsBy === earlier.query.minDealsBy;
+  const eligibility = sameMinimum ? `Required at least ${query.minDeals} qualifying deals per ${query.minDealsBy ?? group} in each period.` : '';
+  const sharedCutoff = query.minCents != null && query.minCents === earlier.query.minCents
+    && query.amountBasis === earlier.query.amountBasis;
+  const cutoff = sharedCutoff && query.minCents != null
+    ? `using deals worth at least ${query.amountBasis === 'usd' ? '$' : ''}${numeric.format(query.minCents / 100)}${query.amountBasis === 'usd' ? ' USD equivalent' : current.unit ? ` ${current.unit}` : ''}`
+    : '';
+  const rankingScope = (result: Result) => {
+    const { from, until, terms, minDeals, minDealsBy, groupBy, dropLargest, customerHistory } = result.query;
+    return JSON.stringify({ from, until, terms, minDeals, minDealsBy, groupBy, dropLargest, customerHistory, unit: result.unit });
+  };
+  const hasBound = (result: Result) => result.query.minCents != null || result.query.maxCents != null;
+  const comparesCutoff = !hasBound(current) && !hasBound(earlier) && calculations.some(candidate => {
+    if (candidate.operation !== operation || candidate.left.metric !== left.metric || candidate.right.metric !== right.metric) return false;
+    const otherCurrent = results[candidate.left.query], otherEarlier = results[candidate.right.query];
+    return !otherCurrent.limited && !otherEarlier.limited && (hasBound(otherCurrent) || hasBound(otherEarlier)) &&
+      rankingScope(otherCurrent) === rankingScope(current) && rankingScope(otherEarlier) === rankingScope(earlier);
+  });
+  return [
+    eligibility,
+    comparesCutoff ? `Ran the same ranking across all deal sizes to check whether the cutoff changed who led.`
+      : `Ranked each ${group} by the ${change} in ${metric}${comparison}${cutoff ? `, ${cutoff}` : ''}.`,
+  ].filter(Boolean);
+}
+
 export async function runExploration(store: Store, plan: ExplorationPlan, now: Date, record: TraceRecorder, question?: string, previous?: ExplorationPlan | null) {
   const cutoff = new Date(now.getTime() + 1).toISOString();
   const baseline = rankingBaseline(plan, previous);
@@ -757,13 +807,17 @@ export async function runExploration(store: Store, plan: ExplorationPlan, now: D
     const grouped = query.groupBy.length && !comparedGroups.has(index) && !(topColumns && shareMetrics.has(index) && query.metrics.length === 1);
     const columns = query.metrics.map(metric => heading(measures[metric]));
     const rows = groups.map(group => [group.label, ...query.metrics.map(metric => format(metric, group.values[metric], unit))]);
-    const name = cohortNames.get(result);
+    const scopeName = cohortNames.get(result);
+    const shareMetric = shareMetrics.get(index);
+    const name = topColumns && grouped && shareMetric
+      ? `${heading(measures[shareMetric])} by ${heading(dimensionName(query.groupBy[0]))} (${scopeName})`
+      : scopeName;
     const visible = [
       regionalSample && (regionalSample.length
         ? `${regionalSample.map(escape).join(', ')} met the minimum of ${query.minDeals} closed deals per region.`
         : `No regions meet the ${query.minDeals}-deal regional minimum.`),
       !total.count && !regionalSample && 'No recorded deals match this scope.',
-      grouped && groups.length > 0 && !directAnswer && `The table groups deals by ${query.groupBy.map(dimensionName).join(' and ')}${query.sortBy ? ` and sorts by ${measures[query.sortBy].toLowerCase()}, ${query.ascending ? 'lowest first' : 'highest first'}` : ''}.`,
+      grouped && groups.length > 0 && !directAnswer && !(topColumns && shareMetric) && `The table groups deals by ${query.groupBy.map(dimensionName).join(' and ')}${query.sortBy ? ` and sorts by ${measures[query.sortBy].toLowerCase()}, ${query.ascending ? 'lowest first' : 'highest first'}` : ''}.`,
       excludedGroups > 0 && `${groupCount} of ${groupCount + excludedGroups} ${query.groupBy.map(dimensionName).join(' and ')} ${excludedGroups + groupCount === 1 ? 'group' : 'groups'} met the minimum of ${query.minDeals} matching deals.`,
       grouped && groupCount > groups.length && `The table shows ${groups.length} of ${groupCount} groups.`,
       grouped && table([heading(query.groupBy.map(dimensionName).join(' / ')), ...columns], rows, 1),
@@ -780,8 +834,24 @@ export async function runExploration(store: Store, plan: ExplorationPlan, now: D
   const sources = new Map(eligible.filter(result => result.source).map(result => [result.source, cohortNames.get(result)]));
   const links = [...sources].map(([url, name]) => `[${sources.size > 1 ? `${name} Transactions` : 'View matching transactions'}](${url})`).join('\n\n');
   const calculations = findings.filter((_, index) => !topColumns || !usesTopGroupShare(plan.calculations[index], results));
-  const supporting = details.filter((detail, index) => detail && topColumns && shareMetrics.has(index)).join('\n\n');
-  const evidence = [...findings, ...shareComparisons, supporting];
+  const evidence = [...findings, ...shareComparisons];
+  const activity = [
+    ...[...customerSets.keys()].map(date => `Looked up customer sales before ${date} to identify returning customers.`),
+    ...(baselineRead ? ['Looked up the sales behind the previous ranking.'] : []),
+    ...results.map(result => result.limited ? `The sales lookup for ${result.scope} reached its limit.`
+      : `Looked up ${numeric.format(result.total.count)} matching ${result.total.count === 1 ? 'deal' : 'deals'} for ${result.scope}.`),
+    ...plan.calculations.flatMap(calculation => {
+      const { operation, left } = calculation;
+      if (operation === 'group_delta' || operation === 'group_change') return rankingActivity(calculation, results, plan.calculations);
+      const result = results[left.query];
+      const scope = cohortNames.get(result);
+      const step = usesTopGroupShare(calculation, results)
+        ? `Calculated the top ${dimensionName(result.query.groupBy[0])}’s share of ${measures[left.metric].toLowerCase()}`
+        : calculationActivity[operation];
+      return `${step}${scope && scope !== 'All matching sales' ? ` for ${scope}` : ''}.`;
+    }),
+    ...(shareComparisons.length ? ['Compared the shares across the groups.'] : []),
+  ];
   const queryCount = results.length + Number(Boolean(baselineRead));
   record({
     operation: 'exploration', queryCount, calculationCount: findings.length + shareComparisons.length,
@@ -805,7 +875,6 @@ export async function runExploration(store: Store, plan: ExplorationPlan, now: D
     ? relatedSalesObservation(read.rows, Boolean(read.unit), read.query) : undefined;
   return {
     relatedObservation,
-    ...(supporting && { salesBreakdown: supporting }),
     ...(displayedGroups && { [salesDisplayedGroups]: displayedGroups }),
     ...(rankingLead && { [salesOpening]: rankingLead }),
     ...(!directAnswer && (plan.summarize || issues.length) && { [salesEvidence]: evidence, [salesExploration]: { shareComparisons } }),
@@ -818,8 +887,8 @@ export async function runExploration(store: Store, plan: ExplorationPlan, now: D
       return `${[...metrics].join(', ')} (${constraint})`;
     }),
     markdown: [directAnswer || rankingLead, sharedScope, !directAnswer && summary, ...calculations, ...shareComparisons,
-      ...details.filter((_, index) => !topColumns || !shareMetrics.has(index)), scope, links && `### Source Transactions\n\n${links}`].filter(Boolean).join('\n\n'),
-    trace: { route: 'Sales exploration', reason: `Ran ${queryCount} bounded read-only sales queries and ${findings.length + shareComparisons.length} derived calculations. The transaction table was left as-is.` },
+      ...details, scope, links && `### Source Transactions\n\n${links}`].filter(Boolean).join('\n\n'),
+    trace: { route: 'Sales exploration', steps: activity, reason: `Ran ${queryCount} bounded read-only sales queries and ${findings.length + shareComparisons.length} derived calculations. The transaction table was left as-is.` },
   };
 }
 

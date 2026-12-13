@@ -23,7 +23,7 @@
 </defs>
 <rect width="1488" height="724" fill="#0b1829"/>
 <text x="36" y="55" class="title">Sphere architecture</text>
-<text x="37" y="82" class="subtitle">Browser dashboard and Julie chat backed by one local server</text>
+<text x="37" y="82" class="subtitle">Browser dashboard and Julie chat backed by one Node.js service</text>
 
 <rect x="36" y="107" width="1084" height="119" rx="14" class="frame"/>
 <rect x="36" y="307" width="1084" height="380" rx="14" class="frame"/>
@@ -45,12 +45,12 @@
 <text x="83" y="172" class="name">Conversation history</text>
 <text x="83" y="193" class="body">HTTP-only session cookie</text>
 <text x="445" y="172" class="name">Sales dashboard</text>
-<text x="445" y="193" class="body">Charts, React table and sale forms</text>
+<text x="445" y="193" class="body">React charts, table, and forms</text>
 <text x="807" y="172" class="name">Julie chat</text>
 <text x="807" y="193" class="body">Confidence, replies and live insights</text>
 
 <text x="326" y="272" text-anchor="end" class="edge">Load and save chats</text>
-<text x="463" y="254" class="edge">Catalog and save via tRPC</text>
+<text x="463" y="254" class="edge">Catalog via tRPC, save via chat</text>
 <text x="692" y="279" text-anchor="end" class="edge">Sales and alerts via SSE</text>
 <text x="826" y="272" class="edge">Question and streamed reply</text>
 
@@ -87,8 +87,8 @@
 <rect x="1162" y="344" width="290" height="132" rx="9" class="provider"/>
 <text x="1182" y="370" class="section">WHEN A MODEL IS NEEDED</text>
 <text x="1182" y="403" class="name">Model providers</text>
-<text x="1182" y="430" class="body">Claude CLI in the local preview</text>
-<text x="1182" y="454" class="body">OpenAI also supported</text>
+<text x="1182" y="430" class="body">OpenAI or a compatible endpoint</text>
+<text x="1182" y="454" class="body">Authenticated Claude CLI</text>
 
 <rect x="1162" y="508" width="290" height="179" rx="9" class="traces"/>
 <text x="1182" y="535" class="section" style="fill:#d3b7f1">METADATA TRACES</text>

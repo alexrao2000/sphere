@@ -110,7 +110,8 @@ export async function explainSalesResult<R extends SalesReply>(
     [salesEvidenceDigest]: digest,
     ...((assessment || pastQuote) && { markdown: [markdown, pastQuote && '### Previously Reported\n\n' + pastQuote,
       assessment && investigationSection(assessment)].filter(Boolean).join('\n\n') }),
-    trace: { ...trace, reason: trace.reason + ' The model explanation was unavailable. Showing the computed results.' },
+    trace: { ...trace, reason: trace.reason + ' The model explanation was unavailable. Showing the computed results.',
+      steps: [...trace.steps ?? [], 'Showed the computed results.'].filter(Boolean) },
   });
   const allowed = new Set(numbersIn(pastQuote ? `${facts}\n${pastQuote}` : facts));
   const grounded = (value: unknown): value is string => typeof value === 'string' && Boolean(value.trim()) && value.length <= 1800 &&
@@ -181,7 +182,9 @@ export async function explainSalesResult<R extends SalesReply>(
       [salesEvidenceDigest]: digest,
       message: explanation.replaceAll('**', ''),
       markdown: [explanation, assessment || exploration ? results : sources, assessment && investigationSection(investigations)].filter(Boolean).join('\n\n'),
-      trace: { route: exploration ? trace.route : 'Sales explanation', reason: trace.reason + ' The model explained the computed results in the context of this conversation.' },
+      trace: { ...trace, route: exploration ? trace.route : 'Sales explanation',
+        reason: trace.reason + ' The model explained the computed results in the context of this conversation.',
+        steps: [...trace.steps ?? [], 'Summarized what the results mean for your question.'].filter(Boolean) },
     };
   } catch {
     return fallback();

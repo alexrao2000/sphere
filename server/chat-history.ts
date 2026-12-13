@@ -24,7 +24,7 @@ export type HistoryEntry = ConversationEntry & {
   draftUpdate?: unknown;
   reasonCode?: string;
   turnId?: string;
-  trace?: { id?: string; route?: string; reason?: string; durationMs?: number };
+  trace?: { id?: string; route?: string; reason?: string; durationMs?: number; steps?: string[] };
   sandboxPlan?: { id: string; status: string; workspace?: boolean };
   approvalId?: string;
   transactionChanges?: Array<{ id: string; undoOf?: string | null; canUndo: boolean } | null>;

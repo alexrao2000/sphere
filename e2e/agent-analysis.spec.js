@@ -14,7 +14,11 @@ test('Julie answers an open-ended trend question and opens the matching deals', 
   await expect(reply.locator('.reply-text')).toContainText('Average deal size');
   await expect(reply.getByRole('heading', { name: 'Changes by region' })).toBeVisible();
   await expect(reply.getByRole('heading', { name: 'Periods compared' })).toBeVisible();
-  await expect(reply.locator('.reply-interpretation')).toHaveText('Compare revenue, deal count, and average deal size');
+  await expect(reply.getByText('I’m reading this as')).toBeHidden();
+  const activity = reply.locator('.decision-trace summary');
+  await activity.click();
+  await expect(reply.getByRole('region', { name: 'Interpreted scope' })).toContainText('Compare revenue, deal count, and average deal size');
+  await activity.click();
   await expect(reply.locator('.reply-text')).toHaveAttribute('data-markdown', '');
   await expect(page).toHaveURL(/\/$/);
   const documentStarted = await page.evaluate(() => performance.timeOrigin);
@@ -272,16 +276,20 @@ for (const mode of ['full', 'floating', 'docked']) {
   });
 }
 
-test('Copy message includes the full Markdown reply and collapsed breakdown', { tag: '@ui-regression' }, async ({ page, context }) => {
+test('Saved sales tables render inline and copy with the full reply', { tag: '@ui-regression' }, async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const markdown = 'West led the increase.\n\n| Region | Revenue |\n| --- | ---: |\n| West | USD 20,000.00 |\n\n[Source transactions](/?view=transactions&region=West#transactions-heading)';
-  const salesBreakdown = '| Customer | Revenue |\n| --- | ---: |\n| Sample Client | USD 20,000.00 |';
+  const salesBreakdown = '### Revenue by Customer\n\n| Customer | Revenue |\n| --- | ---: |\n| Sample Client | USD 20,000.00 |';
   await page.route('**/api/chat', route => {
     const frame = (event, body) => 'event: ' + event + '\ndata: ' + JSON.stringify(body) + '\n\n';
     return route.fulfill({
       contentType: 'text/event-stream',
       body: frame('interpretation', { markdown: true }) + frame('delta', { text: markdown }) +
-        frame('done', { kind: 'note', message: 'West led the increase.', markdown, salesBreakdown }),
+        frame('done', { kind: 'note', message: 'West led the increase.', markdown, salesBreakdown,
+          interpretation: ['West, November 2026'],
+          trace: { route: 'Sales exploration', reason: 'Computed the results.', durationMs: 140,
+            steps: ['Looked up sales for West.', 'Grouped revenue by customer.'] },
+        }),
     });
   });
   await page.goto('/chat');
@@ -291,10 +299,62 @@ test('Copy message includes the full Markdown reply and collapsed breakdown', { 
   await composer.fill('Compare sales by region.');
   await composer.press('Enter');
   const reply = page.locator('.agent-message').last();
-  await expect(reply.locator('.reply-sales-breakdown')).not.toHaveAttribute('open');
+  await expect(reply.getByRole('heading', { name: 'Revenue by Customer' })).toBeVisible();
+  await expect(reply.getByRole('cell', { name: 'Sample Client' })).toBeVisible();
+  await expect(reply.getByText('Additional Breakdown')).toHaveCount(0);
+  await expect(reply.getByRole('region', { name: 'Interpreted scope' })).toBeHidden();
+  const summary = reply.locator('.decision-trace summary');
+  await summary.click();
+  await expect(reply.getByRole('region', { name: 'Interpreted scope' })).toContainText('West, November 2026');
+  await expect(reply.getByRole('list', { name: 'Activity steps' }).getByRole('listitem')).toHaveText([
+    'Looked up sales for West.', 'Grouped revenue by customer.',
+  ]);
+  await summary.click();
   await reply.getByRole('button', { name: 'Copy message' }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText()))
-    .toBe(markdown + '\n\n### Additional Breakdown\n\n' + salesBreakdown);
+    .toContain(markdown + '\n\n' + salesBreakdown);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(reply.getByRole('heading', { name: 'Revenue by Customer' })).toBeVisible();
+  await expect(reply.getByRole('cell', { name: 'Sample Client' })).toBeVisible();
+});
+
+test('Activity groups repeated sales scopes and omits old technical summaries', { tag: '@ui-regression' }, async ({ page }) => {
+  const measures = 'Revenue by sales rep, Deal count by sales rep';
+  const months = ['October 2026', 'November 2026'];
+  const interpretation = [
+    ...months.map(month => `${measures} (${month}, at least 20,000 USD equivalent per deal)`),
+    ...months.map(month => `${measures} (${month})`),
+  ];
+  await page.route('**/api/chat', route => {
+    const reply = {
+      kind: 'note', message: 'The rankings changed.',
+      interpretation,
+      trace: { durationMs: 419, route: 'Sales exploration', reason: 'Ran 4 bounded read-only sales queries and 2 derived calculations.' },
+    };
+    return route.fulfill({ contentType: 'text/event-stream', body: `event: done\ndata: ${JSON.stringify(reply)}\n\n` });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/chat');
+  const tour = page.getByRole('button', { name: 'Dismiss tour', exact: true });
+  if (await tour.isVisible()) await tour.click();
+  const composer = page.getByRole('textbox', { name: 'Ask about your sales' });
+  await composer.fill('Compare the rankings with and without a cutoff.');
+  await composer.press('Enter');
+
+  const reply = page.locator('.agent-message').last();
+  await reply.locator('.decision-trace summary').click();
+  const scope = reply.getByRole('region', { name: 'Interpreted scope' });
+  await expect(scope.locator('p')).toHaveCount(1);
+  await expect(scope.getByText('Revenue and deal count by sales rep', { exact: true })).toBeVisible();
+  await expect(scope.getByText('October and November 2026, with and without a $20,000 USD-equivalent minimum per deal')).toBeVisible();
+  await expect(reply.getByRole('list', { name: 'Activity steps' })).toBeHidden();
+  await expect(reply.getByText('bounded read-only sales queries', { exact: false })).toHaveCount(0);
+
+  await page.reload();
+  await reply.locator('.decision-trace summary').click();
+  await expect(scope.locator('p')).toHaveCount(1);
+  await expect(reply.getByRole('list', { name: 'Activity steps' })).toBeHidden();
 });
 
 for (const reducedMotion of ['no-preference', 'reduce']) {

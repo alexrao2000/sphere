@@ -1,4 +1,4 @@
-# Julie behavior and acceptance
+# Julie Behavior
 
 ## Answer first
 
@@ -39,7 +39,11 @@ After a completed answer, offer a brief related observation if the matching reco
 | “It’s for Northlake Port Authority” after opening a blank transaction form | Interpret the organization as the client and ask for the next missing field. This works for a restored draft as well as a newly opened one. |
 | “America” while filling in a transaction | Ask whether the user means the United States. After confirmation, fill the country and remember the meaning in this browser’s saved agent memory. Apply it in later drafts and sales queries. Ask for the sales territory separately when it is still required. |
 | “harborline analytics” as the draft client | Use the catalog’s spelling if available. Capitalize an all-lowercase new name and preserve deliberate casing. |
+| A familiar word might be a company name or a specialized term | Use recent context and state the inferred meaning when proceeding on an assumption. Ask a focused question when the meaning remains unclear and would change the result. |
+| “JK” after taking back a remark | Acknowledge the retraction in context. |
 | A vague message with several plausible meanings | Use the active task and conversation to resolve it if possible. Ask one focused question when the choice would change the action. |
+| A proposed filter came from the model | Show the validated scope at medium confidence and wait for Apply before changing the dashboard. A read-only analysis can proceed with its scope visible. |
+| A user approves a reviewed edit or deletion | Apply the reviewed change to one record if the reviewed fields still match. Add an audit event and offer Undo when available. |
 | A clearly unrelated task | Explain the relevant Sphere boundary in terms of the request. |
 | A transaction form is saved | Confirm the save in the submitting conversation and explain how it fits the recent deals in the same region and currency. With a single earlier match, show the two-deal comparison. With no match, state that the sale starts the sample. Keep qualifying alerts in Live Insights. |
 
@@ -77,14 +81,4 @@ Julie displays confidence and the interpreted filters or analysis scope above th
 
 The examples guide evaluation rather than define the set of allowed questions. The deciding factors are whether the records support the calculation and whether the plan fits the allowed fields, operations, and budgets.
 
-## Candidate extensions
-
-| Area | Example and acceptance criteria |
-| --- | --- |
-| Dashboard handoff for complex filters | Chat can compose multiple values and exclusions. A matching visual table filter and direct link for every complex expression still require dashboard support. |
-| Time and context | “This morning,” “since Monday,” and “since I last checked” need explicit clock and reference rules. Removing a filter must preserve the other dimensions. |
-| Operational definitions and memory | “Big deals means over $20k” persists a validated definition. Inspection, replacement, deletion, and ordinary one-off refinements have separate tests. |
-| Controlled monitoring | “Alert me whenever John closes a big deal” needs explicit rule creation, a validated trigger and threshold, a disable path, and deduplication. |
-| Anomaly and exploratory analysis | “Is this unusual for Sarah?” needs a named baseline, a sample minimum, currency isolation, and a reproducible check. |
-
-These are proposed extensions. The [design](AGENT_DESIGN.md) describes current execution and the [eval spec](AGENT_EVAL_SPEC.md) documents verification.
+See the [design](AGENT_DESIGN.md) for the execution path and the [evaluation cases](AGENT_EVAL_SPEC.md) for how it is checked.

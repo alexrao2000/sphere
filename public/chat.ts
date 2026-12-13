@@ -10,6 +10,7 @@ import { transactionViewFilters, transactionViewUrl } from '../shared/filters.ts
 import { mountTransactionCards, unmountTransactionCards, type TransactionCardsItem, type ChangePlan, type JournalEntry } from './transaction-cards.tsx';
 import { addTransactionPreviews, unmountTransactionPreviews } from './chat-transaction-preview.tsx';
 import { dealAmount, mountReplyControls, reportSummaries, unmountReplyControls, type ReplyControls } from './chat-reply-controls.tsx';
+import { activityScope, activityScopeText } from './chat-activity.ts';
 import { chartNoteStorageKey, findChartNotes } from '../shared/chart-note-context.ts';
 import { mountAssistant, mountUserMessage, mountInsightMessage, mountFailedMessage, unmountMessageFrame } from './chat-message.tsx';
 
@@ -27,7 +28,7 @@ type SendOptions = {
 };
 type Interpretation = Pick<StreamMetadata, 'confidence' | 'filters' | 'interpretation' | 'trace'>;
 type ChatEntry = Draft & ReplyControls & TransactionCardsItem & Interpretation & {
-  message?: string; markdown?: string; tool?: string; topic?: string; draftPrompt?: string;
+  message?: string; markdown?: string; salesBreakdown?: string; tool?: string; topic?: string; draftPrompt?: string;
   insight?: Insight; files?: string[]; contexts?: ChatContext[]; parts?: Array<string | { label: string; icon?: string }>;
   request?: RequestContext;
 };
@@ -158,10 +159,10 @@ function setConfidence(block: HTMLElement, level?: string) {
 }
 
 function traceLabel(durationMs: number) {
-  if (!Number.isFinite(durationMs) || durationMs < 0) return 'Decision trace';
-  if (durationMs === 0) return 'Thought for <1 ms';
+  if (!Number.isFinite(durationMs) || durationMs < 0) return 'Activity';
+  if (durationMs === 0) return 'Activity · <1 ms';
   const time = durationMs < 1000 ? `${durationMs} ms` : `${Math.round(durationMs / 100) / 10} s`;
-  return `Thought for ${time}`;
+  return `Activity · ${time}`;
 }
 
 function showInterpretation(block: HTMLElement, { confidence, filters, interpretation, trace }: Interpretation) {
@@ -173,14 +174,25 @@ function showInterpretation(block: HTMLElement, { confidence, filters, interpret
     const summary = requireElement('.trace-label', disclosure);
     const label = traceLabel(trace.durationMs);
     if (summary.textContent !== label) summary.textContent = label;
-    const reason = requireElement('.trace-reason', disclosure);
-    const text = `${trace.route} · ${trace.reason}`;
-    if (reason.textContent !== text) reason.textContent = text;
+    const scope = requireElement('.trace-scope', disclosure);
+    const scopes = activityScope(interpretation);
+    scope.hidden = !scopes.length;
+    const scopeText = requireElement('.trace-scope-text', scope);
+    const scopeMarkup = scopes.map(({ label, detail }) =>
+      `<p><span>${safe(label)}</span>${detail ? `<span>${safe(detail)}</span>` : ''}</p>`).join('');
+    if (scopeText.innerHTML !== scopeMarkup) scopeText.innerHTML = scopeMarkup;
+    const activity = requireElement('.trace-actions', disclosure);
+    const steps = Array.isArray(trace.steps) ? trace.steps.filter(step => typeof step === 'string' && step.trim()) : [];
+    activity.hidden = !steps.length;
+    const activityList = requireElement('.trace-steps', activity);
+    const activityMarkup = steps.map(step => `<li>${safe(step)}</li>`).join('');
+    if (activityList.innerHTML !== activityMarkup) activityList.innerHTML = activityMarkup;
     const traceId = requireElement('.trace-id', disclosure);
     traceId.hidden = !trace.id;
     if (trace.id) requireElement('code', traceId).textContent = trace.id;
+    requireElement('.trace-empty', disclosure).hidden = Boolean(scopes.length || steps.length || trace.id);
   }
-  const description = [...describeFilters(filters).map(part => part.label), ...(interpretation ?? [])];
+  const description = [...describeFilters(filters).map(part => part.label), ...(!trace ? interpretation ?? [] : [])];
   requireElement('.interpretation-label', block).hidden = !description.length;
   const summary = requireElement('.reply-interpretation', block);
   const content = description.length
@@ -207,7 +219,8 @@ function settleAssistant(
   const transactionForm = item.kind === 'tool' && item.tool === 'open_transaction_form';
   body.hidden = (transactionForm && (!item.draftPrompt || Boolean(item.status))) ||
     Boolean(item.sandboxPlan?.before || item.sandboxPlan?.status === 'review_undo');
-  paintReply(body, item.draftPrompt ?? item.markdown ?? item.message ?? '', Boolean(item.markdown));
+  const text = [item.draftPrompt ?? item.markdown ?? item.message, item.salesBreakdown].filter(Boolean).join('\n\n');
+  paintReply(body, text, Boolean(item.markdown || item.salesBreakdown));
   const controls = requireElement('.reply-controls', block);
   unmountTransactionCards(controls);
   unmountTransactionForms(controls);
@@ -300,7 +313,14 @@ export async function createChat({ applyChatFilters, previewTransactions }: Dash
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const status = requireElement('#chat-status');
   const historyButton = requireElement('#toggle-chat-history');
+  const historyPanel = requireElement('#chat-history');
   const historyList = requireElement('#chat-history-list');
+  let historyIdleTimer: number | undefined;
+  historyPanel.addEventListener('scroll', () => {
+    historyPanel.setAttribute('data-scrolling', '');
+    window.clearTimeout(historyIdleTimer);
+    historyIdleTimer = window.setTimeout(() => historyPanel.removeAttribute('data-scrolling'), 700);
+  }, { passive: true });
   const filePicker = requireElement<HTMLInputElement>('#chat-files');
   const fileError = requireElement('#chat-file-error');
   const draftError = requireElement('#chat-draft-error');
@@ -850,7 +870,7 @@ export async function createChat({ applyChatFilters, previewTransactions }: Dash
           });
         } else if (follow) scrollTail(true);
         status.textContent = [response.confidence && confidenceLabel(response.confidence),
-          response.interpretation?.join('. '), ...describeFilters(response.filters).map(part => part.label), response.message, ...reportSummaries(response), response.relatedObservation, ...(response.notices ?? []).map(notice => notice.message)]
+          ...activityScopeText(response.interpretation), ...describeFilters(response.filters).map(part => part.label), response.message, ...reportSummaries(response), response.relatedObservation, ...(response.notices ?? []).map(notice => notice.message)]
           .filter(Boolean).join('. ');
         if (response.kind === 'apply') {
           await waitForPaint();
@@ -1012,14 +1032,14 @@ export async function createChat({ applyChatFilters, previewTransactions }: Dash
       const reply = item.kind === 'insight' && item.insight ? Object.values(insightText(item.insight)).filter(Boolean).join(' ')
         : item.markdown ?? (message || item.message);
       const attachments = item.parts ? [] : [...item.files ?? [], ...(item.contexts ?? []).map(context => context.label || context.question)];
-      const scope = [...describeFilters(item.filters).map(part => part.label), ...item.interpretation ?? []].join(' · ');
+      const scope = [...describeFilters(item.filters).map(part => part.label), ...activityScopeText(item.interpretation)].join(' · ');
       const notes = (item.chartNotes?.excerpts ?? []).map(note => [note.label, note.details, note.text].filter(Boolean).join(' · '));
       const deals = (item.transactionPreview?.deals ?? item.report?.deals ?? []).map(deal =>
         `${deal.customer} · ${dealAmount(deal)} · ${deal.rep} · ${localDateTime(deal.date)}`);
       const text = [
-        reply, attachments.join(' '), scope, reportSummaries(item).join('\n'), deals.join('\n'),
+        reply, item.salesBreakdown, attachments.join(' '), scope, reportSummaries(item).join('\n'), deals.join('\n'),
         item.kind === 'apply' && `[View Transactions](${transactionViewUrl(item.filters ?? {})})`,
-        item.salesBreakdown && `### Additional Breakdown\n\n${item.salesBreakdown}`, notes.join('\n'),
+        notes.join('\n'),
         item.relatedObservation, ...(item.notices ?? []).map(notice => notice.message), ...(item.choices ?? []),
       ].filter(Boolean).join('\n\n');
       navigator.clipboard.writeText(text).then(() => {

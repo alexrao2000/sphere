@@ -115,9 +115,11 @@ test('Julie discloses confidence and remembers a correction in a fresh chat afte
   await button(page, 'New chat').click();
   await ask('What trends are happening rn?');
   const trend = replies.last();
-  await expect(trend.locator('.reply-interpretation')).toContainText('Compare revenue, deal count, and average deal size');
+  await expect(trend.locator('.reply-interpretation')).toBeEmpty();
+  await trend.locator('.decision-trace summary').click();
+  await expect(trend.getByRole('region', { name: 'Interpreted scope' })).toContainText('Compare revenue, deal count, and average deal size');
   await expect(trend.locator('.reply-text')).toContainText('Current Period Transactions');
-  expect((await trend.locator('.reply-interpretation').boundingBox()).y).toBeLessThan((await trend.locator('.reply-text').boundingBox()).y);
+  expect((await trend.locator('.trace-scope').boundingBox()).y).toBeLessThan((await trend.locator('.reply-text').boundingBox()).y);
 });
 
 test('a saved sale delivers an unsolicited alert to an empty chat and links to the deal', async ({ page }) => {
@@ -204,6 +206,41 @@ test('the manual form keeps its draft after reload and returns a sales observati
   await form.getByRole('button', { name: 'Save transaction' }).click();
   await expect(page.getByText('I saved the transaction.', { exact: true })).toBeVisible();
   await expect(page.locator('.reply-text').getByText(/average for East deals in USD/)).toBeVisible();
+});
+
+test('the chat shortcut opens a form that saves manually after model assistance fails', { tag: '@ui-regression' }, async ({ page }) => {
+  await open(page, '/chat');
+  const chatRequests = [];
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/chat') chatRequests.push(request);
+  });
+
+  await button(page, 'I’d like to log a new transaction.').click();
+  const form = page.getByRole('form', { name: 'New transaction' });
+  const client = form.getByRole('textbox', { name: 'Client Name' });
+  await expect(client).toBeFocused();
+  expect(chatRequests).toHaveLength(0);
+
+  const composer = page.getByRole('textbox', { name: 'Ask about your sales' });
+  await composer.fill('The buyer is Pine Ledger.');
+  await composer.press('Enter');
+  await expect(page.getByRole('log').getByText(/I couldn’t answer that right now/)).toBeVisible();
+  await expect(form).toHaveCount(1);
+  await expect(client).toHaveValue('');
+  expect(chatRequests).toHaveLength(1);
+
+  await client.fill('Pine Ledger');
+  await form.getByRole('textbox', { name: 'Amount' }).fill('2400.00');
+  await form.locator('select[name=region]').selectOption('East', { force: true });
+  await form.locator('select[name=rep]').selectOption('John Doe', { force: true });
+  await button(page, 'Save transaction').click();
+  await expect(page.getByText('Transaction Saved', { exact: true })).toBeVisible();
+
+  const snapshot = await page.request.get('/api/snapshot').then(response => response.json());
+  expect(snapshot.transactions.filter(row => row.customer === 'Pine Ledger')).toEqual([
+    expect.objectContaining({ amountCents: 240000, currency: 'USD', region: 'East', rep: 'John Doe' }),
+  ]);
+  expect(chatRequests).toHaveLength(1);
 });
 
 test('Julie fills a single transaction draft in chat and shows an observation after save', async ({ page, request }) => {

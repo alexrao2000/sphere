@@ -11,6 +11,7 @@ const app = await createApp({
     }
     if (schemaName === 'file_answer') return { answer: 'Atlas recorded **2,500** in revenue.' };
     if (schemaName === 'conversation_reply' && input.draft) {
+      if (input.query === 'The buyer is Pine Ledger.') throw new Error('The fixture model is unavailable.');
       if (input.query === 'Is that saved yet?') return {
         status: 'draft_answer', message: 'The draft is still open. Select Save transaction to record it.',
       };

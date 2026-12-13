@@ -232,11 +232,15 @@ test('Julie shimmers while waiting and presents a stable elapsed-time disclosure
     waiting.resolve();
   }
   await expect(thinking).toBeHidden();
-  await expect(summary).toHaveText(/^Thought for /);
+  await expect(summary).toHaveText(/^Activity · /);
   await expect(disclosure).not.toHaveAttribute('open');
   await summary.press('Enter');
   await expect(disclosure).toHaveAttribute('open', '');
-  await expect(disclosure.locator('.trace-reason')).toContainText('Sales analysis');
+  await expect(disclosure.getByRole('list', { name: 'Activity steps' }).getByRole('listitem')).toHaveText([
+    'Looked up transactions across all dates and regions.',
+    'Summed the deal amounts.',
+    'Used fixed demo exchange rates for USD equivalents.',
+  ]);
 });
 
 test('navigation keeps the tab geometry when the star moves', async ({ page }) => {
@@ -1312,7 +1316,7 @@ test('Julie shows revenue and recent deals together at phone width', async ({ pa
   await expect(trace).not.toHaveAttribute('open', '');
   expect((await trace.boundingBox()).y).toBeLessThan((await response.locator('.reply-text').boundingBox()).y);
   const timing = trace.locator('summary');
-  await expect(timing).toHaveText(/^Thought for (?:<1|\d+(?:\.\d+)?) (?:ms|s)$/);
+  await expect(timing).toHaveText(/^Activity · (?:<1|\d+(?:\.\d+)?) (?:ms|s)$/);
   await timing.click();
   await expect(trace).toContainText('across all dates and regions');
   await expect(trace).toContainText('Selected the 3 most recent by transaction date');
@@ -1622,10 +1626,10 @@ test('dashboard drops stay inline and Julie’s reply text is selectable', async
   expect(await sentChip.evaluate(aroundChip)).toEqual(['How does ', 'this work?']);
   const sentence = page.locator('.agent-message .reply-text p');
   await expect(sentence).toContainText('5–15 seconds');
-  const summary = page.locator('.decision-trace summary').filter({ hasText: /^Thought for / });
+  const summary = page.locator('.decision-trace summary').filter({ hasText: /^Activity · / });
   await expect(summary.locator('..')).not.toHaveAttribute('open', '');
   await summary.click();
-  await expect(summary.locator('..')).toContainText('Sphere guide');
+  await expect(summary.locator('..')).toContainText('Looked up how this Sphere feature works.');
   await summary.click();
   const from = await sentence.locator('strong').first().boundingBox();
   await drag(page, { x: from.x + 1, y: from.y + from.height / 2 },

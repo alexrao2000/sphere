@@ -47,7 +47,7 @@ type AnswerOptions = {
   replyTo?: string | null; files?: ChatFile[]; readOnly?: boolean; relatedContext?: string;
   draft?: TransactionDraft; restoreResult?: RestoreResult | null; canReadOtherChats?: boolean;
 };
-type AgentTrace = { route: string; reason: string; id?: string; durationMs?: number };
+type AgentTrace = { route: string; reason: string; id?: string; durationMs?: number; steps?: string[] };
 export type AgentReply = Omit<HistoryEntry, 'kind' | 'message' | 'trace' | 'report'> & {
   kind: string; message: string; trace?: AgentTrace; report?: HistoryReport & { dealCount?: number };
   confidence?: string; learned?: LearnedAlias | null; listTransactions?: boolean; dealOrder?: string;
@@ -115,8 +115,8 @@ function finish(turn: Turn, learned?: LearnedAlias | null): AgentReply {
   };
 }
 
-function withTrace<T extends AgentReply>(reply: T, route: string, reason: string) {
-  return { ...reply, trace: { route, reason } };
+function withTrace<T extends AgentReply>(reply: T, route: string, reason: string, steps = reply.trace?.steps) {
+  return { ...reply, trace: { route, reason, ...(steps?.length && { steps }) } };
 }
 
 const calculation: Record<string, string> = {
@@ -126,16 +126,17 @@ const calculation: Record<string, string> = {
   repeat: 'Counted customers with more than one deal in scope.',
 };
 
-function explainReports(reports: NonNullable<AgentReply['report']>[], filters: TransactionFilters, order?: string) {
-  const preview = reports[0].deals;
+function reportActivity(reports: NonNullable<AgentReply['report']>[], filters: TransactionFilters, preview?: AgentReply['transactionPreview'] & { order?: string }) {
+  const deals = preview?.deals;
   const scope = Object.keys(filters).length ? 'matching the filters' : 'across all dates and regions';
-  const selection = preview ? `Looked up ${(reports[0].dealCount ?? 0).toLocaleString('en-US')} deals ${scope}.`
-    : `Queried transactions ${scope}.`;
+  const selection = preview?.total != null ? `Looked up ${preview.total.toLocaleString('en-US')} deals ${scope}.`
+    : `Looked up transactions ${scope}.`;
+  const order = preview?.order;
   return [selection, ...reports.map(report => calculation[report.metric]),
     reports.some(report => report.usdEquivalent) && 'Used fixed demo exchange rates for USD equivalents.',
-    preview?.length && (order === 'largest' || order === 'smallest'
-      ? `Selected the ${preview.length} ${order} deals by ${filters.currency ?? 'USD equivalent'} amount.`
-      : `Selected the ${preview.length} most recent by transaction date.`)].filter(Boolean).join(' ');
+    deals?.length && (order === 'largest' || order === 'smallest'
+      ? `Selected the ${deals.length} ${order} deals by ${filters.currency ?? 'USD equivalent'} amount.`
+      : `Selected the ${deals.length} most recent by transaction date.`)].filter(value => typeof value === 'string');
 }
 
 export function createAgent({ store, model: provider, clock, telemetry = noTelemetry }: {
@@ -201,17 +202,16 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
     } else if (reports.length > 1 && !learned && !remembered) {
       reply.message = Object.keys(turn.filters).length ? 'Here are the results for those filters.' : 'Here are the all-time results.';
     }
-    const explanation = report ? explainReports(reports, turn.filters, preview?.order) : '';
-    const reason = [turn.refined && 'Used the previous query as the starting scope.', explanation,
-      turn.listTransactions && 'The transaction list includes every matching deal.'].filter(Boolean).join(' ');
-    if (learned) return withTrace(reply, 'Saved correction',
-      [`Saved “${learned.alias}” as ${learned.value} for future queries in this browser.`, reason].filter(Boolean).join(' '));
-    if (remembered) {
-      return withTrace(reply, 'Saved correction',
-        [`Used your saved match for “${remembered.alias}”.`, reason].filter(Boolean).join(' '));
-    }
-    return withTrace(reply, report ? 'Sales analysis' : 'Sales catalog', reason ||
-      (Object.keys(turn.filters).length ? 'Applied the filters shown with this reply.' : 'Cleared the chat filters.'));
+    const steps = [
+      learned ? `Saved “${learned.alias}” as ${learned.value} for future queries in this browser.`
+        : remembered && `Used your saved match for “${remembered.alias}”.`,
+      turn.refined && 'Used the previous query as the starting scope.',
+      ...(report || preview ? reportActivity(reports, turn.filters, preview) : []),
+      turn.listTransactions && 'The transaction list includes every matching deal.',
+    ].filter(value => typeof value === 'string');
+    const reason = steps.join(' ') ||
+      (Object.keys(turn.filters).length ? 'Applied the filters shown with this reply.' : 'Cleared the chat filters.');
+    return withTrace(reply, learned || remembered ? 'Saved correction' : report ? 'Sales analysis' : 'Sales catalog', reason, steps);
   }
 
   async function remember(turnScope: string, turn: Turn | null, learned?: LearnedAlias | null, scope?: string) {
@@ -280,7 +280,7 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
       return transactionDraftHelp(draft, pendingLocation);
     }
     if (help && !draftGuide) return withTrace({ kind: 'note', message: help.replaceAll('**', ''), markdown: help },
-      'Sphere guide', 'Answered from Sphere’s built-in feature guide.');
+      'Sphere guide', 'Answered from Sphere’s built-in feature guide.', ['Looked up how this Sphere feature works.']);
     const recent = !replyTo ? await store.replyContext<Recent>(turnScope) : null;
     async function salesOverview() {
       const turn: Turn = { id: randomUUID(), filters: {}, bindings: {}, modelInterpreted: true,

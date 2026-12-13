@@ -83,6 +83,34 @@ test('Julie reopens a saved reply with an inline transaction preview', async ({ 
   await expect(page.locator('#transaction-table').getByRole('row').nth(1)).toContainText(first.customer);
 });
 
+test('History shows a thin scrollbar only while scrolling', { tag: '@ui-regression' }, async ({ page }) => {
+  const threads = Array.from({ length: 40 }, (_, index) => ({
+    id: crypto.randomUUID(), title: `History entry ${index + 1}`, greeting: 'Hello',
+    updatedAt: Date.now() - index, draft: [], latestChoice: null,
+    entries: [{ kind: 'user', message: `Question ${index + 1}` }],
+  }));
+  const seeded = await page.request.post('/api/chat/history', { data: { active: threads[0].id, threads } });
+  expect(seeded.ok()).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto('/chat');
+  const history = page.getByRole('complementary', { name: 'Conversation history' });
+  const tour = page.getByRole('button', { name: 'Dismiss tour', exact: true });
+  if (await tour.isVisible()) await tour.click();
+  await expect(history.getByRole('button', { name: 'Question 1', exact: true })).toBeVisible();
+  const hidden = 'rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)';
+  await expect(history).toHaveCSS('scrollbar-color', hidden);
+  const size = await history.evaluate(node => node.clientWidth);
+  await history.hover();
+  await page.mouse.wheel(0, 250);
+  await expect(history).toHaveAttribute('data-scrolling', '');
+  expect(await history.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  await expect(history).toHaveCSS('scrollbar-width', 'thin');
+  await expect(history).not.toHaveCSS('scrollbar-color', hidden);
+  await expect(history).not.toHaveAttribute('data-scrolling', '');
+  await expect(history).toHaveCSS('scrollbar-color', hidden);
+  expect(await history.evaluate(node => node.clientWidth)).toBe(size);
+});
+
 for (const width of [1320, 390]) {
   test(`the transcript fades a clipped message at the top at ${width}px`, { tag: '@ui-regression' }, async ({ page }) => {
     await page.setViewportSize({ width, height: 750 });

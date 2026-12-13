@@ -1404,7 +1404,7 @@ test('agent evaluation composes fresh sales analyses from bounded queries and ca
   assert.equal(reply.trace.route, 'Sales exploration');
   assert.match(reply.markdown, /\| Acme Works \| USD 400\.00 \| 56\.5% \|/);
   assert.match(reply.markdown, /USD 46\.00\*\* higher than/);
-  assert.match(reply.salesBreakdown, /\| Acme Works \| USD 400\.00 \| USD 200\.00 \|/);
+  assert.match(reply.markdown, /\| Acme Works \| USD 400\.00 \| USD 200\.00 \|/);
   assert.equal(called.length, 1);
   assert.equal(called[0].maxTokens, 1800);
   assert.equal(called[0].timeoutMs, 20_000);
