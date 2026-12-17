@@ -32,6 +32,7 @@ const operations: Record<string, { type?: string; fields: Record<string, string>
     hasContext: 'salesroom.memory.has_context', learned: 'salesroom.memory.learned',
   } },
   'agent.interpret': { type: 'span', fields: { route: 'salesroom.interpret.route' } },
+  'agent.route': { type: 'span', fields: { decision: 'salesroom.route.decision', outcome: 'salesroom.route.outcome' } },
   'agent.validate': { type: 'span', fields: {
     source: 'salesroom.validate.source', outcome: 'salesroom.validate.outcome', filterCount: 'salesroom.validate.filter_count',
   } },

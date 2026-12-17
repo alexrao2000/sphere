@@ -157,7 +157,7 @@ export function openAIAutoModel({
 
 function claudeCliModel(telemetry: Telemetry, spend?: SpendMeter) {
   return traceModel(async ({ schemaName, schema, instructions, input, timeoutMs, maxTokens, chat }, record) => {
-    const useHaiku = Boolean(input.explorationRequested) || schemaName === 'conversation_title';
+    const useHaiku = Boolean(input.explorationRequested) || schemaName === 'conversation_title' || schemaName === 'request_route';
     if (useHaiku) record({ requestedModel: 'haiku', reasoningEffort: 'low' });
     const settle = await spend?.reserve(claudeSpendReservation(instructions, input, maxTokens));
     let stdout;

@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { asksForDiagram } from '../shared/chat-visual.ts';
 import { runExploration, validateExploration, type ExplorationPlan } from './exploration.ts';
 import { remainingExploration, type DisplayedGroups } from './exploration-intent.ts';
 import { boundedChatModel, ModelBudgetError } from './model-budget.ts';
+import { reasonAboutCandidate, type RoutingDecision } from './reasoning-route.ts';
 import { currentChatRequest, modelWithConversation } from './conversation-memory.ts';
 import { ModelSpendLimitError } from './model-spend.ts';
 import { asksToCompareQuotedResult, compareQuotedReply, explainSalesResult, salesEvidence } from './sales-explanation.ts';
@@ -17,7 +19,7 @@ import { answerSalesAnalysis, trendWithFreshness } from './sales-analysis.ts';
 import { runSalesAssessment } from './sales-assessment.ts';
 import { dateFilter } from './sales-dates.ts';
 import { asksForRemainingGroups, queryScope, refineQuery, type ScopedQuery } from './query-scope.ts';
-import { filterLabels, isSalesRequest, localIntent, maskNames, modelIntent, resetPattern, resolveNames, vocabulary, type NameBinding } from './sales-intent.ts';
+import { filterLabels, isSalesRequest, localIntent, maskNames, modelIntent, resetPattern, resolveNames, vocabulary, type NameBinding, type ParsedIntent } from './sales-intent.ts';
 import { asksForHelp, assistantIntroduction, normalizeIntent as normalize, socialReply, stripGreeting } from '../shared/chat-conversation.ts';
 
 import type { TransactionFilters } from '../shared/filters.ts';
@@ -424,11 +426,48 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
     const parsedDateHint = historyDates?.from || historyDates?.until ? historyDates : undefined;
     const quoted = !draft && !replyTo && prior?.id && asksToCompareQuotedResult(message) ? (recent?.turnId === prior.id ? recent : await restoreResult?.(prior.id)) : null;
     const comparesQuotedResult = Boolean(quoted?.answer);
-    const parsed = await telemetry.run('agent.interpret', record => {
-      const result = localIntent(message, lexicon, now, prior, scopeMode, relatedContext);
-      const interpretation = historyRequest || comparesQuotedResult || wantsProcessExplanation || elaboratesReply ? { ...result, needsModel: true,
-        wantsExploration: comparesQuotedResult || result.wantsExploration, issue: undefined,
-        ...(parsedDateHint && { dates: parsedDateHint }) } : result;
+    let routing: RoutingDecision | undefined;
+    let reviewedCandidate: ScopedQuery | undefined;
+    function effectiveCandidate(parsed: ParsedIntent): ScopedQuery {
+      const local: ScopedQuery = { ...parsed, filters: parsed.filters ?? {}, bindings: parsed.bindings ?? {} };
+      const bareValue = !scopeMode && Object.values(local.bindings).some(binding => normalized === binding.alias);
+      const selected = prior && (scopeMode === 'refine' || bareValue) ? refine(local) : local;
+      return { ...selected, analysis: trendWithFreshness(selected.analysis, normalized, recent?.salesObservedAt) };
+    }
+    async function executeCandidate(selection: ScopedQuery, reasoned: boolean): Promise<AgentReply> {
+      if (invalidRange(selection)) return conflictingAmounts();
+      const turn: Turn = { id: randomUUID(), ...selection };
+      const pending = await telemetry.run('agent.validate', record => {
+        const match = Object.values(turn.bindings).find(binding => binding.choices.length > 1);
+        record({ source: 'local', outcome: match ? 'ambiguous' : 'accepted', filterCount: Object.keys(turn.filters).length });
+        return match;
+      });
+      turn.pending = pending?.field;
+      if (pending) turn.prior = prior;
+      await remember(turnScope, turn);
+      const reply: AgentReply = pending ? clarify(turn, pending) : await resolved(turn, undefined, normalized, scopeMode === 'refine' ? prior?.exploration : undefined);
+      if (reply.trace && reasoned) reply.trace.approach = 'Reviewed the proposed operation against your request, then used the validated sales tools.';
+      return reply;
+    }
+    const parsed = await telemetry.run('agent.interpret', async record => {
+      const candidate = localIntent(message, lexicon, now, prior, scopeMode, relatedContext);
+      let interpretation = historyRequest || comparesQuotedResult || wantsProcessExplanation || elaboratesReply ? { ...candidate, needsModel: true,
+        wantsExploration: comparesQuotedResult || candidate.wantsExploration, issue: undefined,
+        ...(parsedDateHint && { dates: parsedDateHint }) } : candidate;
+      if (!interpretation.issue && !interpretation.needsModel) {
+        reviewedCandidate = effectiveCandidate(interpretation);
+        if (!prior && /\bhow many of (?:those|these|them)\b/.test(normalized) && !Object.keys(reviewedCandidate.filters).length) {
+          interpretation = { ...interpretation, issue: 'Which transactions should I count?' };
+        } else if (model && !resetPattern.test(message)) {
+          routing = await reasonAboutCandidate(model, message, reviewedCandidate, prior, telemetry);
+          const ambiguous = Object.values(reviewedCandidate.bindings).some(binding => binding.choices.length > 1);
+          if (routing === 'plan' && !ambiguous) {
+            interpretation = { ...interpretation, needsModel: true,
+              wantsExploration: Boolean(interpretation.exploration || interpretation.wantsExploration),
+              matches: interpretation.matches ?? resolveNames(message, lexicon.groups).matches };
+          }
+        }
+      }
       record({ route: interpretation.issue ? 'limit' : interpretation.needsModel ? 'model' : interpretation.exploration ? 'exploration' : interpretation.analysis?.kind ?? 'transactions' });
       return interpretation;
     });
@@ -447,7 +486,7 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
       const asksForInvestigation = /\b(?:investigate|look into|recommend(?:ation)?|what (?:should|would) (?:i|we|you) check)\b/.test(normalized);
       const newSalesScope = parsed.matches?.length || parsed.analysis || parsed.metrics?.length ||
         Object.keys(parsed.dates ?? {}).length || Object.keys(parsed.amount ?? {}).length;
-      let salesIntent = comparesQuotedResult || plannedSalesQuery || parsed.wantsVisual || newSalesScope || isSalesRequest(normalized) ||
+      let salesIntent = comparesQuotedResult || plannedSalesQuery || parsed.wantsVisual || (routing === 'plan' && reviewedCandidate?.exploration) || newSalesScope || isSalesRequest(normalized) ||
         relatedContext || (prior && scopeMode === 'refine');
       let diagramContext: Recent | null | undefined;
       if (!replyTo && (model || wantsDiagram) && !draft && !comparesQuotedResult &&
@@ -495,6 +534,14 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
             return resolved(turn);
           }
           if (intent?.kind === 'explore') {
+            const candidate = reviewedCandidate?.exploration;
+            if (routing === 'plan' && candidate && reviewedCandidate &&
+                isDeepStrictEqual(candidate.queries, intent.exploration.queries) &&
+                isDeepStrictEqual(candidate.calculations, intent.exploration.calculations) &&
+                candidate.currency === intent.exploration.currency &&
+                isDeepStrictEqual(candidate.visual ?? null, intent.exploration.visual ?? null)) {
+              return executeCandidate(reviewedCandidate, true);
+            }
             const explain = comparesQuotedResult || asksForInvestigation;
             const exploration = explain ? { ...intent.exploration, summarize: true } : intent.exploration;
             const turn = { id: randomUUID(), exploration, modelInterpreted: true, filters: {}, bindings: {} };
@@ -512,6 +559,13 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
             const combined = prior && (scopeMode ?? intent.scope) === 'refine' ? refine(proposal) : proposal;
             if (invalidRange(combined)) return conflictingAmounts();
             const { filters } = combined;
+            const selected = reviewedCandidate;
+            if (routing === 'plan' && selected && !selected.exploration &&
+                Object.keys(filters).length === Object.keys(selected.filters).length &&
+                Object.entries(filters).every(([field, value]) => selected.filters[field as keyof TransactionFilters] === value) &&
+                JSON.stringify(analysis ?? null) === JSON.stringify(selected.analysis ?? null)) {
+              return executeCandidate(selected, true);
+            }
             const turn = {
               id: randomUUID(), ...combined, confirm: intent.kind === 'confirm', prior,
             };
@@ -534,24 +588,7 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
       return incompleteAnalysis('model_unavailable');
     }
 
-    const local: ScopedQuery = { ...parsed, filters: parsed.filters ?? {}, bindings: parsed.bindings ?? {} };
-    const bareValue = !scopeMode && Object.values(local.bindings).some(binding => normalized === binding.alias);
-    const selection = prior && (scopeMode === 'refine' || bareValue) ? refine(local) : local;
-    if (!prior && /\bhow many of (?:those|these|them)\b/.test(normalized) && !Object.keys(selection.filters).length) {
-      return error('Which transactions should I count?');
-    }
-    if (invalidRange(selection)) return conflictingAmounts();
-    const analysis = trendWithFreshness(selection.analysis, normalized, recent?.salesObservedAt);
-    const turn: Turn = { id: randomUUID(), ...selection, analysis };
-    const pending = await telemetry.run('agent.validate', record => {
-      const match = Object.values(turn.bindings).find(binding => binding.choices.length > 1);
-      record({ source: 'local', outcome: match ? 'ambiguous' : 'accepted', filterCount: Object.keys(turn.filters).length });
-      return match;
-    });
-    turn.pending = pending?.field;
-    if (pending) turn.prior = prior;
-    await remember(turnScope, turn);
-    return pending ? clarify(turn, pending) : resolved(turn, undefined, normalized, scopeMode === 'refine' ? prior?.exploration : undefined);
+    return executeCandidate(reviewedCandidate ?? effectiveCandidate(parsed), routing === 'deterministic');
   }
 
   return {
@@ -571,6 +608,7 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
         });
         const previous = reply[salesEvidence] || reply.relatedObservation ? await store.replyContext<Recent>(turnScope) : null;
         if (model && reply[salesEvidence]) reply = await explainSalesResult(model, message, reply, previous, telemetry);
+        if (reply[salesEvidence] && !reply[salesObservedAt]) reply[salesObservedAt] = clock().toISOString();
         const observation = reply.relatedObservation;
         if (observation && (observation === previous?.salesObservation ||
             /\b(?:just (?:give (?:me|us) )?the (?:number|figure|answer)|no (?:extras|commentary|additional context))\b/i.test(message))) {

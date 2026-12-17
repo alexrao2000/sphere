@@ -49,6 +49,12 @@ export async function openStore(filename) {
   return createStore(await fixtureDatabase(filename));
 }
 
-export async function createApp({ filename, ...options } = {}) {
-  return serveSphere({ ...options, database: await fixtureDatabase(filename) });
+const fixtureRouting = () => ({ route: 'deterministic' });
+
+export async function createApp({ filename, routingModel = fixtureRouting, ...options } = {}) {
+  const provider = options.model;
+  const model = provider && routingModel ? request => request.schemaName === 'request_route'
+    ? routingModel(request) : provider(request) : provider;
+  return serveSphere({ ...options, model, modelCallsPerMinute: options.modelCallsPerMinute ??
+    (routingModel === fixtureRouting ? 500 : undefined), database: await fixtureDatabase(filename) });
 }

@@ -310,6 +310,40 @@ test('tRPC loads the sales catalog and shares validation, retries, and records w
   assert.deepEqual(after.transactions.find(row => row.id === request.id), created.transaction);
 });
 
+test('agent evaluation reasons over a deterministic operation and can choose planning instead', async t => {
+  const routes = [], planning = [];
+  const app = await start(t, {
+    routingModel: async request => {
+      routes.push(request.input);
+      if (request.input.query === 'Show me West deals.') return { route: 'deterministic' };
+      if (request.input.query === 'Show West transactions.') return { route: 'plan' };
+      throw new Error('Routing unavailable');
+    },
+    model: async request => {
+      if (request.schemaName === 'sales_scenario') return scenario;
+      planning.push(request.schemaName);
+      return { action: 'filter', scope: 'new', region: 'West' };
+    },
+  });
+  const deterministic = await app.ask(randomUUID(), 'Show me West deals.');
+  assert.equal(deterministic.kind, 'apply');
+  assert.deepEqual(deterministic.filters, { region: 'West' });
+  assert.match(deterministic.trace.approach, /validated sales tools/);
+  assert.equal(routes[0].candidate.filters.region, 'West');
+  assert.deepEqual(planning, []);
+
+  const equivalent = await app.ask(randomUUID(), 'Show West transactions.');
+  assert.equal(equivalent.kind, 'apply');
+  assert.deepEqual(equivalent.filters, { region: 'West' });
+  assert.deepEqual(planning, ['sales_filters']);
+
+  const fallback = await app.ask(randomUUID(), 'Show East deals.');
+  assert.equal(fallback.kind, 'apply');
+  assert.deepEqual(fallback.filters, { region: 'East' });
+  assert.equal(routes.length, 3);
+  assert.deepEqual(planning, ['sales_filters']);
+});
+
 test('large transaction amounts use the same cents limit for saves and queries', async t => {
   const app = await start(t);
   const rpc = createTRPCClient({ links: [httpLink({ url: app.url + '/api/trpc' })] });
@@ -1064,7 +1098,7 @@ test('a normally priced chat runs and Auto cannot start a fallback past the spen
 
   const db = await fixtureDatabase(filename);
   try {
-    assert.deepEqual((await db.query('SELECT micros FROM model_spend ORDER BY id')).rows.map(row => row.micros), [132, 850]);
+    assert.deepEqual((await db.query('SELECT micros FROM model_spend ORDER BY id')).rows.map(row => row.micros), [132, 850, 850]);
   } finally {
     await db.close();
   }

@@ -30,7 +30,7 @@ Julie accepts ordinary phrasing and follow-ups. Confidence and proposed filters 
 
 | Confidence | What Julie does |
 | --- | --- |
-| High | Runs clear lookups and standard analyses using known names, saved corrections, or local rules. |
+| High | Runs validated deterministic lookups and standard analyses using known names, saved corrections, and reasoning-selected operations. |
 | Medium | Runs validated read-only analyses. A model-proposed dashboard filter waits for **Apply**. |
 | Low | Asks for the detail that would change the result and keeps the current table filters while waiting. |
 
@@ -56,14 +56,14 @@ Use `make run` to build and start without file watching. Run `make help` for the
 
 - **Frontend.** React and TypeScript render the dashboard, charts, transaction table, and chat. The globe uses WebGL. The browser applies the same sales filters as the server.
 - **Backend.** A TypeScript Node.js service serves the app, streams chat and dashboard events, and uses tRPC for the form catalog. PostgreSQL stores sales, insights, chats, drafts, and learned corrections. A transaction ID makes a retry safe, and qualifying alerts commit with the sale.
-- **Agent.** Local rules handle clear requests. A configured model interprets less direct wording and proposes bounded plans. The server validates fields and calculates figures from recorded sales. A transaction write requires user approval.
+- **Agent.** A configured model checks grounded candidate operations before execution and selects further planning when the candidate misses part of the request. The local operation remains available when routing is unavailable. The server validates fields and calculates figures from recorded sales. A transaction write requires user approval.
 - **Trade-off.** One server and full snapshots make reconnects simple at demo scale. A larger deployment would benefit from incremental updates and authorization for each account.
 
 Run `make check` to check types, build the browser bundle, and run the Node suite. For focused browser checks, run `make browser-install` once, then `make test-ui`. GitHub runs the type, build, and Node check automatically. The Playwright workflow is manual. [Repository specification](docs/README.md)
 
 ## Agent Evaluation
 
-We run the same requests and sample data through two setups. **Julie** uses Sphere’s planner, conversation history, memory, and approval checks. **Direct Luna** chooses from comparable tools through native function calling. Both use GPT-6 Luna at medium effort for each model call in this benchmark. In the app, Julie can answer some turns locally and the default Auto provider can vary effort or use a fallback.
+We run the same requests and sample data through two setups. **Julie** uses Sphere’s planner, conversation history, memory, and approval checks. **Direct Luna** chooses from comparable tools through native function calling. Both use GPT-6 Luna at medium effort for each model call in this benchmark. The published latency and cost figures were measured before reasoning-led candidate routing was introduced; rerun the paired suite to measure the current architecture. The default Auto provider can vary effort or use a fallback.
 
 | Cases | Total | Julie Passed | Direct Luna Passed |
 | --- | ---: | ---: | ---: |

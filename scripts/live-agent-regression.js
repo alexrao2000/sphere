@@ -25,10 +25,11 @@ if (provider === 'openai' && !process.env.OPENAI_API_KEY && !process.env.OPENAI_
 }
 
 async function runLive() {
-  let calls = 0;
+  let calls = 0, routingCalls = 0;
   const providerModel = configuredModel();
   const options = {
     clock: () => new Date('2026-12-10T18:00:00Z'),
+    routingModel: request => { routingCalls += 1; return providerModel(request); },
     model: request => {
       if (request.schemaName === 'sales_scenario') return scenario;
       calls += 1;
@@ -89,7 +90,7 @@ async function runLive() {
         return response.json();
       };
       const started = performance.now();
-      const priorCalls = calls;
+      const priorCalls = calls, priorRoutingCalls = routingCalls;
       let passed = false;
       let detail = {};
       try {
@@ -105,7 +106,7 @@ async function runLive() {
       }
       const result = { name: check.name, passed, durationMs: Math.round(performance.now() - started) };
       results.push(result);
-      console.log(JSON.stringify({ ...result, provider, modelCalls: calls - priorCalls, ...detail }));
+      console.log(JSON.stringify({ ...result, provider, modelCalls: calls - priorCalls + routingCalls - priorRoutingCalls, routingCalls: routingCalls - priorRoutingCalls, planningCalls: calls - priorCalls, ...detail }));
       await app.close();
       app = null;
     }

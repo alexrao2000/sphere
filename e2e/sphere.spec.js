@@ -1418,6 +1418,7 @@ test('inline transaction links keep their own filters after later replies and in
   await expect(heading).toBeFocused();
   await expect(page.locator('#table-summary')).toHaveText(`${india.length} matching transactions`);
   await expect(page.locator('#active-filters')).toContainText('Country · India');
+  await page.getByRole('combobox', { name: 'Rows per page' }).selectOption('7');
   await button(page, 'Next page').click();
   await expect(page.locator('#page-count')).toContainText(`8–${Math.min(14, india.length)} of ${india.length}`);
 
