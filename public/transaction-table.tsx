@@ -7,11 +7,13 @@ import { bindContextSource } from './context-drag.ts';
 import { describeFilters, getStored, icon, localDateTime, money, putStored } from './ui.ts';
 
 const pageSizes = [7, 25, 50, 100];
+const defaultPageSize = 25;
 const rowBatch = 20;
 const integer = new Intl.NumberFormat('en-US');
 const textOrder = new Intl.Collator('en-US', { numeric: true, sensitivity: 'base' });
 const sortStorageKey = 'salesroom.transactionSort';
-const pageSizeKey = 'salesroom.transactionPageSize';
+const pageSizeKey = 'salesroom.transactionPageSize.v2';
+const legacyPageSizeKey = 'salesroom.transactionPageSize';
 const columns = {
   date: { label: 'Date & time', ascending: 'Oldest first', descending: 'Newest first' },
   customer: { label: 'Client Name', ascending: 'Client name A–Z', descending: 'Client name Z–A' },
@@ -84,8 +86,9 @@ function TransactionRow({ row, index, onAsk }: { row: Transaction; index: number
 function TransactionTable({ rows, filters, filteredByJulie, chatReturn, onFilter, onAsk, onReady, onReturnToChat }: View & Actions) {
   const [sort, setSort] = useState(storedSort);
   const [pageSize, setPageSize] = useState(() => {
-    const size = getStored(localStorage, pageSizeKey, pageSizes[0]);
-    return pageSizes.includes(size) ? size : pageSizes[0];
+    const legacy = getStored<number>(localStorage, legacyPageSizeKey, defaultPageSize);
+    const size = getStored<number>(localStorage, pageSizeKey, legacy === 7 ? defaultPageSize : legacy);
+    return pageSizes.includes(size) ? size : defaultPageSize;
   });
   const [page, setPage] = useState(0);
   const [visibleRows, setVisibleRows] = useState(rowBatch);

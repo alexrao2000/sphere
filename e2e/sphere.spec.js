@@ -1009,6 +1009,10 @@ test('Transactions page size stays independent of panel height and renders long 
   const rows = viewport.locator('tbody tr[data-sale-index]');
   const filler = viewport.locator('.table-empty-rows');
   const range = page.locator('#page-count');
+  const pageSize = page.getByRole('combobox', { name: 'Rows per page' });
+  await expect(pageSize).toHaveValue('25');
+  await expect(range).toContainText(/^1–25 of /);
+  await pageSize.selectOption('7');
   await expect(rows).toHaveCount(7);
   const resize = button(page, 'Resize Transactions');
   for (let step = 0; step < 3; step++) await resize.press('ArrowDown');
@@ -1016,7 +1020,6 @@ test('Transactions page size stays independent of panel height and renders long 
   await expect(filler).toHaveCSS('background-image', /repeating-linear-gradient/);
   await expect.poll(async () => (await filler.boundingBox())?.height ?? 0).toBeGreaterThan(0);
   await expect.poll(() => viewport.evaluate(node => node.scrollHeight - node.clientHeight)).toBe(0);
-  const pageSize = page.getByRole('combobox', { name: 'Rows per page' });
   await pageSize.selectOption('50');
   await expect(range).toContainText(/^1–50 of /);
   await expect(rows).toHaveCount(20);
@@ -1045,6 +1048,7 @@ test('Transactions sort across filtered pages and expose their order separately 
   const snapshot = await page.request.get('/api/snapshot').then(response => response.json());
   const panel = page.getByRole('region', { name: 'Transactions', exact: true });
   const rows = panel.locator('tbody tr[data-sale-index]');
+  await panel.getByRole('combobox', { name: 'Rows per page' }).selectOption('7');
   const dates = 'Date & time';
   const heading = name => panel.getByRole('columnheader', { name, exact: true });
   const sortBy = name => heading(name).getByRole('button', { name, exact: true });
@@ -2068,7 +2072,7 @@ test('resizing dashboard panels preserves shared columns and the docked chart ro
   await button(page, 'Resize Transactions').press('ArrowDown');
   await button(page, 'Resize Transactions').press('ArrowDown');
   near((await tableViewport.boundingBox()).height, tableHeight + 72);
-  await expect(table.locator('tbody tr')).toHaveCount(7);
+  await expect(table.locator('tbody tr[data-sale-index]')).toHaveCount(20);
 
   await button(page, 'Open Julie').click();
   await button(page, 'Show chat beside dashboard').click();
