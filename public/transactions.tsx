@@ -1,6 +1,6 @@
 import { createTRPCClient, httpLink, routerType } from '@trpc/client';
 import type { inferRouterInputs } from '@trpc/server';
-import type { Transaction } from '../shared/money.ts';
+import { transactionAmountError, transactionAmountLength, transactionAmountPattern, type Transaction } from '../shared/money.ts';
 import type { TransactionObservation } from '../server/sales.ts';
 import type { TransactionRouter } from '../server/transaction-rpc.ts';
 import { useId } from 'react';
@@ -97,7 +97,7 @@ function TransactionForm({ values }: { values: Partial<SaleFields> }) {
       </label>
       <label className="form-field">
         <span data-chat-topic={formTopic}>Amount</span>
-        <input className="ds-field" name="amount" required inputMode="decimal" maxLength={11} placeholder="0.00" defaultValue={values.amount} />
+        <input className="ds-field" name="amount" required inputMode="decimal" maxLength={transactionAmountLength} pattern={transactionAmountPattern} title={transactionAmountError} placeholder="0.00" defaultValue={values.amount} />
       </label>
       {transactionSelects.map(({ name, label }) => {
         const optional = name === 'country';

@@ -2,12 +2,11 @@ import { initTRPC, TRPCError } from '@trpc/server';
 import { createHTTPHandler } from '@trpc/server/adapters/standalone';
 import { z } from 'zod';
 import { marketByName } from '../shared/markets.ts';
-import type { Transaction } from '../shared/money.ts';
+import { transactionAmountError, type Transaction } from '../shared/money.ts';
 import { RequestError } from './request-error.ts';
 import { currencies, customerName, parseCents, rates, regions, type TransactionObservation } from './sales.ts';
 
 const customerError = 'Enter a customer name of 1–80 characters.';
-const amountError = 'Enter an amount from 0.01 to 10,000,000 with up to two decimal places.';
 const currencyError = 'Choose a supported currency.';
 const regionError = 'Choose a region.';
 const countryError = 'Choose a supported country.';
@@ -15,7 +14,7 @@ const countryError = 'Choose a supported country.';
 export const saleInput = z.object({
   id: z.uuidv4({ error: 'A valid transaction ID is required.' }),
   customer: z.string({ error: customerError }).transform(customerName).pipe(z.string({ error: customerError })),
-  amount: z.string({ error: amountError }).transform(parseCents).pipe(z.number({ error: amountError })),
+  amount: z.string({ error: transactionAmountError }).transform(parseCents).pipe(z.number({ error: transactionAmountError })),
   currency: z.string({ error: currencyError }).pipe(z.enum(currencies, { error: currencyError })),
   region: z.string({ error: regionError }).pipe(z.enum(regions, { error: regionError })),
   rep: z.string({ error: 'Choose a sales representative.' }),

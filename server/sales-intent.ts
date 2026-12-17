@@ -1,4 +1,5 @@
 import { currencies, regions } from './sales.ts';
+import { maxSalesFilterCents } from '../shared/money.ts';
 import { isIsoDay, isoDay } from '../shared/dates.ts';
 import { markets } from '../shared/markets.ts';
 import { continents } from '../shared/geography.ts';
@@ -169,7 +170,7 @@ function amountFilter(message: string): Amount | null {
     if (startWord.toLowerCase() === 'from' && separator.toLowerCase() === 'and') continue;
     const min = centsFor(lower, lowerScale);
     const max = centsFor(upper, upperScale);
-    if (!Number.isSafeInteger(max) || !Number.isSafeInteger(min) || min > max || max > 1_000_000_001) return null;
+    if (!Number.isSafeInteger(max) || !Number.isSafeInteger(min) || min > max || max > maxSalesFilterCents) return null;
     result.minCents = Math.max(result.minCents ?? 0, min);
     result.maxCents = Math.min(result.maxCents ?? Infinity, max);
   }
@@ -180,7 +181,7 @@ function amountFilter(message: string): Amount | null {
     const countedDeals = /^\s+(?:closed\s+)?(?:closes?|deals?|sales?|transactions?)\b/i.test(suffix);
     if (countedDeals && !scale && !/[$€£]|\b(?:usd|eur|gbp|cad)\b/i.test(bound)) continue;
     const cents = centsFor(value, scale);
-    if (!Number.isSafeInteger(cents) || cents > 1_000_000_001) return null;
+    if (!Number.isSafeInteger(cents) || cents > maxSalesFilterCents) return null;
     if (/more than|greater than|over|above|at least/i.test(operator) && !/^no /i.test(operator)) {
       const inclusive = /^at least$/i.test(operator);
       result.minCents = Math.max(result.minCents ?? 0, inclusive ? cents : cents + 1);
@@ -491,7 +492,7 @@ function validateModelPlan(
     const value = answer[key];
     if (value == null) continue;
     if (key === 'minCents' || key === 'maxCents') {
-      if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 1_000_000_001) return null;
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > maxSalesFilterCents) return null;
       filters[key] = value;
     } else {
       if (typeof value !== 'string') return null;

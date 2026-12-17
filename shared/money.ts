@@ -1,6 +1,13 @@
 export const rates = { USD: 1, EUR: 1.08, GBP: 1.27, CAD: 0.74 };
 export type Currency = keyof typeof rates;
 
+export const transactionAmountWholeDigits = 11;
+export const transactionAmountLength = transactionAmountWholeDigits + 3;
+export const transactionAmountPattern = `(?=.*[1-9])\\d{1,${transactionAmountWholeDigits}}(?:\\.\\d{1,2})?`;
+export const maxTransactionAmountCents = 10 ** (transactionAmountWholeDigits + 2) - 1;
+export const maxSalesFilterCents = Math.round(maxTransactionAmountCents * Math.max(...Object.values(rates))) + 1;
+export const transactionAmountError = `Enter an amount from 0.01 to ${(maxTransactionAmountCents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} with up to two decimal places.`;
+
 export interface Transaction {
   id: string;
   customer: string;

@@ -60,7 +60,7 @@ The SQLite import command reads the existing tables from a read-only source usin
 
 ## Sale writes and alerts
 
-A sale input supplies v4 UUID `id`, `customer`, decimal string `amount`, `currency`, `region`, `rep`, and optional `country`. Trim the customer, require 1–80 characters, reject control characters, and accept 0.01–10,000,000 with at most two decimal places. Require a known rep, region and currency. A country, when provided and nonempty, must be in the catalog. Stamp the server's time. Every entry point uses this validation and write service.
+A sale input supplies v4 UUID `id`, `customer`, decimal string `amount`, `currency`, `region`, `rep`, and optional `country`. Trim the customer, require 1–80 characters, reject control characters, and accept 0.01–99,999,999,999.99 with at most two decimal places. Require a known rep, region and currency. A country, when provided and nonempty, must be in the catalog. Stamp the server's time. Every entry point uses this validation and write service.
 
 An identical retry returns the original transaction with `duplicate: true` and emits no snapshot or new insight. A reused ID with any different sale field is a conflict. Concurrent requests for the same ID have the same outcome rules. Chat writes append a creation event in the same commit and return an observation to the submitting conversation.
 

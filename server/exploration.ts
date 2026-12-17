@@ -1,6 +1,6 @@
 import { matchesTransaction, transactionViewUrl, type TransactionFilters } from '../shared/filters.ts';
 import { countryFor, continentFor } from '../shared/markets.ts';
-import { rates, usdCents, type Currency, type Transaction } from '../shared/money.ts';
+import { maxSalesFilterCents, rates, usdCents, type Currency, type Transaction } from '../shared/money.ts';
 import { isIsoDay, isoDay, utcWeekStart } from '../shared/dates.ts';
 import { salesDisplayedGroups, salesEvidence, salesExecutionIssues, salesExploration, salesOpening } from './sales-explanation.ts';
 import { relatedSalesObservation } from './sales-observation.ts';
@@ -80,7 +80,6 @@ const queryLimit = 4;
 const calculationLimit = 4;
 const groupLimit = 10;
 const rowLimit = 10_000;
-const maxAmount = 1_000_000_001;
 const epoch = '0000-01-01T00:00:00.000Z';
 
 const object = <T extends Record<string, unknown>>(properties: T) => ({ type: 'object', additionalProperties: false, properties, required: Object.keys(properties) });
@@ -172,8 +171,8 @@ function validQuery(query: ExplorationQuery, catalog: ExplorationCatalog, curren
   const termKeys = query.terms.map(term => `${term.field}:${term.operator}`);
   return new Set(termKeys).size === termKeys.length &&
     validDate(query.from) && validDate(query.until) && (!query.from || !query.until || query.from < query.until) &&
-    validBound(query.minCents, maxAmount) && validBound(query.maxCents, maxAmount) &&
-    (query.minCents ?? 0) <= (query.maxCents ?? maxAmount) &&
+    validBound(query.minCents, maxSalesFilterCents) && validBound(query.maxCents, maxSalesFilterCents) &&
+    (query.minCents ?? 0) <= (query.maxCents ?? maxSalesFilterCents) &&
     listOf(query.groupBy, 0, 2, dimensions) && listOf(query.metrics, 1, 4, metrics) &&
     validBound(query.minDeals, rowLimit) && (query.minDealsBy == null || (query.minDealsBy === 'region' && (query.minDeals ?? 0) > 0)) &&
     (query.sortBy === null || query.metrics.includes(query.sortBy)) && typeof query.ascending === 'boolean' && typeof query.showDeals === 'boolean' &&

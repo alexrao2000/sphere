@@ -310,6 +310,27 @@ test('tRPC loads the sales catalog and shares validation, retries, and records w
   assert.deepEqual(after.transactions.find(row => row.id === request.id), created.transaction);
 });
 
+test('large transaction amounts use the same cents limit for saves and queries', async t => {
+  const app = await start(t);
+  const rpc = createTRPCClient({ links: [httpLink({ url: app.url + '/api/trpc' })] });
+  const amount = '10000000001.05';
+  const rest = await app.post('/api/transactions', sale({ amount }));
+  assert.equal(rest.status, 201);
+  assert.equal(rest.body.transaction.amountCents, 1_000_000_000_105);
+
+  const upper = await rpc.transactions.create.mutate(sale({ amount: '99999999999.99' }));
+  assert.equal(upper.transaction.amountCents, 9_999_999_999_999);
+  assert.equal((await app.post('/api/transactions', sale({ amount: '100000000000' }))).status, 400);
+  await assert.rejects(rpc.transactions.create.mutate(sale({ amount: '0.00' })),
+    error => error.data?.code === 'BAD_REQUEST');
+
+  const reply = await app.ask(randomUUID(), 'Deals over $10,000,000,000');
+  assert.equal(reply.kind, 'apply');
+  assert.equal(reply.filters.minCents, 1_000_000_000_001);
+  const matching = (await app.get('/api/snapshot')).transactions.filter(row => matchesTransaction(row, reply.filters));
+  assert.equal(matching.length, 2);
+});
+
 test('a committed sale reaches two existing subscribers with analytics and one drift insight', async t => {
   const app = await start(t);
   const streams = await Promise.all([readSnapshots(app.url), readSnapshots(app.url)]);

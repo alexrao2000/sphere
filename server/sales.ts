@@ -1,4 +1,4 @@
-import { rates, salesMetrics, usdCents, type Currency, type Transaction } from '../shared/money.ts';
+import { maxTransactionAmountCents, rates, salesMetrics, transactionAmountPattern, usdCents, type Currency, type Transaction } from '../shared/money.ts';
 import { isoDay, utcWeekStart, weekMs } from '../shared/dates.ts';
 
 export { rates, usdCents };
@@ -13,11 +13,13 @@ export function customerName(input: unknown): string | null {
   return name && name.length <= 80 && !/[\u0000-\u001f\u007f]/.test(name) ? name : null;
 }
 
+const transactionAmountRegex = new RegExp(`^${transactionAmountPattern}$`);
+
 export function parseCents(value: unknown): number | null {
-  if (typeof value !== 'string' || !/^\d{1,8}(\.\d{1,2})?$/.test(value)) return null;
+  if (typeof value !== 'string' || !transactionAmountRegex.test(value)) return null;
   const [whole, fractional = ''] = value.split('.');
   const cents = Number(whole) * 100 + Number(fractional.padEnd(2, '0'));
-  return cents > 0 && cents <= 1_000_000_000 ? cents : null;
+  return cents > 0 && cents <= maxTransactionAmountCents ? cents : null;
 }
 
 export function summarize(transactions: readonly Transaction[], now: Date) {
