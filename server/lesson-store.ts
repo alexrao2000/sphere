@@ -30,6 +30,8 @@ export function createLessonStore(prepare: PrepareStatement, atomic: AtomicWrite
   const topics = prepare<Topic>(`SELECT split_part(substring(topic from $4::integer), '/', 1) AS topic, count(*)::bigint AS count
     FROM memory_lessons WHERE ${visible} AND ($3 = '' OR topic LIKE $3 || '/%')
     GROUP BY 1 ORDER BY count DESC, topic LIMIT $5`);
+  const index = prepare<Topic>(`SELECT topic, count(*)::bigint AS count FROM memory_lessons WHERE ${visible}
+    GROUP BY topic ORDER BY max(updated_at) DESC, topic LIMIT 48`);
   const search = prepare<Lesson>(`SELECT ${columns} FROM memory_lessons WHERE ${visible}
     AND ($3 = '' OR topic = $3 OR topic LIKE $3 || '/%')
     AND ($4 = '' OR to_tsvector('english', topic || ' ' || content) @@ websearch_to_tsquery('english', $4))
@@ -70,6 +72,7 @@ export function createLessonStore(prepare: PrepareStatement, atomic: AtomicWrite
       return [...new Map(rows.map(row => [`${row.field}:${row.alias}`, row])).values()];
     },
     topics: (scope: string, conversation: string, prefix = '') => topics.all(scope, conversation, prefix, prefix ? prefix.length + 2 : 1, 24),
+    index: (scope: string, conversation: string) => index.all(scope, conversation),
     search: (scope: string, conversation: string, query: string, prefix = '', limit = 12) => search.all(scope, conversation, prefix, query, limit),
     list: (scope: string, conversation: string, limit = 24) => listing.all(scope, conversation, limit),
     count: async (scope: string, conversation: string) => (await count.get(scope, conversation))?.count ?? 0,

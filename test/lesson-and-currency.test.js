@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { openStore } from '../test-support/database.js';
 import { createAgent } from '../server/agent.ts';
+import { createLessonSession } from '../server/lesson-memory.ts';
 import { createExchangeRates } from '../server/exchange-rates.ts';
 import { recordConversion, usdCents } from '../shared/money.ts';
 import { makeExploration } from '../server/exploration.ts';
@@ -88,6 +89,28 @@ test('lesson visibility and revisions protect conversation-local memory and conf
   assert.equal((await store.aliases('owner'))[0].value, 'John Smith');
   await store.memory.forget('owner', 'private', corrected);
   assert.deepEqual(await store.aliases('owner'), []);
+});
+
+test('memory review can select a topic-relevant preference when the request uses different words', async t => {
+  const store = await openStore(':memory:');
+  t.after(() => store.close());
+  const lesson = await store.memory.save('owner', { topic: 'presentation/trend-format', kind: 'preference',
+    content: 'Use line charts for sales trends.', evidence: 'Use line charts', conversation: '', sourceConversation: 'first' }, 100);
+  const query = 'Show revenue week by week.';
+  assert.deepEqual(await store.memory.search('owner', 'fresh', 'revenue OR week'), []);
+  let selected;
+  const review = createLessonSession(store.memory, request => {
+    if (request.schemaName === 'memory_review') {
+      assert.deepEqual(request.input.indexedTopics, [{ topic: 'presentation/trend-format', count: 1 }]);
+      assert.ok(request.input.candidates.some(candidate => candidate.id === lesson.id));
+      return { ...baseReview, selected: [{ id: lesson.id, use: 'interpretation' }] };
+    }
+    selected = request.input.memoryLessons;
+    return {};
+  }, 'owner', 'fresh', clock);
+  assert.equal((await review.review(query, {}, null, false)).interpret, true);
+  await review.model({ schemaName: 'sales_filters', schema: {}, instructions: '', input: { query } });
+  assert.equal(selected[0].content, lesson.content);
 });
 
 test('reference rates are fetched once per day in a batch, cached, and preserved when a sale is edited or undone', async t => {
