@@ -145,7 +145,7 @@ export async function runSalesAssessment(store: Pick<ReturnType<typeof openStore
   ];
   const dimensions = Object.entries(filters).filter(([field]) => field !== 'currency').map(([, value]) => escaped(value));
   const scope = `Two adjacent ${days}-day windows ending ${dateTime.format(now)} UTC. ` +
-    (filters.currency ? `Amounts use recorded ${filters.currency}.` : 'Amounts use fixed USD-equivalent rates.') +
+    (filters.currency ? `Amounts use recorded ${filters.currency}.` : 'Amounts use recorded USD equivalents.') +
     (dimensions.length ? ` Includes ${dimensions.join(', ')}.` : '');
   const investigations = [
     groups.length ? 'Review the transactions behind the biggest contributors to see whether their gains came from repeat business or a cluster of larger closes.' :

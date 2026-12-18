@@ -239,7 +239,7 @@ test('Julie shimmers while waiting and presents a stable elapsed-time disclosure
   await expect(disclosure.getByRole('list', { name: 'Activity steps' }).getByRole('listitem')).toHaveText([
     'Looked up transactions across all dates and regions.',
     'Summed the deal amounts.',
-    'Used fixed demo exchange rates for USD equivalents.',
+    'Used the USD values recorded with each sale.',
   ]);
 });
 

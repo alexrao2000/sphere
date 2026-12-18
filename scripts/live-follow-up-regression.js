@@ -24,7 +24,7 @@ async function runCase({ name, run }) {
   const turns = [];
   const modelCalls = [];
   try {
-    app = await createApp({ filename, clock: () => new Date(followUpNow), routingModel: null, model: async request => {
+    app = await createApp({ filename, clock: () => new Date(followUpNow), routingModel: null, memoryModel: null, model: async request => {
       const result = await provider(request);
       modelCalls.push({ stage: request.schemaName, action: result.action ?? result.status ?? null,
         ...(process.env.SPHERE_DEBUG_EVAL === '1' && { query: request.input.query ?? request.input.question, result }) });

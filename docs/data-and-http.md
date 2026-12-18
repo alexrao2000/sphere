@@ -2,7 +2,7 @@
 
 ## Sales and geography
 
-A transaction is `{ id, customer, amountCents, currency, region, rep, date, country? }`. Persist amounts as positive integer minor units. Dates are ISO UTC instants. Country can be null. Regions are West, East, Central, International. Rates to USD are USD 1, EUR 1.08, GBP 1.27, CAD 0.74. Round each converted row to a cent before aggregating. Display the original amount and currency on deal rows. For a single recorded-currency report use native amounts by default. For mixed currencies use USD equivalents and label that treatment. Dashboard chart display currency is independent of the filter on recorded currency.
+A recorded transaction is `{ id, customer, amountCents, currency, usdAmountCents, conversionRate, conversionTimestamp, conversionSource, region, rep, date, country? }`. `amountCents` and `currency` retain the original value and denomination. `conversionRate` is USD per original currency unit; `conversionTimestamp` is the observation time of that rate, and `conversionSource` identifies identity, demo, or Frankfurter reference/cache. Persist amounts as integer minor units and the conversion rate to 12 decimal places. Dates are ISO UTC instants. Country can be null. Regions are West, East, Central, International. Convert each sale to USD cents at recording time, and aggregate the stored USD values. Existing fictional and imported deals are backfilled using their original demo rates (USD 1, EUR 1.08, GBP 1.27, CAD 0.74). Display the original amount and currency on deal rows. For a single recorded-currency report use native amounts by default. For mixed currencies use USD equivalents and label that treatment. Dashboard chart display currency is independent of the filter on recorded currency and uses the demo display conversion basis.
 
 Keep a static alphabetized country catalog with two-letter codes, stable English names, latitude and longitude. Map codes to UN M49 continents, splitting the Americas into North and South America and including Antarctica, Taiwan and Kosovo. A country with positive recorded revenue is eligible for a globe pin. Country and sales territory are independent. The U.S. pin can narrow results to West, East, or Central while retaining United States.
 
@@ -36,9 +36,11 @@ Use schema `sphere` and search path `sphere,pg_catalog`. Run the idempotent migr
 | --- | --- |
 | `metadata` | Text key primary key and text value, including the seed/import source marker. |
 | `reps` | Name primary key and home region. |
-| `transactions` | Text ID primary key, unique BIGINT identity sequence, required customer, positive BIGINT amount_cents, currency, region, rep FK, date, nullable country. Index date and region/currency/date descending. |
+| `transactions` | Text ID primary key, unique BIGINT identity sequence, required customer, positive BIGINT amount_cents, currency, usd_amount_cents, conversion_rate, conversion_timestamp, conversion_source, region, rep FK, date, nullable country. Index date and region/currency/date descending. |
 | `insights` | ID primary key and FK to transaction, unique identity sequence, date, JSON payload stored as text. |
-| `aliases` | Primary key scope/field/alias, canonical value. Store only confirmed catalog bindings. |
+| `memory_lessons` | Browser scope and lesson ID, optional conversation restriction, hierarchical topic, kind, content, evidence, source conversation, optional validated binding, revision, updated timestamp. Indexed by scope, topic, and full text. |
+| `aliases` | Compatibility projection of browser-wide validated bindings, synchronized with their lessons. |
+| `exchange_rates` | Cache keyed by requested date and original currency, with USD rate, actual observation timestamp and fetch time. |
 | `model_spend` | Identity ID, start epoch milliseconds and nonnegative integer USD micros. Index start time. |
 | `agent_turns`, `agent_reply_context` | Text scope primary key and JSON payload. Keys include conversation where applicable. |
 | `sandbox_plans` | Primary key ID, scope, conversation, status and reviewed payload. |
@@ -60,7 +62,7 @@ The SQLite import command reads the existing tables from a read-only source usin
 
 ## Sale writes and alerts
 
-A sale input supplies v4 UUID `id`, `customer`, decimal string `amount`, `currency`, `region`, `rep`, and optional `country`. Trim the customer, require 1–80 characters, reject control characters, and accept 0.01–99,999,999,999.99 with at most two decimal places. Require a known rep, region and currency. A country, when provided and nonempty, must be in the catalog. Stamp the server's time. Every entry point uses this validation and write service.
+A sale input supplies v4 UUID `id`, `customer`, decimal string `amount`, `currency`, `region`, `rep`, and optional `country`. Trim the customer, require 1–80 characters, reject control characters, and accept 0.01–99,999,999,999.99 with at most two decimal places. Require a known rep, region and currency. A country, when provided and nonempty, must be in the catalog. Stamp the server's time. Every entry point uses this validation and write service. New USD sales use identity conversion. For other currencies, fetch a batch of daily reference rates and cache the results for the requested date; today’s cache is refreshed after an hour. If the provider is temporarily unavailable, use a previously observed reference rate and record its original timestamp and cache source, or reject the sale with a retryable response when no observation is available. Retries preserve the saved conversion; changing the amount retains its rate, and changing currency obtains a quote for the original transaction date.
 
 An identical retry returns the original transaction with `duplicate: true` and emits no snapshot or new insight. A reused ID with any different sale field is a conflict. Concurrent requests for the same ID have the same outcome rules. Chat writes append a creation event in the same commit and return an observation to the submitting conversation.
 
@@ -70,7 +72,7 @@ The simulator starts paused. On confirmation, schedule synthetic sales drawn fro
 
 ## Routes and streams
 
-Serve `/`, `/chat`, and `/transactions/new` with the same HTML shell. Serve only allowlisted assets by GET or HEAD. Set `nosniff`, no-referrer and a same-origin CSP with inline styles allowed, objects disabled, no base URI, and no embedding. API results use `no-store`. JSON writes require `application/json` and an object. Default limit is 8192 bytes. Return `{error}` for validation or route errors. Use 400 for invalid input, 401 for missing required session, 404 for missing route/resource, 409 for conflicts, 413 for oversized payloads, 415 for media type, and a generic 500 for unexpected errors.
+Serve `/`, `/chat`, and `/transactions/new` with the same HTML shell. Serve only allowlisted assets by GET or HEAD. Set `nosniff`, no-referrer and a same-origin CSP with inline styles allowed, objects disabled, no base URI, and no embedding. API results use `no-store`. JSON writes require `application/json` and an object. Default limit is 8192 bytes. Return `{error}` for validation or route errors. Use 400 for invalid input, 401 for missing required session, 404 for missing route/resource, 409 for conflicts, 413 for oversized payloads, 415 for media type, 503 for temporarily unavailable exchange-rate observations, and a generic 500 for unexpected errors.
 
 | Method and path | Contract |
 | --- | --- |

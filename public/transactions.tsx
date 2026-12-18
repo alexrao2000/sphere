@@ -127,7 +127,7 @@ function TransactionStatus({ entry }: { entry: Draft }) {
     {(saved || undone) && <span className="transaction-result-icon"><Icon name={undone ? 'undo' : 'check'} /></span>}
     <strong>{title}</strong>
     {entry.transaction && <div className="transaction-metadata">
-      {transactionMetadata(entry.transaction, { customer: true }).map(({ symbol, label, value }) =>
+      {transactionMetadata(entry.transaction, { customer: true, conversion: true }).map(({ symbol, label, value }) =>
         <span className="transaction-metadata-item" key={label}>
           <Icon name={symbol} />
           <span className="visually-hidden">{label} </span>

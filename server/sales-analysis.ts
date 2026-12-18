@@ -280,7 +280,7 @@ async function trendReply(store: AnalysisStore, filters: TransactionFilters, ana
         ].join('\n'),
       ].join('\n\n'),
     ],
-    reason: `Compared two transaction windows in UTC. Calculated revenue, deal count, and average deal size from matching records.${filters.currency ? '' : ' Used fixed demo exchange rates for USD equivalents.'}`,
+    reason: `Compared two transaction windows in UTC. Calculated revenue, deal count, and average deal size from matching records.${filters.currency ? '' : ' Used the USD values recorded with each sale.'}`,
   };
 }
 
@@ -328,7 +328,7 @@ async function breakdownReply(store: AnalysisStore, filters: TransactionFilters,
       `${coverage} ${range || 'across all recorded dates'}.${shown.length && metric !== 'count' && !filters.currency ? ' Amounts are in USD equivalents.' : ''}`,
       link('View matching transactions', activeFilters),
     ],
-    reason: `Grouped matching transactions by ${group} and ranked by ${metricLabels[metric].toLowerCase()}.${metric !== 'count' && !filters.currency ? ' Used fixed demo exchange rates for USD equivalents.' : ''}`,
+    reason: `Grouped matching transactions by ${group} and ranked by ${metricLabels[metric].toLowerCase()}.${metric !== 'count' && !filters.currency ? ' Used the USD values recorded with each sale.' : ''}`,
   };
 }
 

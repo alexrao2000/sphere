@@ -6,7 +6,7 @@ Sphere is a real-time sales dashboard with a conversational assistant, Julie. It
 
 ## Sales History
 
-On first startup with an empty database, the configured model generates a fictional sales scenario. Sphere validates the rep rosters, territories, customer tiers, deal sizes, and weekly volume patterns, then generates and saves 12 weeks of transactions. The dashboard and Julie use the same records. Each transaction includes a customer name, amount, currency, region, sales rep, and date.
+On first startup with an empty database, the configured model generates a fictional sales scenario. Sphere validates the rep rosters, territories, customer tiers, deal sizes, and weekly volume patterns, then generates and saves 12 weeks of transactions. The dashboard and Julie use the same records. Each transaction includes a customer name, original amount and currency, recorded USD equivalent, exchange rate and rate timestamp, region, sales rep, and date.
 
 ## Dashboard and Transaction Entry
 
@@ -14,7 +14,7 @@ The **Overview** shows live revenue, deal count, and average deal size. Browse b
 
 Select **I’d like to log a new transaction.** in Julie to open the form immediately. The dashboard’s **New transaction** button and the [direct transaction page](http://127.0.0.1:4310/transactions/new) open the same form. We put it in chat so you can describe a deal to Julie and edit its fields in one place. You can also enter every field by hand. Opening the form and selecting **Save transaction** work even when model assistance is unavailable.
 
-The form requires client name, amount, currency, region, and sales rep. Country is optional, and Sphere timestamps the sale when it is saved.
+The form requires client name, amount, currency, region, and sales rep. Country is optional, and Sphere timestamps the sale when it is saved. Currency conversion is captured at save time; the original transaction amount remains visible.
 
 ![Julie fills in a transaction draft from a plain-language request for an Ember Works deal.](docs/screenshot-new-transaction.jpg)
 
@@ -34,9 +34,16 @@ Julie accepts ordinary phrasing and follow-ups. Confidence and proposed filters 
 | Medium | Runs validated read-only analyses. A model-proposed dashboard filter waits for **Apply**. |
 | Low | Asks for the detail that would change the result and keeps the current table filters while waiting. |
 
-If a user corrects John Doe to John Smith, Julie updates that rep filter, preserves the rest of the scope, and remembers the meaning of “John” for later chats in the same browser. A full name takes precedence over a saved shortcut.
+If a user corrects John Doe to John Smith, Julie updates that rep filter, preserves the rest of the scope, and remembers the meaning of “John” for later chats in the same browser. A full name takes precedence over a saved shortcut. Julie can also remember durable preferences and business definitions, find relevant lessons by topic in later chats, and revise or forget them on request.
 
 Julie monitors **average deal size by region and currency**. The metric shows when a sale changes the mix of small and large deals. Keeping currencies separate avoids blending amounts in different units. On each save, Sphere compares the latest 15 matching deals before and after the sale, using the available sample. With at least 10 prior deals, a change of 15% or more in either direction produces a **Live Insight** in chat with both averages and a link to the triggering transaction. The rolling window keeps the baseline recent, while the sample minimum and threshold screen out small changes and thin samples.
+
+## Improvements After the Initial Presentation
+
+- Reasoning-led execution now evaluates a grounded candidate against the user's request and delegates to model planning when the candidate is insufficient.
+- The transaction table defaults to 25 rows per page, and the server accepts the same amount range as the form.
+- Julie now uses a persistent, hierarchical lesson index. The model selects relevant lessons and decides when to save, revise, or forget durable terminology, corrections, and presentation preferences. Lessons can apply across chats in one browser or be restricted to a single conversation.
+- Each sale records its USD value alongside its original currency and amount, the conversion rate, its timestamp, and its source. Cached daily reference rates reduce external calls, and previously recorded values stay stable when rates change. Existing fictional sales retain their original conversion basis.
 
 ## Run Locally
 
@@ -55,7 +62,7 @@ Use `make run` to build and start without file watching. Run `make help` for the
 ## Technical Approach
 
 - **Frontend.** React and TypeScript render the dashboard, charts, transaction table, and chat. The globe uses WebGL. The browser applies the same sales filters as the server.
-- **Backend.** A TypeScript Node.js service serves the app, streams chat and dashboard events, and uses tRPC for the form catalog. PostgreSQL stores sales, insights, chats, drafts, and learned corrections. A transaction ID makes a retry safe, and qualifying alerts commit with the sale.
+- **Backend.** A TypeScript Node.js service serves the app, streams chat and dashboard events, and uses tRPC for the form catalog. PostgreSQL stores sales, exchange-rate snapshots, insights, chats, drafts, and indexed lessons. A transaction ID makes a retry safe, and qualifying alerts commit with the sale.
 - **Agent.** A configured model checks grounded candidate operations before execution and selects further planning when the candidate misses part of the request. The local operation remains available when routing is unavailable. The server validates fields and calculates figures from recorded sales. A transaction write requires user approval.
 - **Trade-off.** One server and full snapshots make reconnects simple at demo scale. A larger deployment would benefit from incremental updates and authorization for each account.
 
@@ -63,7 +70,7 @@ Run `make check` to check types, build the browser bundle, and run the Node suit
 
 ## Agent Evaluation
 
-We run the same requests and sample data through two setups. **Julie** uses Sphere’s planner, conversation history, memory, and approval checks. **Direct Luna** chooses from comparable tools through native function calling. Both use GPT-6 Luna at medium effort for each model call in this benchmark. The published latency and cost figures were measured before reasoning-led candidate routing was introduced; rerun the paired suite to measure the current architecture. The default Auto provider can vary effort or use a fallback.
+We run the same requests and sample data through two setups. **Julie** uses Sphere’s planner, conversation history, memory, and approval checks. **Direct Luna** chooses from comparable tools through native function calling. Both use GPT-6 Luna at medium effort for each model call in this benchmark. The published latency and cost figures predate the reasoning-led routing and persistent lesson-memory improvements; rerun the paired suite to measure the current architecture. The default Auto provider can vary effort or use a fallback.
 
 | Cases | Total | Julie Passed | Direct Luna Passed |
 | --- | ---: | ---: | ---: |
@@ -82,8 +89,8 @@ Run `make eval` for provider-free checks or `make eval-browser` for the browser 
 
 ## Assumptions and Limitations
 
-- Sphere is a shared demo workspace. Chat history and corrections are scoped to the browser session. The workspace has no account-based access controls.
-- The data covers closed deals. Questions about conversion, margins, or quotas need records outside the current schema. Date filters use UTC, and cross-currency reports use fixed demo exchange rates.
+- Sphere is a shared demo workspace. Chat history and lessons are scoped to the browser session. The workspace has no account-based access controls.
+- The data covers closed deals. Questions about conversion, margins, or quotas need records outside the current schema. Date filters use UTC. Fictional and legacy deals retain the original demo conversion rates. New non-USD sales use [Frankfurter daily reference rates](https://frankfurter.dev/) by default; chart display currencies use the demo display conversion basis.
 - **A mistake we fixed.** When asked what share of total revenue came from the top customers, Julie used a total that excluded deals recorded in other currencies. We separated the reporting currency from the deal filter. The server now calculates the top customers’ revenue and the total from the same sales scope, using USD equivalents for both. The [concentration regression](scripts/live-agent-regression.js) checks the percentage against an independent calculation across all recorded currencies.
 
 ## What to Review

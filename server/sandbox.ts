@@ -5,7 +5,9 @@ import { currencies, parseCents, regions } from './sales.ts';
 import { dayMs, isoDay } from '../shared/dates.ts';
 import { namedDateFilter } from './sales-dates.ts';
 
-import type { Transaction } from '../shared/money.ts';
+import { demoQuote, recordConversion, recordedQuote, type Transaction } from '../shared/money.ts';
+import type { ExchangeRates } from './exchange-rates.ts';
+import { RequestError } from './request-error.ts';
 import type { openStore } from './store.ts';
 
 type Store = Pick<ReturnType<typeof openStore>, 'catalog' | 'transactionChanges' | 'sandboxChanges' | 'workspaceSales' |
@@ -87,7 +89,7 @@ function findMatches(rows: Entry[], target: string, attached: string | undefined
   return latest ? matches.slice(0, 1) : matches;
 }
 
-export function createSandbox(store: Store, clock: () => Date) {
+export function createSandbox(store: Store, clock: () => Date, exchangeRates: ExchangeRates = async (currency, at) => demoQuote(currency, at)) {
   return {
     async propose(scope: string, conversation: string, message: string, transactionIds: string[], draftOpen = false) {
       const text = normalize(message);
@@ -129,8 +131,18 @@ export function createSandbox(store: Store, clock: () => Date) {
         ? `Enter a positive amount in ${row.currency}. You can change the currency in a separate plan.`
         : 'That value doesn’t fit the field. Use an allowed option or a client name of up to 80 characters.');
       if (edit && row[edit.field] === value) return note('That transaction already has that value.');
+      let after = edit ? { ...row, [edit.field]: value } : null;
+      if (after && (edit?.field === 'amountCents' || edit?.field === 'currency')) {
+        try {
+          const quote = after.currency === row.currency ? recordedQuote(row) : await exchangeRates(after.currency, row.date);
+          after = recordConversion(after, quote);
+        } catch (error) {
+          if (error instanceof RequestError) return note(error.message);
+          throw error;
+        }
+      }
       const plan = await store.proposeSandboxChange(scope, conversation, {
-        id: randomUUID(), before: row, after: edit ? { ...row, [edit.field]: value } : null, revision, workspace,
+        id: randomUUID(), before: row, after, revision, workspace,
       });
       return { kind: 'note', message: deleting ? 'Review the deletion.' : 'Review the edit.', sandboxPlan: plan };
     },

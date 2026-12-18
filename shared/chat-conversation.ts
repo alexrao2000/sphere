@@ -5,7 +5,10 @@ export const stripGreeting = (message: string) => message.replace(/^\s*(?:(?:hi|
 
 export const savedTransactionReference = /\b(?:sandbox|(?:saved|recorded|existing|latest|most recent) (?:deal|sale|transaction|record)s?)\b/i;
 
+export const lessonMutation = /^(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:edit|update|change|set|delete|remove|revise)\s+(?:(?:my|the|a|that|this)\s+)?(?:(?:saved|remembered|stored)\s+)?(?:memory|lesson|definition|preference|alias|shorthand)s?\b/i;
+
 export function sandboxMutation(message: string) {
+  if (lessonMutation.test(stripGreeting(message).trim())) return null;
   return /^(?:(?:can|could|would) you\s+|i (?:want|need|would like) to\s+)?(?:please\s+)?(?<verb>edit|update|change|set|delete|remove)\s+(?<target>.+)$/is.exec(stripGreeting(message).trim())?.groups;
 }
 

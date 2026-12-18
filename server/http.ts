@@ -13,6 +13,8 @@ import { saleInput, transactionRpc } from './transaction-rpc.ts';
 import { noTelemetry, type Telemetry } from './telemetry/index.ts';
 import { createSimulator } from './simulator.ts';
 import { createSandbox } from './sandbox.ts';
+import { createExchangeRates, type ExchangeRates } from './exchange-rates.ts';
+import { recordConversion } from '../shared/money.ts';
 import { markets } from '../shared/markets.ts';
 import { maxChatMessageLength, validChatFiles } from '../shared/chat-files.ts';
 import { validChartNotes, type ChartNoteContext } from '../shared/chart-note-context.ts';
@@ -49,6 +51,8 @@ type AppOptions = {
   simulationDelay?: () => number;
   exposeTraceIds?: boolean;
   modelCallsPerMinute?: number;
+  exchangeRateMode?: 'demo' | 'reference';
+  exchangeRates?: ExchangeRates;
 };
 
 const insightThreadId = '00000000-0000-4000-8000-000000000001';
@@ -203,7 +207,7 @@ async function streamChat(response: ServerResponse, handle: () => Promise<AgentR
 
 export async function createApp({
   database, model = null, createModel, clock = () => new Date(), onSeed = () => {}, telemetry = noTelemetry,
-  simulationDelay, exposeTraceIds = false, modelCallsPerMinute,
+  simulationDelay, exposeTraceIds = false, modelCallsPerMinute, exchangeRateMode, exchangeRates: suppliedExchangeRates,
 }: AppOptions) {
   const store = openStore(database);
   try {
@@ -221,10 +225,11 @@ export async function createApp({
     throw error;
   }
 
+  const exchangeRates = suppliedExchangeRates ?? createExchangeRates(store, { mode: exchangeRateMode, clock: () => clock().getTime() });
   const clients = new Set<ServerResponse>();
   const agent = createAgent({ store, model, clock, telemetry, modelCallsPerMinute });
   const titleChat = createChatTitles(store.history, model);
-  const sandbox = createSandbox(store, clock);
+  const sandbox = createSandbox(store, clock, exchangeRates);
   const simulator = createSimulator({
     sample: async () => (await store.snapshot(clock())).transactions,
     submit: body => recordSale(body, 'simulator'),
@@ -258,8 +263,10 @@ export async function createApp({
   function saveSale(sale: Sale, source: string, auditScope?: string) {
     return telemetry.run('transaction', async record => {
       if (!await store.hasRep(sale.rep)) throw new RequestError(400, 'Choose a sales representative.');
-      const transaction = { ...sale, date: clock().toISOString() };
-      const result = await store.add(transaction, auditScope);
+      const date = clock().toISOString();
+      const existing = await store.transaction(sale.id);
+      const transaction = existing ? { ...sale, date } : recordConversion({ ...sale, date }, await exchangeRates(sale.currency, date));
+      const result = await store.add(transaction, auditScope, Boolean(existing));
       if (result.conflict || !result.transaction) throw new RequestError(409, 'That transaction ID was used for a different sale.');
       if (!result.duplicate) await update();
       record({ source, duplicate: result.duplicate, drift: Boolean(result.insight) });

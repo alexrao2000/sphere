@@ -934,7 +934,7 @@ export async function runExploration(store: Store, plan: ExplorationPlan, now: D
     ? 'Amounts are shown in their recorded currencies.'
     : results.some(result => result.unit)
       ? 'Figures use the indicated recorded currencies or USD equivalents.'
-      : 'Monetary figures use fixed USD equivalent rates.';
+      : 'Monetary figures use recorded USD equivalents.';
   const basisNote = results.some(({ query }) => query.minCents !== null || query.maxCents !== null)
     ? ' The deal-size thresholds use recorded amounts unless marked USD equivalent.' : '';
   const scope = `${unitNote} Dates and times use UTC.${basisNote}`;

@@ -106,6 +106,8 @@ test('agent evaluation plans a follow-up from the groups displayed in the last s
   const entries = [{ kind: 'user', message: firstQuestion }, firstReply, { kind: 'user', message: followUp }, clarification];
   const requests = [];
   const agent = createAgent({ store, clock: () => now, model: async ({ schemaName, input }) => {
+    if (schemaName === 'memory_review') return { lookup: null, selected: [], changes: [], response: 'continue' };
+    if (schemaName === 'memory_learn_binding') return { remember: true };
     if (schemaName === 'conversation_reply') {
       const answer = (input.previousResult ?? input.previous)?.answer;
       return answer?.includes('Anchor Retail') ? { status: 'sales_query', message: null }
@@ -161,6 +163,8 @@ test('agent evaluation diagrams a saved explanation after a failed reply, or ask
   const entries = [{ kind: 'user', message: subject }, explanation, { kind: 'user', message: request }, failure];
   const requests = [];
   const agent = createAgent({ store, clock: () => now, model: async ({ schemaName, input }) => {
+    if (schemaName === 'memory_review') return { lookup: null, selected: [], changes: [], response: 'continue' };
+    if (schemaName === 'memory_learn_binding') return { remember: true };
     requests.push({ schemaName, input });
     if (input.previous?.question === subject || input.query === 'How the outlier cutoff is calculated') {
       return { status: 'answer', message: 'Here is how the cutoff works.', diagram };
@@ -214,6 +218,8 @@ test('agent evaluation grounds the reporting unit and orders grouped changes fro
   plan.calculations = [{ operation: 'group_delta', left: ref(0), right: ref(1) }];
   plan.summarize = true;
   const agent = createAgent({ store, clock: () => now, model: async ({ schemaName, input }) => {
+    if (schemaName === 'memory_review') return { lookup: null, selected: [], changes: [], response: 'continue' };
+    if (schemaName === 'memory_learn_binding') return { remember: true };
     if (schemaName !== 'sales_answer') return { action: 'explore', exploration: plan };
     return input.question.includes('checklist') ? { layout: 'checklist', answer: '- Review Avery Lane’s largest deals.\n- Compare the deal mix across periods.' }
       : { layout: 'summary', answer: 'Avery Lane led the ranking',

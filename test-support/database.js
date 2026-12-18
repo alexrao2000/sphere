@@ -51,10 +51,13 @@ export async function openStore(filename) {
 
 const fixtureRouting = () => ({ route: 'deterministic' });
 
-export async function createApp({ filename, routingModel = fixtureRouting, ...options } = {}) {
+const fixtureMemory = request => request.schemaName === 'memory_learn_binding' ? { remember: true } :
+  { lookup: null, selected: [], changes: [], response: 'continue' };
+
+export async function createApp({ filename, routingModel = fixtureRouting, memoryModel = fixtureMemory, ...options } = {}) {
   const provider = options.model;
-  const model = provider && routingModel ? request => request.schemaName === 'request_route'
-    ? routingModel(request) : provider(request) : provider;
+  const model = provider && (request => request.schemaName === 'request_route' && routingModel ? routingModel(request)
+    : request.schemaName.startsWith('memory_') && memoryModel ? memoryModel(request) : provider(request));
   return serveSphere({ ...options, model, modelCallsPerMinute: options.modelCallsPerMinute ??
     (routingModel === fixtureRouting ? 500 : undefined), database: await fixtureDatabase(filename) });
 }

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { matchesTransaction, type TransactionFilters } from '../shared/filters.ts';
 import { usdCents, type Transaction } from '../shared/money.ts';
 import { bindContextSource } from './context-drag.ts';
+import { conversionDetail } from './transaction-metadata.ts';
 import { describeFilters, getStored, icon, localDateTime, money, putStored } from './ui.ts';
 
 const pageSizes = [7, 25, 50, 100];
@@ -76,7 +77,7 @@ function TransactionRow({ row, index, onAsk }: { row: Transaction; index: number
         <button type="button" className="customer-context ds-focus" title={`Ask chat about ${row.customer}`}
           onClick={() => onAsk(saleContext(row, row.customer, false))}>{row.customer}</button>
       </td>
-      <td className="numeric amount-cell">{money(row.amountCents, row.currency, 2)} <small>{row.currency}</small></td>
+      <td className="numeric amount-cell" title={conversionDetail(row)}>{money(row.amountCents, row.currency, 2)} <small>{row.currency}</small></td>
       <td><span className="region-tag" data-region={row.region}>{row.region}</span> <small>{row.country}</small></td>
       <td className="rep-cell">{row.rep}</td>
     </tr>

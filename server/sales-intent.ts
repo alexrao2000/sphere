@@ -348,7 +348,7 @@ export async function modelIntent(
     const prior = previous?.filters[field as ExplorationField];
     return [field, [...new Set([...mentioned, ...shown, ...(prior ? [prior] : []), ...values])].slice(0, 48)];
   }));
-  const missingLocalScope = Boolean(analysis);
+  const missingLocalScope = Boolean(analysis && (!parsed.filters || Object.keys(parsed.filters).length));
   const wording = maskNames(resolveNames(currentRequest, lexicon.groups)).trim();
   const rankedDeals = requestedAmountRanking(wording);
   const subset = previous && referencesSubset.test(wording) ? previous : null;

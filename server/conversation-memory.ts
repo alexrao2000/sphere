@@ -205,7 +205,7 @@ export function modelWithConversation(model: Model | null | undefined, access: R
   let recent: ReturnType<typeof recentPage> | undefined;
   return async request => {
     const canSearch = searchStages.has(request.schemaName);
-    if (!canSearch && request.schemaName !== 'sales_answer' && request.schemaName !== 'request_route') return model(request);
+    if (!canSearch && request.schemaName !== 'sales_answer' && request.schemaName !== 'request_route' && request.schemaName !== 'memory_review' && request.schemaName !== 'memory_learn_binding') return model(request);
     recent ??= await access.recent();
     for (;;) {
       const canLookup = canSearch && results.length < lookupLimit;

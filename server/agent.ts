@@ -5,6 +5,7 @@ import { runExploration, validateExploration, type ExplorationPlan } from './exp
 import { remainingExploration, type DisplayedGroups } from './exploration-intent.ts';
 import { boundedChatModel, ModelBudgetError } from './model-budget.ts';
 import { reasonAboutCandidate, type RoutingDecision } from './reasoning-route.ts';
+import { createLessonSession } from './lesson-memory.ts';
 import { currentChatRequest, modelWithConversation } from './conversation-memory.ts';
 import { ModelSpendLimitError } from './model-spend.ts';
 import { asksToCompareQuotedResult, compareQuotedReply, explainSalesResult, salesEvidence } from './sales-explanation.ts';
@@ -49,6 +50,7 @@ type RestoreResult = (id?: string) => Promise<ReturnType<typeof followUpContext>
 type AnswerOptions = {
   replyTo?: string | null; files?: ChatFile[]; readOnly?: boolean; relatedContext?: string;
   draft?: TransactionDraft; restoreResult?: RestoreResult | null; canReadOtherChats?: boolean;
+  conversationId?: string; memory?: ReturnType<typeof createLessonSession>;
 };
 type AgentTrace = { route: string; reason: string; id?: string; durationMs?: number; steps?: string[]; approach?: string };
 export type AgentReply = Omit<HistoryEntry, 'kind' | 'message' | 'trace' | 'report'> & {
@@ -136,7 +138,7 @@ function reportActivity(reports: NonNullable<AgentReply['report']>[], filters: T
     : `Looked up transactions ${scope}.`;
   const order = preview?.order;
   return [selection, ...reports.map(report => calculation[report.metric]),
-    reports.some(report => report.usdEquivalent) && 'Used fixed demo exchange rates for USD equivalents.',
+    reports.some(report => report.usdEquivalent) && 'Used the USD values recorded with each sale.',
     deals?.length && (order === 'largest' || order === 'smallest'
       ? `Selected the ${deals.length} ${order} deals by ${filters.currency ?? 'USD equivalent'} amount.`
       : `Selected the ${deals.length} most recent by transaction date.`)].filter(value => typeof value === 'string');
@@ -217,9 +219,9 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
     return withTrace(reply, learned || remembered ? 'Saved correction' : report ? 'Sales analysis' : 'Sales catalog', reason, steps);
   }
 
-  async function remember(turnScope: string, turn: Turn | null, learned?: LearnedAlias | null, scope?: string) {
+  async function remember(turnScope: string, turn: Turn | null, learned?: LearnedAlias | null, scope?: string, conversationId = '', evidence = '') {
     return telemetry.run('agent.memory', async record => {
-      await store.saveResolution(turnScope, turn, learned ?? undefined, scope);
+      await store.saveResolution(turnScope, turn, learned ?? undefined, scope, { sourceConversation: conversationId, evidence, now: clock().getTime() });
       record({ action: 'write', learned: Boolean(learned) });
     });
   }
@@ -233,19 +235,20 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
   }
 
   async function answer(model: Model | null | undefined, scope: string, turnScope: string, message: string, {
-    replyTo, files = [], readOnly = false, relatedContext, draft, restoreResult, canReadOtherChats = false,
+    replyTo, files = [], readOnly = false, relatedContext, draft, restoreResult, canReadOtherChats = false, conversationId = '', memory,
   }: AnswerOptions = {}): Promise<AgentReply> {
     if (!replyTo && files.length) return runTool('answer_files', () => answerFiles(message, files, model ?? null, telemetry));
     message = stripGreeting(message);
     const normalized = normalize(message);
     const catalog = await store.catalog();
     const { aliases, previous } = await telemetry.run('agent.memory', async record => {
-      const aliases = await store.aliases(scope);
+      const aliases = await store.aliases(scope, conversationId);
       const previous = await store.turn<Turn>(turnScope);
       record({ action: 'read', aliases: aliases.length, hasContext: Boolean(previous) });
       return { aliases, previous };
     });
-    const lexicon = vocabulary(catalog, aliases);
+    let lexicon = vocabulary(catalog, aliases);
+    let memoryInterpretation = false;
     if (!replyTo) {
       const { supported, notices } = splitSupportedRequest(message, clause => {
         const names = resolveNames(clause, lexicon.groups);
@@ -255,12 +258,25 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
         if (supported) {
           const inherit = /\b(?:if|otherwise|only have|at least give)\b/i.test(supported) && notices.every(notice => notice.code.startsWith('missing_'));
           const reply = await answer(model, scope, turnScope, supported, {
-            readOnly: true, relatedContext: inherit ? message : undefined, restoreResult, canReadOtherChats,
+            readOnly: true, relatedContext: inherit ? message : undefined, restoreResult, canReadOtherChats, conversationId,
           });
           return { ...reply, notices, reasonCode: notices[0].code };
         }
         return withTrace({ kind: 'note', confidence: 'High', message: notices.map(notice => notice.message).join(' '),
           reasonCode: notices[0].code }, 'Request limits', 'Matched an unavailable operation or data requirement.');
+      }
+      if (memory && !readOnly && !canReadOtherChats && !asksAboutAssistant(normalized) && !asksForElaboration(message) && !(draft && requestsDraftReview(message))) {
+        const lesson = await telemetry.run('agent.memory', async record => {
+          const result = await memory.review(message, lexicon.values, previous ? { filters: previous.filters, bindings: previous.bindings } : null, Boolean(draft));
+          record({ action: 'review', changed: result.notes.length, selected: result.selected ?? 0 });
+          return result;
+        });
+        if (lesson.message) return withTrace({ kind: 'note', message: lesson.message }, 'Lesson memory', 'Reviewed the scoped lesson index and applied validated memory operations.');
+        memoryInterpretation = lesson.interpret;
+        if (lesson.aliases?.length) {
+          // Confirmed aliases are catalog-grounded; selected lessons take priority as context.
+          lexicon = vocabulary(catalog, [...aliases, ...lesson.aliases.filter(binding => !aliases.some(alias => alias.field === binding.field && alias.alias === binding.alias))]);
+        }
       }
       const insight = await answerInsight(normalized, store, telemetry);
       if (insight) return insight;
@@ -294,18 +310,22 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
       await remember(turnScope, turn);
       return resolved(turn);
     }
-    function rememberLocation(location?: Location) {
+    async function rememberLocation(location?: Location) {
       if (location?.pending || location?.learned || (pendingRegion && location?.region) || (pendingCountry && location?.country)) {
         return telemetry.run('agent.memory', async record => {
-          await store.rememberDraftLocation(draftScope, location.pending, scope, location.learned);
-          record({ action: 'write', learned: Boolean(location.learned) });
+          const learned = location.learned && (!memory || await memory.rememberBinding(message, location.learned, false)) ? location.learned : undefined;
+          await store.rememberDraftLocation(draftScope, location.pending, scope, learned, { sourceConversation: conversationId, evidence: message, now: clock().getTime() });
+          record({ action: 'write', learned: Boolean(learned) });
+          return Boolean(location.learned && !learned);
         });
       }
     }
     function updateDraft({ reply, location }: DraftResult) {
       return runTool('update_transaction_draft', async () => {
-        await rememberLocation(location);
-        return reply;
+        const declined = await rememberLocation(location);
+        if (!declined || !reply.learned) return reply;
+        const { learned, ...current } = reply;
+        return { ...current, message: current.message.replace(/I’ll remember that “[^”]+” means [^.]+\.\s*/, `Used ${learned.value} for this draft. `) };
       });
     }
     async function openDraft(prepare: (location: Location) => AgentReply | Promise<AgentReply>) {
@@ -382,10 +402,11 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
       if (match?.choices.length === 1) {
         const [value] = match.choices;
         const binding = previous.bindings[match.field];
-        const learned = binding && binding.kind !== 'exact' ? { field: match.field, alias: binding.alias, value } : null;
+        const proposed = binding && binding.kind !== 'exact' ? { field: match.field, alias: binding.alias, value } : null;
+        const learned = proposed && (!memory || await memory.rememberBinding(message, proposed, Boolean(replyTo))) ? proposed : null;
         if (previous.explorationRequest) {
-          await remember(turnScope, prior, learned, scope);
-          const reply = await answer(model, scope, turnScope, previous.explorationRequest, { readOnly: true, restoreResult });
+          await remember(turnScope, prior, learned, scope, conversationId, message);
+          const reply = await answer(model, scope, turnScope, previous.explorationRequest, { readOnly: true, restoreResult, conversationId });
           if (!learned || reply.choices?.length) return reply;
           return { ...reply, learned, markdown: `I’ll remember that ${markdownBold(learned.alias)} means ${markdownBold(learned.value)}.\n\n${reply.markdown ?? reply.message}` };
         }
@@ -399,7 +420,7 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
         const next = Object.values(turn.bindings).find(candidate => candidate.choices.length > 1);
         turn.pending = next?.field;
         if (!next) delete turn.prior;
-        await remember(turnScope, turn, learned, scope);
+        await remember(turnScope, turn, learned, scope, conversationId, message);
         if (next) return clarify(turn, next);
         const reply = await resolved(turn, learned);
         return learned ? reply : withTrace(reply, 'User clarification',
@@ -451,7 +472,7 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
     }
     const parsed = await telemetry.run('agent.interpret', async record => {
       const candidate = localIntent(message, lexicon, now, prior, scopeMode, relatedContext);
-      let interpretation = historyRequest || comparesQuotedResult || wantsProcessExplanation || elaboratesReply ? { ...candidate, needsModel: true,
+      let interpretation = historyRequest || comparesQuotedResult || wantsProcessExplanation || elaboratesReply || memoryInterpretation ? { ...candidate, needsModel: true,
         wantsExploration: comparesQuotedResult || candidate.wantsExploration, issue: undefined,
         ...(parsedDateHint && { dates: parsedDateHint }) } : candidate;
       if (!interpretation.issue && !interpretation.needsModel) {
@@ -486,7 +507,7 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
       const asksForInvestigation = /\b(?:investigate|look into|recommend(?:ation)?|what (?:should|would) (?:i|we|you) check)\b/.test(normalized);
       const newSalesScope = parsed.matches?.length || parsed.analysis || parsed.metrics?.length ||
         Object.keys(parsed.dates ?? {}).length || Object.keys(parsed.amount ?? {}).length;
-      let salesIntent = comparesQuotedResult || plannedSalesQuery || parsed.wantsVisual || (routing === 'plan' && reviewedCandidate?.exploration) || newSalesScope || isSalesRequest(normalized) ||
+      let salesIntent = memoryInterpretation || comparesQuotedResult || plannedSalesQuery || parsed.wantsVisual || (routing === 'plan' && reviewedCandidate?.exploration) || newSalesScope || isSalesRequest(normalized) ||
         relatedContext || (prior && scopeMode === 'refine');
       let diagramContext: Recent | null | undefined;
       if (!replyTo && (model || wantsDiagram) && !draft && !comparesQuotedResult &&
@@ -599,13 +620,16 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
       if (active.has(turnScope)) return { kind: 'note', message: 'Julie is already answering a question in this chat.' };
       active.add(turnScope);
       try {
-        const model = modelWithConversation(chatModel, conversation, telemetry);
+        const lessonSession = createLessonSession(store.memory, modelWithConversation(chatModel, conversation, telemetry), scope, conversationId ?? '', clock);
+        const model = lessonSession.model;
         const draftReplyScope = `${turnScope}:draft-reply`;
         if (!draft && await store.replyContext(draftReplyScope)) await store.rememberReply(draftReplyScope, null);
         const social = !replyTo && !files.length && !(draft && asksForHelp(message)) && socialReply(message, previousTopic);
         let reply: AgentReply = social || await answer(model, scope, turnScope, message, {
-          replyTo, files, draft, restoreResult, canReadOtherChats: conversation?.canReadOtherChats,
+          replyTo, files, draft, restoreResult, canReadOtherChats: conversation?.canReadOtherChats, conversationId: conversationId ?? '', memory: lessonSession,
         });
+        const lessonNotes = lessonSession.outcome().notes;
+        if (reply.trace?.route === 'Lesson memory') return reply;
         const previous = reply[salesEvidence] || reply.relatedObservation ? await store.replyContext<Recent>(turnScope) : null;
         if (model && reply[salesEvidence]) reply = await explainSalesResult(model, message, reply, previous, telemetry);
         if (reply[salesEvidence] && !reply[salesObservedAt]) reply[salesObservedAt] = clock().toISOString();
@@ -631,6 +655,11 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
             context.salesObservation = reply.relatedObservation ?? previous?.salesObservation;
             await store.rememberReply(turnScope, context);
           }
+        }
+        if (lessonNotes.length) {
+          const notes = lessonNotes.join(' ');
+          reply.message = `${reply.message} ${notes}`;
+          if (reply.markdown) reply.markdown += `\n\n${notes}`;
         }
         return reply;
       } catch (error) {

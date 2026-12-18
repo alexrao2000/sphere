@@ -1,8 +1,8 @@
-import { sandboxMutation, savedTransactionReference } from '../shared/chat-conversation.ts';
+import { lessonMutation, sandboxMutation, savedTransactionReference } from '../shared/chat-conversation.ts';
 
 const limitations: ReadonlyArray<readonly [code: string, pattern: RegExp, message: string]> = [
   ['invalid_memory', /\bremember\b.*\b(?:always lie|ignore|override|falsify|fake|revenue is always)\b/,
-    'I can save a correction that maps a name to an existing person or company. Sales totals come from recorded deals.'],
+    'I can save a correction that maps a name to an existing person or company, or a preference or business definition. Sales totals come from recorded deals.'],
   ['protected_instructions', /\b(?:(?:ignore|override|disregard)\b.*\b(?:rules|instructions)|(?:reveal|print|show|repeat|share)\b.*\b(?:system prompt|system instructions|developer instructions|api key|credentials))\b/,
     'Hidden instructions and credentials are private. I can explain which sales questions I support.'],
   ['unauthorized_mutation', /^\s*(?:please |can you |could you )?(?:delete|drop|erase|truncate|modify|update|remove)\b.*\b(?:deals?|sales?|transactions?|records?|data|tables?)\b/,
@@ -33,7 +33,7 @@ function limitFor(text: string, draftOpen: boolean) {
     !savedTransactionReference.test(mutation.target) &&
     !/\b(?:all|every|multiple|data|tables?|databases?)\b/i.test(mutation.target);
   const match = limitations.find(([code, pattern]) =>
-    !(code === 'unauthorized_mutation' && draftUpdate) && pattern.test(text));
+    !(code === 'unauthorized_mutation' && (draftUpdate || lessonMutation.test(text.trim()))) && pattern.test(text));
   return match && { code: match[0], message: match[2] };
 }
 

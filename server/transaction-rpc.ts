@@ -56,8 +56,8 @@ const router = t.router({
         const { transaction, duplicate, observation } = await ctx.save(input);
         return { transaction, duplicate, observation };
       } catch (error) {
-        if (error instanceof RequestError && (error.status === 400 || error.status === 409)) {
-          throw new TRPCError({ code: error.status === 409 ? 'CONFLICT' : 'BAD_REQUEST', message: error.message });
+        if (error instanceof RequestError && [400, 409, 503].includes(error.status)) {
+          throw new TRPCError({ code: error.status === 409 ? 'CONFLICT' : error.status === 503 ? 'SERVICE_UNAVAILABLE' : 'BAD_REQUEST', message: error.message });
         }
         throw error;
       }

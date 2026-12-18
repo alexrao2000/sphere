@@ -310,6 +310,36 @@ test('tRPC loads the sales catalog and shares validation, retries, and records w
   assert.deepEqual(after.transactions.find(row => row.id === request.id), created.transaction);
 });
 
+test('transaction APIs retain each original amount and its recorded USD rate through retries', async t => {
+  let requests = 0;
+  const quote = { rate: 1.25, timestamp: '2026-12-09T00:00:00.000Z', source: 'frankfurter' };
+  const app = await start(t, { exchangeRates: async (currency, at) => {
+    requests++;
+    assert.equal(currency, 'EUR');
+    assert.equal(at, now.toISOString());
+    return quote;
+  } });
+  const rpc = createTRPCClient({ links: [httpLink({ url: app.url + '/api/trpc' })] });
+  const before = await app.get('/api/snapshot');
+  const input = sale({ currency: 'EUR', amount: '100.01' });
+  const { transaction } = await rpc.transactions.create.mutate(input);
+  assert.equal(transaction.currency, 'EUR');
+  assert.equal(transaction.amountCents, 10001);
+  assert.equal(transaction.usdAmountCents, 12501);
+  assert.equal(transaction.conversionRate, quote.rate);
+  assert.equal(transaction.conversionTimestamp, quote.timestamp);
+  assert.equal(transaction.conversionSource, quote.source);
+  quote.rate = 1.8;
+  const repeat = await app.post('/api/transactions', input);
+  assert.equal(repeat.status, 200);
+  assert.equal(repeat.body.duplicate, true);
+  assert.deepEqual(repeat.body.transaction, transaction);
+  assert.equal(requests, 1);
+  const after = await app.get('/api/snapshot');
+  assert.equal(after.analytics.revenueCents, before.analytics.revenueCents + 12501);
+  assert.deepEqual(after.transactions.find(row => row.id === input.id), transaction);
+});
+
 test('agent evaluation reasons over a deterministic operation and can choose planning instead', async t => {
   const routes = [], planning = [];
   const app = await start(t, {
@@ -342,6 +372,24 @@ test('agent evaluation reasons over a deterministic operation and can choose pla
   assert.deepEqual(fallback.filters, { region: 'East' });
   assert.equal(routes.length, 3);
   assert.deepEqual(planning, ['sales_filters']);
+});
+
+test('a reasoning-delegated broad overview accepts an unscoped grounded trend', async t => {
+  const app = await start(t, {
+    routingModel: () => ({ route: 'plan' }),
+    model: request => {
+      if (request.schemaName === 'sales_scenario') return scenario;
+      if (request.schemaName === 'sales_filters') return { action: 'trend', scope: 'new', metric: 'revenue' };
+      if (request.schemaName === 'conversation_reply') return { status: 'sales_overview', message: null };
+      return null;
+    },
+  });
+  const scope = randomUUID();
+  const first = await app.ask(scope, "What's going on?");
+  assert.equal(first.kind, 'note');
+  assert.match(first.markdown, /Current period transactions/);
+  const second = await app.ask(scope, 'Any new observations?');
+  assert.match(second.markdown, /no new deals/);
 });
 
 test('large transaction amounts use the same cents limit for saves and queries', async t => {
@@ -1098,7 +1146,7 @@ test('a normally priced chat runs and Auto cannot start a fallback past the spen
 
   const db = await fixtureDatabase(filename);
   try {
-    assert.deepEqual((await db.query('SELECT micros FROM model_spend ORDER BY id')).rows.map(row => row.micros), [132, 850, 850]);
+    assert.deepEqual((await db.query('SELECT micros FROM model_spend ORDER BY id')).rows.map(row => row.micros), [132, 850, 850, 850]);
   } finally {
     await db.close();
   }

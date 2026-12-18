@@ -1,8 +1,9 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { Database } from './database.ts';
+import { convertedCents, demoQuote, type Currency } from '../shared/money.ts';
 
 const tables = [
-  'metadata', 'reps', 'transactions', 'insights', 'aliases', 'model_spend', 'agent_turns',
+  'metadata', 'reps', 'transactions', 'exchange_rates', 'insights', 'aliases', 'memory_lessons', 'model_spend', 'agent_turns',
   'agent_reply_context', 'sandbox_plans', 'sandbox_rows', 'transaction_change_events',
   'transaction_change_heads', 'chat_sessions', 'chat_threads',
 ];
@@ -39,12 +40,17 @@ export async function importSqlite(filename: string, database: Database) {
         const ordered = orderedTables.has(table);
         const rows = source.prepare('SELECT ' + select + (ordered ? ', rowid AS sequence' : '') + ' FROM ' + name + ' ORDER BY rowid');
         if (ordered) columns.push('sequence');
+        const missingConversion = table === 'transactions' && !columns.includes('usd_amount_cents');
+        if (missingConversion) columns.push('usd_amount_cents', 'conversion_rate', 'conversion_timestamp', 'conversion_source');
         const parameters = columns.map((_, index) => '$' + (index + 1)).join(', ');
         const insert = 'INSERT INTO ' + name + ' (' + columns.map(quote).join(', ') + ') VALUES (' + parameters + ')';
         let count = 0;
         for (const row of rows.iterate()) {
+          const conversion = missingConversion ? demoQuote(String(row.currency) as Currency, String(row.date)) : undefined;
+          const values = conversion ? { ...row, usd_amount_cents: convertedCents(Number(row.amount_cents), conversion.rate), conversion_rate: conversion.rate,
+            conversion_timestamp: conversion.timestamp, conversion_source: conversion.source } : row;
           await client.query(insert, columns.map(column => {
-            const value = row[column];
+            const value = values[column];
             return value instanceof Uint8Array ? Buffer.from(value) : typeof value === 'bigint' ? String(value) : value;
           }));
           count++;
@@ -58,6 +64,9 @@ export async function importSqlite(filename: string, database: Database) {
           );
         }
       }
+      await client.query(`INSERT INTO memory_lessons (scope, id, topic, kind, content, evidence, binding_field, binding_alias, binding_value, updated_at)
+        SELECT scope, 'binding:' || field || ':' || alias, 'entities/' || field, 'binding', alias || ' means ' || value,
+          '', field, alias, value, 0 FROM aliases ON CONFLICT DO NOTHING`);
       return imported;
     });
   } finally {

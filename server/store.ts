@@ -5,8 +5,10 @@ import { dealSizeChange, detectDrift, driftWindow, summarize, usdCents, type Tra
 import { matchesTransaction, type TransactionFilters } from '../shared/filters.ts';
 import { countryFor } from '../shared/markets.ts';
 import { relatedSalesObservation } from './sales-observation.ts';
+import { createLessonStore } from './lesson-store.ts';
 
-import type { Transaction } from '../shared/money.ts';
+import { recordConversion, recordedQuote, recordedTransaction, type Transaction } from '../shared/money.ts';
+import type { CachedRate } from './exchange-rates.ts';
 import type { Database, SqlConnection, SqlParameter } from './database.ts';
 import type { SpendLedger } from './model-spend.ts';
 
@@ -32,7 +34,7 @@ type Recording =
   | { conflict: true; transaction?: undefined; duplicate?: undefined; change?: undefined; insight?: undefined; observation?: undefined }
   | { transaction: Transaction; duplicate: boolean; conflict?: boolean; change?: StoredChange; insight?: Insight | null; observation: TransactionObservation };
 
-const columns = 'id, customer, amount_cents AS "amountCents", currency, region, rep, date, country';
+const columns = 'transactions.id, customer, amount_cents AS "amountCents", currency, region, rep, date, country, usd_amount_cents AS "usdAmountCents", conversion_rate::float8 AS "conversionRate", conversion_timestamp AS "conversionTimestamp", conversion_source AS "conversionSource"';
 
 function dealSummary({ id, customer, amountCents, currency, rep, date }: Transaction) {
   return { id, customer, amountCents, currency, rep, date };
@@ -82,9 +84,9 @@ export function openStore(database: Database) {
   const insertRep = prepare('INSERT INTO reps (name, home_region) VALUES ($1, $2)');
   const listReps = prepare<{ name: string; homeRegion: string }>('SELECT name, home_region AS "homeRegion" FROM reps ORDER BY name');
   const findRep = prepare('SELECT 1 FROM reps WHERE name = $1');
-  const insertRow = prepare('INSERT INTO transactions (id, customer, amount_cents, currency, region, rep, date, country) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)');
+  const insertRow = prepare('INSERT INTO transactions (id, customer, amount_cents, currency, region, rep, date, country, usd_amount_cents, conversion_rate, conversion_timestamp, conversion_source) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)');
   const getRow = prepare<Transaction>(`SELECT ${columns} FROM transactions WHERE id = $1`);
-  const editRow = prepare('UPDATE transactions SET customer = $1, amount_cents = $2, currency = $3, region = $4, rep = $5, country = $6 WHERE id = $7');
+  const editRow = prepare('UPDATE transactions SET customer = $1, amount_cents = $2, currency = $3, region = $4, rep = $5, country = $6, usd_amount_cents = $7, conversion_rate = $8, conversion_timestamp = $9, conversion_source = $10 WHERE id = $11');
   const deleteRow = prepare('DELETE FROM transactions WHERE id = $1');
   const deleteInsight = prepare('DELETE FROM insights WHERE id = $1');
   const listRows = prepare<Transaction>(`SELECT ${columns} FROM transactions ORDER BY date DESC, sequence DESC`);
@@ -100,11 +102,12 @@ export function openStore(database: Database) {
   const insertInsight = prepare('INSERT INTO insights (id, date, payload) VALUES ($1, $2, $3)');
   const getInsight = prepare<InsightRow>('SELECT id, date, payload FROM insights WHERE id = $1');
   const listInsights = prepare<PayloadRow>('SELECT payload FROM insights ORDER BY date DESC, sequence DESC LIMIT 30');
-  const listAliases = prepare<Alias>('SELECT field, alias, value FROM aliases WHERE scope = $1');
-  const upsertAlias = prepare(`
-    INSERT INTO aliases (scope, field, alias, value) VALUES ($1, $2, $3, $4)
-    ON CONFLICT (scope, field, alias) DO UPDATE SET value = excluded.value
-  `);
+  const readExchangeRates = prepare<CachedRate>('SELECT currency, rate::float8 AS rate, observed_at AS "observedAt", fetched_at AS "fetchedAt" FROM exchange_rates WHERE quote_date = $1');
+  const previousExchangeRate = prepare<CachedRate>(`SELECT currency, rate::float8 AS rate, observed_at AS "observedAt", fetched_at AS "fetchedAt" FROM exchange_rates
+    WHERE currency = $1 AND quote_date <= $2 ORDER BY quote_date DESC LIMIT 1`);
+  const putExchangeRate = prepare(`INSERT INTO exchange_rates (quote_date, currency, rate, observed_at, fetched_at) VALUES ($1, $2, $3, $4, $5)
+    ON CONFLICT (quote_date, currency) DO UPDATE SET rate = excluded.rate, observed_at = excluded.observed_at, fetched_at = excluded.fetched_at
+    WHERE exchange_rates.fetched_at <= excluded.fetched_at`);
   const clearModelSpend = prepare('DELETE FROM model_spend WHERE started_at <= $1');
   const totalModelSpend = prepare<{ total: number }>('SELECT coalesce(sum(micros), 0)::bigint AS total FROM model_spend');
   const addModelSpend = prepare<{ id: number }>('INSERT INTO model_spend (started_at, micros) VALUES ($1, $2) RETURNING id');
@@ -146,18 +149,23 @@ export function openStore(database: Database) {
     }));
   }
 
+  const memory = createLessonStore(prepare, atomic);
+
   async function observationFor(id: string, comparison: ReturnType<typeof dealSizeChange>): Promise<TransactionObservation> {
     return comparison.sampleSize || await hasEarlierSale.get(id) ? comparison : { ...comparison, firstWorkspaceDeal: true };
   }
 
   function insert(transaction: Transaction) {
-    return insertRow.run(transaction.id, transaction.customer, transaction.amountCents, transaction.currency,
-      transaction.region, transaction.rep, transaction.date, transaction.country ?? null);
+    const row = recordedTransaction(transaction);
+    return insertRow.run(row.id, row.customer, row.amountCents, row.currency, row.region, row.rep, row.date, row.country ?? null,
+      row.usdAmountCents, row.conversionRate, row.conversionTimestamp, row.conversionSource);
   }
 
   function sameRow(a: Transaction | null | undefined, b: Transaction | null | undefined) {
     if (!a || !b) return !a && !b;
-    return (Object.keys(a) as (keyof Transaction)[]).every(field => a[field] === b[field]);
+    const left = recordedTransaction(a);
+    const right = recordedTransaction(b);
+    return (Object.keys(left) as (keyof Transaction)[]).every(field => left[field] === right[field]);
   }
 
   async function recordChange(scope: string, plan: StoredChange, at: string) {
@@ -173,7 +181,11 @@ export function openStore(database: Database) {
       await deleteRow.run(before.id);
     }
     else if (!before) await insert(after);
-    else await editRow.run(after.customer, after.amountCents, after.currency, after.region, after.rep, after.country ?? null, after.id);
+    else {
+      const row = recordedTransaction(after);
+      await editRow.run(row.customer, row.amountCents, row.currency, row.region, row.rep, row.country ?? null,
+        row.usdAmountCents, row.conversionRate, row.conversionTimestamp, row.conversionSource, row.id);
+    }
   }
 
   const canUndo = async (plan: StoredChange) => {
@@ -221,6 +233,11 @@ export function openStore(database: Database) {
   return {
     history: createChatHistory(prepare, atomic),
     modelSpend,
+    exchangeRates: (date: string) => readExchangeRates.all(date),
+    priorExchangeRate: (currency: string, date: string) => previousExchangeRate.get(currency, date),
+    saveExchangeRates: (date: string, quotes: CachedRate[]) => atomic(async () => {
+      for (const quote of quotes) await putExchangeRate.run(date, quote.currency, quote.rate, quote.observedAt, quote.fetchedAt);
+    }),
     matchingSales,
     explorationRows: (from: string | null, until: string | null, limit: number) => explorationRows.all(from, until, limit),
     recentInsights,
@@ -233,8 +250,12 @@ export function openStore(database: Database) {
       before: await getRow.get(row.id), after: unpackSandbox(row).transaction,
     }))),
     async proposeSandboxChange(scope: string, conversation: string, plan: SandboxPlan) {
-      await insertPlan.run(plan.id, scope, conversation, JSON.stringify(plan));
-      return { ...plan, status: 'pending' };
+      const before = recordedTransaction(plan.before);
+      const after = plan.after && (plan.after.currency === before.currency
+        ? recordConversion(plan.after, recordedQuote(before)) : recordedTransaction(plan.after));
+      const normalized = { ...plan, before, after };
+      await insertPlan.run(plan.id, scope, conversation, JSON.stringify(normalized));
+      return { ...normalized, status: 'pending' };
     },
     settleSandboxChange(scope: string, conversation: string, id: string, approve: boolean, now: Date): Promise<SettledChange | null> {
       return atomic(async () => {
@@ -318,7 +339,7 @@ export function openStore(database: Database) {
         relatedObservation: order === 'recent' ? relatedSalesObservation(rows, Boolean(filters.currency), { metrics }) : undefined,
       };
     },
-    add: (transaction: Transaction, auditScope?: string): Promise<Recording> => atomic(async () => {
+    add: (transaction: Transaction, auditScope?: string, existingOnly = false): Promise<Recording> => atomic(async () => {
       const previousChange = auditScope && await getChange.get(transaction.id, auditScope);
       if (previousChange && !await getRow.get(transaction.id)) return { conflict: true };
       const existing = await getRow.get(transaction.id);
@@ -331,6 +352,8 @@ export function openStore(database: Database) {
           ...(previousChange && { change: JSON.parse(previousChange.payload) as StoredChange }),
           observation: await observationFor(existing.id, comparison) };
       }
+      if (existingOnly) return { conflict: true };
+      transaction = recordedTransaction(transaction);
       const sample = await sampleRows.all(transaction.region, transaction.currency, driftWindow);
       const comparison = dealSizeChange(transaction, sample);
       const insight = detectDrift(transaction, sample, comparison);
@@ -341,17 +364,18 @@ export function openStore(database: Database) {
       return { transaction: { ...transaction, country: countryFor(transaction) }, insight, duplicate: false, ...(change && { change }),
         observation: await observationFor(transaction.id, comparison) };
     }),
-    aliases: (scope: string) => listAliases.all(scope),
+    memory,
+    aliases: memory.aliases,
     turn: async <Turn = unknown>(scope: string): Promise<Turn | null> => JSON.parse((await loadTurn.get(scope))?.payload ?? 'null'),
     replyContext: async <Context = unknown>(scope: string): Promise<Context | null> => JSON.parse((await loadReplyContext.get(scope))?.payload ?? 'null'),
     rememberReply: (scope: string, context: unknown) => context ? saveReplyContext.run(scope, JSON.stringify(context)) : clearReplyContext.run(scope),
-    rememberDraftLocation: (draftScope: string, pending: unknown, aliasScope: string, learned?: Alias) => atomic(async () => {
-      if (learned) await upsertAlias.run(aliasScope, learned.field, learned.alias, learned.value);
+    rememberDraftLocation: (draftScope: string, pending: unknown, aliasScope: string, learned?: Alias, options?: Parameters<typeof memory.writeBinding>[2]) => atomic(async () => {
+      if (learned) await memory.writeBinding(aliasScope, learned, options);
       if (pending) await saveReplyContext.run(draftScope, JSON.stringify(pending));
       else await clearReplyContext.run(draftScope);
     }),
-    saveResolution: (scope: string, turn: unknown, learned?: Alias, aliasScope = scope) => atomic(async () => {
-      if (learned) await upsertAlias.run(aliasScope, learned.field, learned.alias, learned.value);
+    saveResolution: (scope: string, turn: unknown, learned?: Alias, aliasScope = scope, options?: Parameters<typeof memory.writeBinding>[2]) => atomic(async () => {
+      if (learned) await memory.writeBinding(aliasScope, learned, options);
       await saveTurn.run(scope, JSON.stringify(turn));
     }),
     close: () => database.close(),

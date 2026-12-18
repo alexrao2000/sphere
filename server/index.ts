@@ -14,6 +14,7 @@ try {
     database: connectPostgres(),
     createModel: (spend: SpendLedger) => configuredModel(telemetry, spend),
     telemetry,
+    exchangeRateMode: process.env.SPHERE_FX_MODE === 'demo' ? 'demo' : 'reference',
     exposeTraceIds: process.env.SPHERE_DEBUG_TRACE_IDS === '1',
     onSeed: () => console.log('Generating sales history for a new database…'),
   });
