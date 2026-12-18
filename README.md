@@ -109,7 +109,7 @@ Latency averages the sum of measured turn times over the 50 cases all 4 setups p
 
 The initial memory implementation used a separate model call to review lessons on most substantive turns. In its [78-case run](https://github.com/alexrao2000/sphere/blob/c3135191ea5ecb65ac1693cac804848dac369100/docs/benchmark-results.json), it made 111 memory-review calls and three binding-learning calls. Relative to the Reasoning version, total input tokens grew from 323,369 to 537,152. The second reasoning pass repeated much of the context. The current architecture assesses ordinary memory relevance and learning intent alongside existing routing or planning, using a bounded topic index and escalating to a dedicated operation when the model needs to search, save, revise, or forget a lesson.
 
-In the optimized paired run, Julie used 164 model calls (down from 268), including two dedicated memory-review calls. Estimated cost fell from $0.1153 to $0.0592, a 49% reduction, and mean latency across the 77 cases Julie passed in both runs fell from 6.90 to 6.14 seconds. The remaining case returned an absolute increase where the evaluation expected a percentage increase. A subsequent planner update preserves the grounded candidate and sets percentage change as the default for improvement rankings. A targeted live recheck passed through model planning.
+In the optimized paired run, Julie used 164 model calls (down from 268), including two dedicated memory-review calls. Estimated cost fell from $0.1153 to $0.0592, a 49% reduction, and mean latency across the 77 cases Julie passed in both runs fell from 6.90 to 6.14 seconds. The remaining case returned an absolute increase where the evaluation expected a percentage increase. A subsequent planner update preserves the grounded candidate and sets percentage change as the default for improvement rankings. A targeted live recheck passed through model planning. The resulting revision then passed **78/78** in a separate [full Julie regression](docs/benchmark-julie-regression.json) at four concurrent cases, with 163 model calls and $0.0529 in estimated cost. The paired benchmark above retains the measured two-pair latency and cost.
 
 ### What the Evaluation Measures
 
@@ -117,12 +117,12 @@ The 78-case suite emphasizes reproducible closed-sales lookups, calculations, sc
 
 The separate [memory workflows](test-support/memory-holdouts.js) exercise implicit business definitions, mixed-currency comparisons, combinations of saved definitions, temporary overrides, conversation and browser isolation, revision and forgetting, and relevant older lessons among 65 unrelated topics. These workflows extend the evaluation beyond explicit queries with predetermined scopes. The production design would extend the current browser and conversation scope to authenticated users and organizations.
 
-| Memory workflows | Julie (Basic) | Julie (Reasoning) | Julie (Reasoning + Memory) |
-| --- | ---: | ---: | ---: |
-| Four shared business-definition, override, isolation and revision workflows | 0/4 | 0/4 | 4/4 |
-| Retrieve an older preference among 65 unrelated topics | — | — | 1/1 |
+| Memory workflows | Julie (Basic) | Julie (Reasoning) | Julie (Reasoning + Memory) | Direct Luna |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Four shared business-definition, override, isolation and revision workflows | 0/4 | 0/4 | 4/4 | 1/4 |
+| Retrieve an older preference among 65 unrelated topics | — | — | 1/1 | — |
 
-All five current workflows passed. The first four were also run against the archived Julie revisions using the same model and effort. The older-topic workflow requires a durable lesson store. [Case-level memory evaluation results](docs/benchmark-memory-holdouts.json).
+The final Julie revision passed all five workflows. The first four were also run against the archived Julie revisions and Direct Luna using the same model and effort. The older-topic workflow requires a durable lesson store. [Case-level memory evaluation results](docs/benchmark-memory-holdouts.json).
 
 Run `make eval` for provider-free checks or `make eval-browser` for the browser suite. With model credentials configured, use `make eval-live` and `make eval-followups` to check Julie and `make eval-baseline` for the paired comparison. Use `npm run eval:memory` for the separate memory workflows. [Evaluation setup and methodology](docs/build-and-operation.md#direct-model-baseline)
 

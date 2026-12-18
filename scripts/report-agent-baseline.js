@@ -7,7 +7,7 @@ import { memoryHoldouts } from '../test-support/memory-holdouts.js';
 
 const [filename, revision, ...flags] = process.argv.slice(2);
 assert.ok(filename && /^[a-f0-9]{7,40}$/.test(revision ?? ''),
-  'Usage: node scripts/report-agent-baseline.js <run.jsonl> <revision> [--write] [--basic <run.jsonl> --reasoning <run.jsonl>] [--memory-holdouts <run.jsonl> --memory-basic <run.jsonl> --memory-reasoning <run.jsonl>]');
+  'Usage: node scripts/report-agent-baseline.js <run.jsonl> <revision> [--write] [--basic <run.jsonl> --reasoning <run.jsonl>] [--memory-holdouts <run.jsonl> --memory-revision <revision> --memory-basic <run.jsonl> --memory-reasoning <run.jsonl> --memory-direct <run.jsonl>] [--julie-regression <run.jsonl> --julie-revision <revision>]');
 const composition = new Set(compositionPrompts.map(prompt => prompt.id));
 const followups = new Set([...followUpCases, ...followUpHoldouts].map(check => check.name));
 const categories = ['Live-suite cases', 'Multi-turn follow-ups', 'Additional comparison cases'];
@@ -25,8 +25,7 @@ async function readRun(path, arms) {
   assert.ok(run && run.cases === rows.length && rows.length, 'The run is incomplete.');
   assert.equal(new Set(rows.map(row => row.id)).size, rows.length, 'The report must contain one attempt per case.');
   for (const row of rows) assert.deepEqual(row.arms.map(arm => arm.arm), arms);
-  assert.equal(rows.filter(row => row.arms[0].passed).length, run.Julie);
-  if (arms.length === 2) assert.equal(rows.filter(row => row.arms[1].passed).length, run.direct);
+  for (const [index, arm] of arms.entries()) assert.equal(rows.filter(row => row.arms[index].passed).length, arm === 'Julie' ? run.Julie : run.direct);
   return { run, rows };
 }
 function category(row) {
@@ -67,6 +66,31 @@ const report = {
   direct: measurements(cases.map(row => row.direct), pairCommon.map(row => row.direct)), cases,
 };
 
+function measuredRevision(flag) {
+  const index = flags.indexOf(flag);
+  const value = index >= 0 ? flags[index + 1] : revision;
+  assert.ok(/^[a-f0-9]{7,40}$/.test(value ?? ''), `Supply a valid revision for ${flag}.`);
+  return value;
+}
+
+const julieIndex = flags.indexOf('--julie-regression');
+let julieRegression;
+if (julieIndex >= 0) {
+  const path = flags[julieIndex + 1];
+  assert.ok(path && !path.startsWith('--'), 'Supply the Julie-only regression log.');
+  const { run: regression, rows: regressionRows } = await readRun(path, ['Julie']);
+  assert.equal(regression.suite, 'julie-only');
+  assert.equal(regression.model, run.model);
+  assert.equal(regression.effort, run.effort);
+  const outcomes = regressionRows.map(row => ({ id: row.id, category: category(row), ...metrics(row.arms[0]) }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  fullRun(regression, outcomes);
+  assert.deepEqual(outcomes.map(row => row.id), cases.map(row => row.id));
+  julieRegression = { architectureRevision: measuredRevision('--julie-revision'), model: regression.model, effort: regression.effort,
+    parallelCases: regression.parallel, total: outcomes.length, passed: regression.Julie,
+    ...measurements(outcomes, outcomes.filter(row => row.passed)), cases: outcomes };
+}
+
 const memoryIndex = flags.indexOf('--memory-holdouts');
 let memoryReport;
 if (memoryIndex >= 0) {
@@ -79,12 +103,12 @@ if (memoryIndex >= 0) {
   assert.deepEqual(memoryRows.map(row => row.id).sort(), memoryHoldouts.map(item => item.id).sort(), 'The memory workflow run is incomplete.');
   const outcomes = memoryRows.map(row => ({ id: row.id, group: row.group, ...metrics(row.arms[0]) }))
     .sort((a, b) => a.id.localeCompare(b.id));
-  memoryReport = { architectureRevision: revision, model: memoryRun.model, effort: memoryRun.effort,
+  memoryReport = { architectureRevision: measuredRevision('--memory-revision'), model: memoryRun.model, effort: memoryRun.effort,
     parallelCases: memoryRun.parallel, total: outcomes.length, passed: memoryRun.Julie,
     ...measurements(outcomes, outcomes.filter(row => row.passed)), cases: outcomes };
+  const sharedMemoryCases = memoryHoldouts.filter(item => item.group === 'memory-holdout').map(item => item.id).sort();
   const archivedFlags = historicVersions.map(version => ({ ...version, flag: version.flag.replace('--', '--memory-') }));
   if (archivedFlags.some(version => flags.includes(version.flag))) {
-    const sharedMemoryCases = memoryHoldouts.filter(item => item.group === 'memory-holdout').map(item => item.id).sort();
     memoryReport.historical = await Promise.all(archivedFlags.map(async version => {
       const index = flags.indexOf(version.flag);
       assert.ok(index >= 0 && flags[index + 1] && !flags[index + 1].startsWith('--'), `Supply the ${version.label} memory workflow log.`);
@@ -96,6 +120,18 @@ if (memoryIndex >= 0) {
       return { label: version.label, revision: version.revision, passed: archivedRun.Julie, total: archivedRows.length,
         cases: archivedRows.map(row => ({ id: row.id, ...metrics(row.arms[0]) })).sort((a, b) => a.id.localeCompare(b.id)) };
     }));
+  }
+  const directIndex = flags.indexOf('--memory-direct');
+  if (directIndex >= 0) {
+    const path = flags[directIndex + 1];
+    assert.ok(path && !path.startsWith('--'), 'Supply the Direct Luna memory workflow log.');
+    const { run: directRun, rows: directRows } = await readRun(path, ['Direct tools']);
+    assert.equal(directRun.suite, 'memory-holdouts');
+    assert.equal(directRun.model, memoryRun.model);
+    assert.equal(directRun.effort, memoryRun.effort);
+    assert.deepEqual(directRows.map(row => row.id).sort(), sharedMemoryCases);
+    memoryReport.direct = { label: 'Direct Luna', revision: measuredRevision('--memory-revision'), passed: directRun.direct,
+      total: directRows.length, cases: directRows.map(row => ({ id: row.id, ...metrics(row.arms[0]) })).sort((a, b) => a.id.localeCompare(b.id)) };
   }
 }
 
@@ -195,6 +231,7 @@ if (flags.includes('--write')) {
     writeFile(new URL('../docs/benchmark-results.json', import.meta.url), JSON.stringify(report, null, 2) + '\n'),
     ...(refreshHistory ? [writeFile(historyPath, JSON.stringify(history, null, 2) + '\n')] : []),
     ...(memoryReport ? [writeFile(new URL('../docs/benchmark-memory-holdouts.json', import.meta.url), JSON.stringify(memoryReport, null, 2) + '\n')] : []),
+    ...(julieRegression ? [writeFile(new URL('../docs/benchmark-julie-regression.json', import.meta.url), JSON.stringify(julieRegression, null, 2) + '\n')] : []),
     writeFile(readmePath, readme.replace(new RegExp(`${startMarker}[\\s\\S]*?${endMarker}`), () => readmeSection)),
   ]);
 }

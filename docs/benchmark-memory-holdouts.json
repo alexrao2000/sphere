@@ -1,44 +1,44 @@
 {
-  "architectureRevision": "1b1f3457ae51aded23eecaa794013a8e32c930b6",
+  "architectureRevision": "5efe0266ef7b33e15d4607cb37094ebd664d9f4b",
   "model": "gpt-6-luna",
   "effort": "medium",
   "parallelCases": 2,
   "total": 5,
   "passed": 5,
-  "averageSuccessfulLatencyMs": 20345.6,
-  "totalModelCalls": 40,
-  "totalCostMicros": 14050,
+  "averageSuccessfulLatencyMs": 21177,
+  "totalModelCalls": 41,
+  "totalCostMicros": 17361,
   "cases": [
     {
       "id": "combined-business-definitions-and-temporary-override",
       "group": "memory-holdout",
       "passed": true,
-      "latencyMs": 43295,
-      "costMicros": 6093,
+      "latencyMs": 42417,
+      "costMicros": 7014,
       "calls": 13,
-      "inputTokens": 35188,
-      "outputTokens": 6035,
+      "inputTokens": 35648,
+      "outputTokens": 6259,
       "stageUsage": {
         "memory_review": {
           "calls": 2,
-          "latencyMs": 3512,
-          "inputTokens": 2171,
-          "outputTokens": 478,
-          "costMicros": 632
+          "latencyMs": 2625,
+          "inputTokens": 2170,
+          "outputTokens": 305,
+          "costMicros": 544
         },
         "sales_filters": {
           "calls": 8,
-          "latencyMs": 35013,
-          "inputTokens": 29221,
-          "outputTokens": 5031,
-          "costMicros": 4248
+          "latencyMs": 34030,
+          "inputTokens": 29571,
+          "outputTokens": 5307,
+          "costMicros": 5169
         },
         "sales_answer": {
           "calls": 3,
-          "latencyMs": 4232,
-          "inputTokens": 3796,
-          "outputTokens": 526,
-          "costMicros": 1213
+          "latencyMs": 5621,
+          "inputTokens": 3907,
+          "outputTokens": 647,
+          "costMicros": 1301
         }
       }
     },
@@ -46,32 +46,32 @@
       "id": "conversation-and-browser-memory-isolation",
       "group": "memory-holdout",
       "passed": true,
-      "latencyMs": 10770,
-      "costMicros": 1080,
+      "latencyMs": 11883,
+      "costMicros": 1093,
       "calls": 6,
-      "inputTokens": 10752,
-      "outputTokens": 1356,
+      "inputTokens": 10894,
+      "outputTokens": 1160,
       "stageUsage": {
         "memory_review": {
           "calls": 1,
-          "latencyMs": 1876,
+          "latencyMs": 1845,
           "inputTokens": 1008,
-          "outputTokens": 260,
-          "costMicros": 231
+          "outputTokens": 218,
+          "costMicros": 210
         },
         "request_route": {
           "calls": 3,
-          "latencyMs": 5214,
-          "inputTokens": 2234,
-          "outputTokens": 591,
-          "costMicros": 520
+          "latencyMs": 5891,
+          "inputTokens": 2292,
+          "outputTokens": 455,
+          "costMicros": 458
         },
         "sales_filters": {
           "calls": 2,
-          "latencyMs": 3639,
-          "inputTokens": 7510,
-          "outputTokens": 505,
-          "costMicros": 329
+          "latencyMs": 4076,
+          "inputTokens": 7594,
+          "outputTokens": 487,
+          "costMicros": 425
         }
       }
     },
@@ -79,32 +79,32 @@
       "id": "implicit-term-mixed-currency-and-territories",
       "group": "memory-holdout",
       "passed": true,
-      "latencyMs": 16641,
-      "costMicros": 1629,
+      "latencyMs": 13821,
+      "costMicros": 2388,
       "calls": 6,
-      "inputTokens": 16409,
-      "outputTokens": 1980,
+      "inputTokens": 16586,
+      "outputTokens": 1769,
       "stageUsage": {
         "sales_filters": {
           "calls": 4,
-          "latencyMs": 12956,
-          "inputTokens": 14374,
-          "outputTokens": 1646,
-          "costMicros": 1258
+          "latencyMs": 10625,
+          "inputTokens": 14548,
+          "outputTokens": 1448,
+          "costMicros": 2023
         },
         "memory_review": {
           "calls": 1,
-          "latencyMs": 1194,
+          "latencyMs": 1303,
           "inputTokens": 1020,
-          "outputTokens": 153,
-          "costMicros": 179
+          "outputTokens": 148,
+          "costMicros": 176
         },
         "sales_answer": {
           "calls": 1,
-          "latencyMs": 2438,
-          "inputTokens": 1015,
-          "outputTokens": 181,
-          "costMicros": 192
+          "latencyMs": 1426,
+          "inputTokens": 1018,
+          "outputTokens": 173,
+          "costMicros": 189
         }
       }
     },
@@ -112,32 +112,32 @@
       "id": "older-presentation-lesson-among-distractor-topics",
       "group": "memory-scale-holdout",
       "passed": true,
-      "latencyMs": 14221,
-      "costMicros": 2970,
-      "calls": 5,
-      "inputTokens": 13394,
-      "outputTokens": 2028,
+      "latencyMs": 20167,
+      "costMicros": 3647,
+      "calls": 6,
+      "inputTokens": 18104,
+      "outputTokens": 2378,
       "stageUsage": {
         "sales_filters": {
-          "calls": 2,
-          "latencyMs": 8871,
-          "inputTokens": 7552,
-          "outputTokens": 1414,
-          "costMicros": 1352
+          "calls": 3,
+          "latencyMs": 14890,
+          "inputTokens": 12216,
+          "outputTokens": 1791,
+          "costMicros": 2033
         },
         "memory_review": {
           "calls": 2,
-          "latencyMs": 1913,
-          "inputTokens": 4841,
-          "outputTokens": 153,
-          "costMicros": 1287
+          "latencyMs": 2460,
+          "inputTokens": 4871,
+          "outputTokens": 210,
+          "costMicros": 1323
         },
         "sales_answer": {
           "calls": 1,
-          "latencyMs": 3400,
-          "inputTokens": 1001,
-          "outputTokens": 461,
-          "costMicros": 331
+          "latencyMs": 2780,
+          "inputTokens": 1017,
+          "outputTokens": 377,
+          "costMicros": 291
         }
       }
     },
@@ -145,32 +145,32 @@
       "id": "revise-and-forget-denomination-defined-in-earlier-chat",
       "group": "memory-holdout",
       "passed": true,
-      "latencyMs": 16801,
-      "costMicros": 2278,
+      "latencyMs": 17597,
+      "costMicros": 3219,
       "calls": 10,
-      "inputTokens": 22265,
-      "outputTokens": 1968,
+      "inputTokens": 22349,
+      "outputTokens": 2220,
       "stageUsage": {
         "memory_review": {
           "calls": 4,
-          "latencyMs": 5206,
-          "inputTokens": 4190,
-          "outputTokens": 668,
-          "costMicros": 1081
+          "latencyMs": 4856,
+          "inputTokens": 4189,
+          "outputTokens": 574,
+          "costMicros": 1034
         },
         "conversation_reply": {
           "calls": 4,
-          "latencyMs": 5427,
+          "latencyMs": 5378,
           "inputTokens": 10354,
-          "outputTokens": 471,
-          "costMicros": 458
+          "outputTokens": 565,
+          "costMicros": 505
         },
         "sales_filters": {
           "calls": 2,
-          "latencyMs": 6050,
-          "inputTokens": 7721,
-          "outputTokens": 829,
-          "costMicros": 739
+          "latencyMs": 7263,
+          "inputTokens": 7806,
+          "outputTokens": 1081,
+          "costMicros": 1680
         }
       }
     }
@@ -349,5 +349,85 @@
         }
       ]
     }
-  ]
+  ],
+  "direct": {
+    "label": "Direct Luna",
+    "revision": "5efe0266ef7b33e15d4607cb37094ebd664d9f4b",
+    "passed": 1,
+    "total": 4,
+    "cases": [
+      {
+        "id": "combined-business-definitions-and-temporary-override",
+        "passed": false,
+        "latencyMs": 6884,
+        "costMicros": 1658,
+        "calls": 5,
+        "inputTokens": 16485,
+        "outputTokens": 562,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 5,
+            "latencyMs": 6874,
+            "inputTokens": 16485,
+            "outputTokens": 562,
+            "costMicros": 1658
+          }
+        }
+      },
+      {
+        "id": "conversation-and-browser-memory-isolation",
+        "passed": true,
+        "latencyMs": 11944,
+        "costMicros": 1524,
+        "calls": 10,
+        "inputTokens": 34698,
+        "outputTokens": 883,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 10,
+            "latencyMs": 11899,
+            "inputTokens": 34698,
+            "outputTokens": 883,
+            "costMicros": 1524
+          }
+        }
+      },
+      {
+        "id": "implicit-term-mixed-currency-and-territories",
+        "passed": false,
+        "latencyMs": 4964,
+        "costMicros": 1219,
+        "calls": 3,
+        "inputTokens": 8925,
+        "outputTokens": 446,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 4955,
+            "inputTokens": 8925,
+            "outputTokens": 446,
+            "costMicros": 1219
+          }
+        }
+      },
+      {
+        "id": "revise-and-forget-denomination-defined-in-earlier-chat",
+        "passed": false,
+        "latencyMs": 5144,
+        "costMicros": 913,
+        "calls": 4,
+        "inputTokens": 12659,
+        "outputTokens": 426,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 4,
+            "latencyMs": 5129,
+            "inputTokens": 12659,
+            "outputTokens": 426,
+            "costMicros": 913
+          }
+        }
+      }
+    ]
+  }
 }

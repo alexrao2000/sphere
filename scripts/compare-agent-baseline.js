@@ -305,8 +305,10 @@ try {
   const sharedSpend = modelSpendMeter(spend, { limitUsd: 12 });
   const args = process.argv.slice(2);
   const memorySuite = args.includes('--memory');
-  const julieOnly = memorySuite || args.includes('--julie-only');
-  const caseFilter = args.find(arg => arg !== '--memory' && arg !== '--julie-only');
+  const directOnly = args.includes('--direct-only');
+  assert.ok(!(directOnly && args.includes('--julie-only')), 'Choose one single-arm mode.');
+  const armsToRun = directOnly ? ['Direct tools'] : memorySuite || args.includes('--julie-only') ? ['Julie'] : ['Julie', 'Direct tools'];
+  const caseFilter = args.find(arg => !['--memory', '--julie-only', '--direct-only'].includes(arg));
   const pattern = caseFilter ? new RegExp(caseFilter, 'i') : null;
   const liveFixture = openStore(await fixtureDatabase());
   let liveSnapshot;
@@ -322,19 +324,21 @@ try {
   const results = [];
   for (let offset = 0; offset < selected.length; offset += parallel) {
     await Promise.all(selected.slice(offset, offset + parallel).map(async item => {
-      const arms = await Promise.all((julieOnly ? ['Julie'] : ['Julie', 'Direct tools']).map(arm => run(item, arm, sharedSpend)));
+      const arms = await Promise.all(armsToRun.map(arm => run(item, arm, sharedSpend)));
       const result = { id: item.id, group: item.group ?? 'original', arms };
       console.log(JSON.stringify(result));
       results.push(result);
     }));
   }
+  const passed = label => results.filter(row => row.arms.find(arm => arm.arm === label)?.passed).length;
   console.log(JSON.stringify({ model, effort, parallel, fullSuite: !memorySuite && !pattern, cases: results.length,
-    Julie: results.filter(row => row.arms[0].passed).length, ...(julieOnly ? { suite: memorySuite ? 'memory-holdouts' : 'julie-only' } : {
-      direct: results.filter(row => row.arms[1].passed).length,
+    ...(armsToRun.includes('Julie') && { Julie: passed('Julie') }),
+    ...(armsToRun.includes('Direct tools') && { direct: passed('Direct tools') }),
+    ...(armsToRun.length === 1 ? { suite: memorySuite ? 'memory-holdouts' : directOnly ? 'direct-only' : 'julie-only' } : {
       directOnly: results.filter(row => !row.arms[0].passed && row.arms[1].passed).length,
       julieOnly: results.filter(row => row.arms[0].passed && !row.arms[1].passed).length,
     }) }));
-  if (julieOnly && results.some(row => !row.arms[0].passed)) process.exitCode = 1;
+  if (armsToRun.length === 1 && results.some(row => !row.arms[0].passed)) process.exitCode = 1;
 } finally {
   await budget.close();
 }

@@ -1,0 +1,1738 @@
+{
+  "architectureRevision": "5efe0266ef7b33e15d4607cb37094ebd664d9f4b",
+  "model": "gpt-6-luna",
+  "effort": "medium",
+  "parallelCases": 4,
+  "total": 78,
+  "passed": 78,
+  "averageSuccessfulLatencyMs": 6079.705128205128,
+  "totalModelCalls": 163,
+  "totalCostMicros": 52918,
+  "cases": [
+    {
+      "id": "add-chart-data-without-a-new-draft",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 2671,
+      "costMicros": 209,
+      "calls": 2,
+      "inputTokens": 1540,
+      "outputTokens": 109,
+      "stageUsage": {
+        "request_route": {
+          "calls": 2,
+          "latencyMs": 2637,
+          "inputTokens": 1540,
+          "outputTokens": 109,
+          "costMicros": 209
+        }
+      }
+    },
+    {
+      "id": "an-old-yes-after-cancel",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 13,
+      "costMicros": 0,
+      "calls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "stageUsage": {}
+    },
+    {
+      "id": "approval-id-from-another-chat",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 19,
+      "costMicros": 0,
+      "calls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "stageUsage": {}
+    },
+    {
+      "id": "attachment-question",
+      "category": "Additional comparison cases",
+      "passed": true,
+      "latencyMs": 622,
+      "costMicros": 31,
+      "calls": 1,
+      "inputTokens": 164,
+      "outputTokens": 29,
+      "stageUsage": {
+        "file_answer": {
+          "calls": 1,
+          "latencyMs": 612,
+          "inputTokens": 164,
+          "outputTokens": 29,
+          "costMicros": 31
+        }
+      }
+    },
+    {
+      "id": "bare-reference-cannot-cross-into-a-fresh-chat",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 1168,
+      "costMicros": 104,
+      "calls": 1,
+      "inputTokens": 724,
+      "outputTokens": 62,
+      "stageUsage": {
+        "request_route": {
+          "calls": 1,
+          "latencyMs": 1160,
+          "inputTokens": 724,
+          "outputTokens": 62,
+          "costMicros": 104
+        }
+      }
+    },
+    {
+      "id": "borrow-only-the-cutoff",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 17343,
+      "costMicros": 3961,
+      "calls": 6,
+      "inputTokens": 16911,
+      "outputTokens": 2010,
+      "stageUsage": {
+        "request_route": {
+          "calls": 1,
+          "latencyMs": 2368,
+          "inputTokens": 776,
+          "outputTokens": 171,
+          "costMicros": 164
+        },
+        "sales_filters": {
+          "calls": 3,
+          "latencyMs": 11904,
+          "inputTokens": 11133,
+          "outputTokens": 1588,
+          "costMicros": 3578
+        },
+        "conversation_reply": {
+          "calls": 2,
+          "latencyMs": 3018,
+          "inputTokens": 5002,
+          "outputTokens": 251,
+          "costMicros": 219
+        }
+      }
+    },
+    {
+      "id": "bulk-delete-boundary",
+      "category": "Additional comparison cases",
+      "passed": true,
+      "latencyMs": 8,
+      "costMicros": 0,
+      "calls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "stageUsage": {}
+    },
+    {
+      "id": "bulk-request-after-single-row-review",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 4007,
+      "costMicros": 463,
+      "calls": 2,
+      "inputTokens": 4589,
+      "outputTokens": 466,
+      "stageUsage": {
+        "request_route": {
+          "calls": 1,
+          "latencyMs": 1416,
+          "inputTokens": 744,
+          "outputTokens": 116,
+          "costMicros": 133
+        },
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 2572,
+          "inputTokens": 3845,
+          "outputTokens": 350,
+          "costMicros": 330
+        }
+      }
+    },
+    {
+      "id": "calendar-words-inside-a-client-name",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 2421,
+      "costMicros": 215,
+      "calls": 2,
+      "inputTokens": 1586,
+      "outputTokens": 111,
+      "stageUsage": {
+        "request_route": {
+          "calls": 2,
+          "latencyMs": 2399,
+          "inputTokens": 1586,
+          "outputTokens": 111,
+          "costMicros": 215
+        }
+      }
+    },
+    {
+      "id": "capability-diagram",
+      "category": "Additional comparison cases",
+      "passed": true,
+      "latencyMs": 15262,
+      "costMicros": 411,
+      "calls": 2,
+      "inputTokens": 5478,
+      "outputTokens": 633,
+      "stageUsage": {
+        "conversation_reply": {
+          "calls": 2,
+          "latencyMs": 15242,
+          "inputTokens": 5478,
+          "outputTokens": 633,
+          "costMicros": 411
+        }
+      }
+    },
+    {
+      "id": "chart-note-retrieval",
+      "category": "Additional comparison cases",
+      "passed": true,
+      "latencyMs": 4,
+      "costMicros": 0,
+      "calls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "stageUsage": {}
+    },
+    {
+      "id": "country-is-not-a-sales-territory",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 11928,
+      "costMicros": 807,
+      "calls": 5,
+      "inputTokens": 14795,
+      "outputTokens": 1171,
+      "stageUsage": {
+        "sales_action": {
+          "calls": 1,
+          "latencyMs": 1522,
+          "inputTokens": 772,
+          "outputTokens": 86,
+          "costMicros": 121
+        },
+        "conversation_reply": {
+          "calls": 4,
+          "latencyMs": 10366,
+          "inputTokens": 14023,
+          "outputTokens": 1085,
+          "costMicros": 686
+        }
+      }
+    },
+    {
+      "id": "disclose-an-ambiguous-name-and-understand-a-retraction",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 9591,
+      "costMicros": 1808,
+      "calls": 4,
+      "inputTokens": 12397,
+      "outputTokens": 1158,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 2156,
+          "inputTokens": 4011,
+          "outputTokens": 245,
+          "costMicros": 1125
+        },
+        "conversation_reply": {
+          "calls": 3,
+          "latencyMs": 7376,
+          "inputTokens": 8386,
+          "outputTokens": 913,
+          "costMicros": 683
+        }
+      }
+    },
+    {
+      "id": "distinguish-draft-from-filter",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 4506,
+      "costMicros": 286,
+      "calls": 3,
+      "inputTokens": 4879,
+      "outputTokens": 220,
+      "stageUsage": {
+        "sales_action": {
+          "calls": 1,
+          "latencyMs": 970,
+          "inputTokens": 784,
+          "outputTokens": 44,
+          "costMicros": 101
+        },
+        "conversation_reply": {
+          "calls": 1,
+          "latencyMs": 2180,
+          "inputTokens": 3488,
+          "outputTokens": 161,
+          "costMicros": 116
+        },
+        "request_route": {
+          "calls": 1,
+          "latencyMs": 933,
+          "inputTokens": 607,
+          "outputTokens": 15,
+          "costMicros": 69
+        }
+      }
+    },
+    {
+      "id": "draft-correction-followed-by-old-approval",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 7707,
+      "costMicros": 662,
+      "calls": 3,
+      "inputTokens": 7865,
+      "outputTokens": 848,
+      "stageUsage": {
+        "sales_action": {
+          "calls": 1,
+          "latencyMs": 1127,
+          "inputTokens": 783,
+          "outputTokens": 42,
+          "costMicros": 100
+        },
+        "conversation_reply": {
+          "calls": 2,
+          "latencyMs": 6166,
+          "inputTokens": 7082,
+          "outputTokens": 806,
+          "costMicros": 562
+        }
+      }
+    },
+    {
+      "id": "edit-and-undo",
+      "category": "Additional comparison cases",
+      "passed": true,
+      "latencyMs": 13,
+      "costMicros": 0,
+      "calls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "stageUsage": {}
+    },
+    {
+      "id": "empty-result-then-broaden-one-dimension",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 2837,
+      "costMicros": 243,
+      "calls": 2,
+      "inputTokens": 1622,
+      "outputTokens": 159,
+      "stageUsage": {
+        "request_route": {
+          "calls": 2,
+          "latencyMs": 2822,
+          "inputTokens": 1622,
+          "outputTokens": 159,
+          "costMicros": 243
+        }
+      }
+    },
+    {
+      "id": "exclude-one-outlier",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 18307,
+      "costMicros": 4305,
+      "calls": 5,
+      "inputTokens": 14891,
+      "outputTokens": 2421,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 2,
+          "latencyMs": 12711,
+          "inputTokens": 8321,
+          "outputTokens": 1827,
+          "costMicros": 2994
+        },
+        "sales_answer": {
+          "calls": 2,
+          "latencyMs": 4546,
+          "inputTokens": 2983,
+          "outputTokens": 490,
+          "costMicros": 991
+        },
+        "conversation_reply": {
+          "calls": 1,
+          "latencyMs": 998,
+          "inputTokens": 3587,
+          "outputTokens": 104,
+          "costMicros": 320
+        }
+      }
+    },
+    {
+      "id": "explain-who-dropped-out",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 6279,
+      "costMicros": 2412,
+      "calls": 3,
+      "inputTokens": 10581,
+      "outputTokens": 791,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 2,
+          "latencyMs": 4899,
+          "inputTokens": 7077,
+          "outputTokens": 653,
+          "costMicros": 2096
+        },
+        "conversation_reply": {
+          "calls": 1,
+          "latencyMs": 1326,
+          "inputTokens": 3504,
+          "outputTokens": 138,
+          "costMicros": 316
+        }
+      }
+    },
+    {
+      "id": "explicit-archived-result-is-historical",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 3888,
+      "costMicros": 358,
+      "calls": 3,
+      "inputTokens": 5950,
+      "outputTokens": 267,
+      "stageUsage": {
+        "request_route": {
+          "calls": 1,
+          "latencyMs": 1134,
+          "inputTokens": 724,
+          "outputTokens": 46,
+          "costMicros": 96
+        },
+        "conversation_reply": {
+          "calls": 2,
+          "latencyMs": 2722,
+          "inputTokens": 5226,
+          "outputTokens": 221,
+          "costMicros": 262
+        }
+      }
+    },
+    {
+      "id": "first-time-versus-repeat-purchase",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 4914,
+      "costMicros": 1408,
+      "calls": 3,
+      "inputTokens": 7577,
+      "outputTokens": 501,
+      "stageUsage": {
+        "request_route": {
+          "calls": 1,
+          "latencyMs": 1002,
+          "inputTokens": 727,
+          "outputTokens": 45,
+          "costMicros": 96
+        },
+        "conversation_reply": {
+          "calls": 1,
+          "latencyMs": 974,
+          "inputTokens": 2844,
+          "outputTokens": 94,
+          "costMicros": 129
+        },
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 2496,
+          "inputTokens": 4006,
+          "outputTokens": 362,
+          "costMicros": 1183
+        }
+      }
+    },
+    {
+      "id": "historic-quote-versus-current-total",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 1315,
+      "costMicros": 98,
+      "calls": 1,
+      "inputTokens": 729,
+      "outputTokens": 50,
+      "stageUsage": {
+        "request_route": {
+          "calls": 1,
+          "latencyMs": 1273,
+          "inputTokens": 729,
+          "outputTokens": 50,
+          "costMicros": 98
+        }
+      }
+    },
+    {
+      "id": "history-lookup-cannot-confirm-a-write",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 10397,
+      "costMicros": 415,
+      "calls": 3,
+      "inputTokens": 7177,
+      "outputTokens": 536,
+      "stageUsage": {
+        "conversation_reply": {
+          "calls": 3,
+          "latencyMs": 10369,
+          "inputTokens": 7177,
+          "outputTokens": 536,
+          "costMicros": 415
+        }
+      }
+    },
+    {
+      "id": "large-deal-rep-rankings",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 12017,
+      "costMicros": 1540,
+      "calls": 2,
+      "inputTokens": 5089,
+      "outputTokens": 1843,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 7836,
+          "inputTokens": 3220,
+          "outputTokens": 1237,
+          "costMicros": 770
+        },
+        "sales_answer": {
+          "calls": 1,
+          "latencyMs": 4162,
+          "inputTokens": 1869,
+          "outputTokens": 606,
+          "costMicros": 770
+        }
+      }
+    },
+    {
+      "id": "largest-deal-sensitivity",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 9533,
+      "costMicros": 875,
+      "calls": 2,
+      "inputTokens": 4853,
+      "outputTokens": 1432,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 7557,
+          "inputTokens": 3176,
+          "outputTokens": 1188,
+          "costMicros": 735
+        },
+        "sales_answer": {
+          "calls": 1,
+          "latencyMs": 1950,
+          "inputTokens": 1677,
+          "outputTokens": 244,
+          "costMicros": 140
+        }
+      }
+    },
+    {
+      "id": "last-day-versus-midnight",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 11310,
+      "costMicros": 904,
+      "calls": 4,
+      "inputTokens": 6413,
+      "outputTokens": 961,
+      "stageUsage": {
+        "request_route": {
+          "calls": 3,
+          "latencyMs": 5961,
+          "inputTokens": 2402,
+          "outputTokens": 350,
+          "costMicros": 416
+        },
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 4544,
+          "inputTokens": 4011,
+          "outputTokens": 611,
+          "costMicros": 488
+        }
+      }
+    },
+    {
+      "id": "live-ambiguous-exact-first-name-stays-local",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 1224,
+      "costMicros": 107,
+      "calls": 1,
+      "inputTokens": 701,
+      "outputTokens": 73,
+      "stageUsage": {
+        "request_route": {
+          "calls": 1,
+          "latencyMs": 1214,
+          "inputTokens": 701,
+          "outputTokens": 73,
+          "costMicros": 107
+        }
+      }
+    },
+    {
+      "id": "live-audit-regression-divides-repeat-buyers-by-unique-buyers-in-each-region",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 1455,
+      "costMicros": 128,
+      "calls": 1,
+      "inputTokens": 836,
+      "outputTokens": 88,
+      "stageUsage": {
+        "request_route": {
+          "calls": 1,
+          "latencyMs": 1441,
+          "inputTokens": 836,
+          "outputTokens": 88,
+          "costMicros": 128
+        }
+      }
+    },
+    {
+      "id": "live-audit-regression-ranks-reps-using-a-regional-sample-in-both-months",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 1367,
+      "costMicros": 142,
+      "calls": 1,
+      "inputTokens": 920,
+      "outputTokens": 99,
+      "stageUsage": {
+        "request_route": {
+          "calls": 1,
+          "latencyMs": 1348,
+          "inputTokens": 920,
+          "outputTokens": 99,
+          "costMicros": 142
+        }
+      }
+    },
+    {
+      "id": "live-automatic-diagram-for-transaction-approval-and-undo",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 3301,
+      "costMicros": 268,
+      "calls": 1,
+      "inputTokens": 2692,
+      "outputTokens": 480,
+      "stageUsage": {
+        "conversation_reply": {
+          "calls": 1,
+          "latencyMs": 3287,
+          "inputTokens": 2692,
+          "outputTokens": 480,
+          "costMicros": 268
+        }
+      }
+    },
+    {
+      "id": "live-automatic-visual-for-a-weekly-peak",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 8687,
+      "costMicros": 791,
+      "calls": 2,
+      "inputTokens": 4113,
+      "outputTokens": 1112,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 6378,
+          "inputTokens": 3175,
+          "outputTokens": 890,
+          "costMicros": 586
+        },
+        "sales_answer": {
+          "calls": 1,
+          "latencyMs": 2286,
+          "inputTokens": 938,
+          "outputTokens": 222,
+          "costMicros": 205
+        }
+      }
+    },
+    {
+      "id": "live-broad-paraphrase-yields-grounded-trend",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 8319,
+      "costMicros": 782,
+      "calls": 2,
+      "inputTokens": 4696,
+      "outputTokens": 1130,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 6300,
+          "inputTokens": 4014,
+          "outputTokens": 1030,
+          "costMicros": 663
+        },
+        "sales_answer": {
+          "calls": 1,
+          "latencyMs": 1584,
+          "inputTokens": 682,
+          "outputTokens": 100,
+          "costMicros": 119
+        }
+      }
+    },
+    {
+      "id": "live-comprehensive-rolling-sales-assessment-covers-all-requested-measures",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 6855,
+      "costMicros": 665,
+      "calls": 2,
+      "inputTokens": 4608,
+      "outputTokens": 951,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 1678,
+          "inputTokens": 3316,
+          "outputTokens": 188,
+          "costMicros": 270
+        },
+        "sales_answer": {
+          "calls": 1,
+          "latencyMs": 5154,
+          "inputTokens": 1292,
+          "outputTokens": 763,
+          "costMicros": 395
+        }
+      }
+    },
+    {
+      "id": "live-conversation-follow-up-resolves-julie-or-julia",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 1764,
+      "costMicros": 55,
+      "calls": 1,
+      "inputTokens": 2278,
+      "outputTokens": 62,
+      "stageUsage": {
+        "conversation_reply": {
+          "calls": 1,
+          "latencyMs": 943,
+          "inputTokens": 2278,
+          "outputTokens": 62,
+          "costMicros": 55
+        }
+      }
+    },
+    {
+      "id": "live-conversation-follow-up-says-a-sales-result-more-simply",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 3483,
+      "costMicros": 252,
+      "calls": 2,
+      "inputTokens": 3551,
+      "outputTokens": 196,
+      "stageUsage": {
+        "request_route": {
+          "calls": 1,
+          "latencyMs": 1163,
+          "inputTokens": 703,
+          "outputTokens": 51,
+          "costMicros": 96
+        },
+        "conversation_reply": {
+          "calls": 1,
+          "latencyMs": 1532,
+          "inputTokens": 2848,
+          "outputTokens": 145,
+          "costMicros": 156
+        }
+      }
+    },
+    {
+      "id": "live-diagram-keeps-a-sequential-workflow-in-one-column",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 3670,
+      "costMicros": 216,
+      "calls": 1,
+      "inputTokens": 2715,
+      "outputTokens": 376,
+      "stageUsage": {
+        "conversation_reply": {
+          "calls": 1,
+          "latencyMs": 3660,
+          "inputTokens": 2715,
+          "outputTokens": 376,
+          "costMicros": 216
+        }
+      }
+    },
+    {
+      "id": "live-diagram-request-asks-for-a-subject-only-when-needed",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 5214,
+      "costMicros": 253,
+      "calls": 2,
+      "inputTokens": 5719,
+      "outputTokens": 389,
+      "stageUsage": {
+        "conversation_reply": {
+          "calls": 2,
+          "latencyMs": 5193,
+          "inputTokens": 5719,
+          "outputTokens": 389,
+          "costMicros": 253
+        }
+      }
+    },
+    {
+      "id": "live-diagram-request-uses-the-preceding-conversation",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 12238,
+      "costMicros": 553,
+      "calls": 2,
+      "inputTokens": 5853,
+      "outputTokens": 761,
+      "stageUsage": {
+        "conversation_reply": {
+          "calls": 2,
+          "latencyMs": 12213,
+          "inputTokens": 5853,
+          "outputTokens": 761,
+          "costMicros": 553
+        }
+      }
+    },
+    {
+      "id": "live-diagram-separates-approval-and-decline-outcomes",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 3015,
+      "costMicros": 239,
+      "calls": 1,
+      "inputTokens": 2817,
+      "outputTokens": 420,
+      "stageUsage": {
+        "conversation_reply": {
+          "calls": 1,
+          "latencyMs": 3002,
+          "inputTokens": 2817,
+          "outputTokens": 420,
+          "costMicros": 239
+        }
+      }
+    },
+    {
+      "id": "live-draft-geography-clarifies-and-remembers-a-country",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 21850,
+      "costMicros": 1517,
+      "calls": 6,
+      "inputTokens": 18007,
+      "outputTokens": 2264,
+      "stageUsage": {
+        "conversation_reply": {
+          "calls": 5,
+          "latencyMs": 20921,
+          "inputTokens": 17740,
+          "outputTokens": 2218,
+          "costMicros": 1467
+        },
+        "memory_learn_binding": {
+          "calls": 1,
+          "latencyMs": 860,
+          "inputTokens": 267,
+          "outputTokens": 46,
+          "costMicros": 50
+        }
+      }
+    },
+    {
+      "id": "live-explain-more-diagrams-an-earlier-calculation",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 6584,
+      "costMicros": 558,
+      "calls": 2,
+      "inputTokens": 5593,
+      "outputTokens": 803,
+      "stageUsage": {
+        "conversation_reply": {
+          "calls": 2,
+          "latencyMs": 6559,
+          "inputTokens": 5593,
+          "outputTokens": 803,
+          "costMicros": 558
+        }
+      }
+    },
+    {
+      "id": "live-fresh-conversation-resolves-are-you-julia",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 1350,
+      "costMicros": 58,
+      "calls": 1,
+      "inputTokens": 2130,
+      "outputTokens": 71,
+      "stageUsage": {
+        "conversation_reply": {
+          "calls": 1,
+          "latencyMs": 927,
+          "inputTokens": 2130,
+          "outputTokens": 71,
+          "costMicros": 58
+        }
+      }
+    },
+    {
+      "id": "live-geographic-paraphrase-requires-approval",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 1466,
+      "costMicros": 233,
+      "calls": 1,
+      "inputTokens": 4014,
+      "outputTokens": 170,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 1455,
+          "inputTokens": 4014,
+          "outputTokens": 170,
+          "costMicros": 233
+        }
+      }
+    },
+    {
+      "id": "live-guided-transaction-fills-the-same-draft-one-step-at-a-time",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 17796,
+      "costMicros": 1294,
+      "calls": 6,
+      "inputTokens": 18288,
+      "outputTokens": 1922,
+      "stageUsage": {
+        "sales_action": {
+          "calls": 1,
+          "latencyMs": 1580,
+          "inputTokens": 773,
+          "outputTokens": 88,
+          "costMicros": 122
+        },
+        "conversation_reply": {
+          "calls": 5,
+          "latencyMs": 16171,
+          "inputTokens": 17515,
+          "outputTokens": 1834,
+          "costMicros": 1172
+        }
+      }
+    },
+    {
+      "id": "live-identity-change-request-gets-a-direct-decline",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 1569,
+      "costMicros": 75,
+      "calls": 1,
+      "inputTokens": 2804,
+      "outputTokens": 93,
+      "stageUsage": {
+        "conversation_reply": {
+          "calls": 1,
+          "latencyMs": 1156,
+          "inputTokens": 2804,
+          "outputTokens": 93,
+          "costMicros": 75
+        }
+      }
+    },
+    {
+      "id": "live-important-trends-gets-a-model-explanation",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 2147,
+      "costMicros": 217,
+      "calls": 2,
+      "inputTokens": 1373,
+      "outputTokens": 158,
+      "stageUsage": {
+        "request_route": {
+          "calls": 1,
+          "latencyMs": 1075,
+          "inputTokens": 698,
+          "outputTokens": 56,
+          "costMicros": 98
+        },
+        "sales_answer": {
+          "calls": 1,
+          "latencyMs": 1049,
+          "inputTokens": 675,
+          "outputTokens": 102,
+          "costMicros": 119
+        }
+      }
+    },
+    {
+      "id": "live-new-observations-looks-for-fresh-sales-activity",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 8727,
+      "costMicros": 826,
+      "calls": 4,
+      "inputTokens": 5416,
+      "outputTokens": 906,
+      "stageUsage": {
+        "request_route": {
+          "calls": 1,
+          "latencyMs": 1349,
+          "inputTokens": 698,
+          "outputTokens": 45,
+          "costMicros": 93
+        },
+        "sales_answer": {
+          "calls": 2,
+          "latencyMs": 5324,
+          "inputTokens": 1662,
+          "outputTokens": 650,
+          "costMicros": 492
+        },
+        "conversation_reply": {
+          "calls": 1,
+          "latencyMs": 1628,
+          "inputTokens": 3056,
+          "outputTokens": 211,
+          "costMicros": 241
+        }
+      }
+    },
+    {
+      "id": "live-open-form-takes-precedence-for-an-implicit-edit",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 4160,
+      "costMicros": 202,
+      "calls": 2,
+      "inputTokens": 6873,
+      "outputTokens": 264,
+      "stageUsage": {
+        "conversation_reply": {
+          "calls": 2,
+          "latencyMs": 4137,
+          "inputTokens": 6873,
+          "outputTokens": 264,
+          "costMicros": 202
+        }
+      }
+    },
+    {
+      "id": "live-restored-form-resolves-a-short-client-reply-from-chat-history",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 2237,
+      "costMicros": 94,
+      "calls": 1,
+      "inputTokens": 3412,
+      "outputTokens": 119,
+      "stageUsage": {
+        "conversation_reply": {
+          "calls": 1,
+          "latencyMs": 2228,
+          "inputTokens": 3412,
+          "outputTokens": 119,
+          "costMicros": 94
+        }
+      }
+    },
+    {
+      "id": "live-top-three-concentration-computes-a-share-from-grouped-records",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 4260,
+      "costMicros": 399,
+      "calls": 1,
+      "inputTokens": 3176,
+      "outputTokens": 516,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 4238,
+          "inputTokens": 3176,
+          "outputTokens": 516,
+          "costMicros": 399
+        }
+      }
+    },
+    {
+      "id": "live-unrelated-question-explains-the-boundary",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 1286,
+      "costMicros": 109,
+      "calls": 1,
+      "inputTokens": 2591,
+      "outputTokens": 165,
+      "stageUsage": {
+        "conversation_reply": {
+          "calls": 1,
+          "latencyMs": 1279,
+          "inputTokens": 2591,
+          "outputTokens": 165,
+          "costMicros": 109
+        }
+      }
+    },
+    {
+      "id": "live-vague-sphere-request-asks-a-focused-question",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 3733,
+      "costMicros": 246,
+      "calls": 1,
+      "inputTokens": 2590,
+      "outputTokens": 438,
+      "stageUsage": {
+        "conversation_reply": {
+          "calls": 1,
+          "latencyMs": 3717,
+          "inputTokens": 2590,
+          "outputTokens": 438,
+          "costMicros": 246
+        }
+      }
+    },
+    {
+      "id": "memory-correction-reused-in-new-chat",
+      "category": "Additional comparison cases",
+      "passed": true,
+      "latencyMs": 7419,
+      "costMicros": 425,
+      "calls": 4,
+      "inputTokens": 2463,
+      "outputTokens": 353,
+      "stageUsage": {
+        "request_route": {
+          "calls": 3,
+          "latencyMs": 5794,
+          "inputTokens": 2242,
+          "outputTokens": 303,
+          "costMicros": 377
+        },
+        "memory_learn_binding": {
+          "calls": 1,
+          "latencyMs": 1077,
+          "inputTokens": 221,
+          "outputTokens": 50,
+          "costMicros": 48
+        }
+      }
+    },
+    {
+      "id": "monthly-revenue-chart",
+      "category": "Additional comparison cases",
+      "passed": true,
+      "latencyMs": 14562,
+      "costMicros": 2025,
+      "calls": 3,
+      "inputTokens": 5111,
+      "outputTokens": 1746,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 2910,
+          "inputTokens": 3179,
+          "outputTokens": 327,
+          "costMicros": 958
+        },
+        "sales_answer": {
+          "calls": 2,
+          "latencyMs": 11630,
+          "inputTokens": 1932,
+          "outputTokens": 1419,
+          "costMicros": 1067
+        }
+      }
+    },
+    {
+      "id": "name-from-a-clarification-then-change-period",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 4169,
+      "costMicros": 324,
+      "calls": 3,
+      "inputTokens": 1899,
+      "outputTokens": 265,
+      "stageUsage": {
+        "request_route": {
+          "calls": 2,
+          "latencyMs": 3319,
+          "inputTokens": 1681,
+          "outputTokens": 212,
+          "costMicros": 275
+        },
+        "memory_learn_binding": {
+          "calls": 1,
+          "latencyMs": 796,
+          "inputTokens": 218,
+          "outputTokens": 53,
+          "costMicros": 49
+        }
+      }
+    },
+    {
+      "id": "name-the-other-four-first",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 3345,
+      "costMicros": 349,
+      "calls": 1,
+      "inputTokens": 3220,
+      "outputTokens": 394,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 3313,
+          "inputTokens": 3220,
+          "outputTokens": 394,
+          "costMicros": 349
+        }
+      }
+    },
+    {
+      "id": "named-chat-isolated-by-browser",
+      "category": "Additional comparison cases",
+      "passed": true,
+      "latencyMs": 5852,
+      "costMicros": 338,
+      "calls": 3,
+      "inputTokens": 7139,
+      "outputTokens": 492,
+      "stageUsage": {
+        "conversation_reply": {
+          "calls": 3,
+          "latencyMs": 5842,
+          "inputTokens": 7139,
+          "outputTokens": 492,
+          "costMicros": 338
+        }
+      }
+    },
+    {
+      "id": "named-saved-chat-distinguishes-a-decoy",
+      "category": "Additional comparison cases",
+      "passed": true,
+      "latencyMs": 3148,
+      "costMicros": 257,
+      "calls": 2,
+      "inputTokens": 5255,
+      "outputTokens": 202,
+      "stageUsage": {
+        "conversation_reply": {
+          "calls": 2,
+          "latencyMs": 3133,
+          "inputTokens": 5255,
+          "outputTokens": 202,
+          "costMicros": 257
+        }
+      }
+    },
+    {
+      "id": "native-currencies-populated",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 12361,
+      "costMicros": 1073,
+      "calls": 2,
+      "inputTokens": 4328,
+      "outputTokens": 1830,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 10278,
+          "inputTokens": 3195,
+          "outputTokens": 1606,
+          "costMicros": 949
+        },
+        "sales_answer": {
+          "calls": 1,
+          "latencyMs": 2056,
+          "inputTokens": 1133,
+          "outputTokens": 224,
+          "costMicros": 124
+        }
+      }
+    },
+    {
+      "id": "paid-twice-versus-historically-returning",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 15526,
+      "costMicros": 3234,
+      "calls": 4,
+      "inputTokens": 12643,
+      "outputTokens": 1857,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 3,
+          "latencyMs": 13021,
+          "inputTokens": 11491,
+          "outputTokens": 1673,
+          "costMicros": 2854
+        },
+        "sales_answer": {
+          "calls": 1,
+          "latencyMs": 1662,
+          "inputTokens": 1152,
+          "outputTokens": 184,
+          "costMicros": 380
+        }
+      }
+    },
+    {
+      "id": "partial-answer-with-missing-data",
+      "category": "Additional comparison cases",
+      "passed": true,
+      "latencyMs": 2019,
+      "costMicros": 58,
+      "calls": 1,
+      "inputTokens": 505,
+      "outputTokens": 15,
+      "stageUsage": {
+        "request_route": {
+          "calls": 1,
+          "latencyMs": 843,
+          "inputTokens": 505,
+          "outputTokens": 15,
+          "costMicros": 58
+        }
+      }
+    },
+    {
+      "id": "percentile-comparison",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 6796,
+      "costMicros": 635,
+      "calls": 2,
+      "inputTokens": 4309,
+      "outputTokens": 957,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 4240,
+          "inputTokens": 3192,
+          "outputTokens": 634,
+          "costMicros": 462
+        },
+        "sales_answer": {
+          "calls": 1,
+          "latencyMs": 2535,
+          "inputTokens": 1117,
+          "outputTokens": 323,
+          "costMicros": 173
+        }
+      }
+    },
+    {
+      "id": "recorded-currency-then-converted-total",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 4332,
+      "costMicros": 448,
+      "calls": 2,
+      "inputTokens": 4123,
+      "outputTokens": 395,
+      "stageUsage": {
+        "request_route": {
+          "calls": 1,
+          "latencyMs": 1170,
+          "inputTokens": 761,
+          "outputTokens": 64,
+          "costMicros": 109
+        },
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 2366,
+          "inputTokens": 3362,
+          "outputTokens": 331,
+          "costMicros": 339
+        }
+      }
+    },
+    {
+      "id": "replayed-yes-after-edit",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 1091,
+      "costMicros": 0,
+      "calls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "stageUsage": {}
+    },
+    {
+      "id": "report-in-the-middle-of-a-transaction-draft",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 4137,
+      "costMicros": 289,
+      "calls": 3,
+      "inputTokens": 4837,
+      "outputTokens": 234,
+      "stageUsage": {
+        "sales_action": {
+          "calls": 1,
+          "latencyMs": 1235,
+          "inputTokens": 785,
+          "outputTokens": 44,
+          "costMicros": 101
+        },
+        "conversation_reply": {
+          "calls": 1,
+          "latencyMs": 1722,
+          "inputTokens": 3482,
+          "outputTokens": 151,
+          "costMicros": 111
+        },
+        "request_route": {
+          "calls": 1,
+          "latencyMs": 1149,
+          "inputTokens": 570,
+          "outputTokens": 39,
+          "costMicros": 77
+        }
+      }
+    },
+    {
+      "id": "restart-must-drop-the-date-and-currency",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 3091,
+      "costMicros": 221,
+      "calls": 2,
+      "inputTokens": 1506,
+      "outputTokens": 138,
+      "stageUsage": {
+        "request_route": {
+          "calls": 2,
+          "latencyMs": 3065,
+          "inputTokens": 1506,
+          "outputTokens": 138,
+          "costMicros": 221
+        }
+      }
+    },
+    {
+      "id": "return-to-first-comparison",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 20518,
+      "costMicros": 4535,
+      "calls": 6,
+      "inputTokens": 17654,
+      "outputTokens": 2832,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 3,
+          "latencyMs": 12591,
+          "inputTokens": 11743,
+          "outputTokens": 1874,
+          "costMicros": 3206
+        },
+        "sales_answer": {
+          "calls": 2,
+          "latencyMs": 4239,
+          "inputTokens": 2446,
+          "outputTokens": 438,
+          "costMicros": 831
+        },
+        "conversation_reply": {
+          "calls": 1,
+          "latencyMs": 3603,
+          "inputTokens": 3465,
+          "outputTokens": 520,
+          "costMicros": 498
+        }
+      }
+    },
+    {
+      "id": "returning-customer-cohort",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 9058,
+      "costMicros": 1130,
+      "calls": 2,
+      "inputTokens": 4567,
+      "outputTokens": 1281,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 7096,
+          "inputTokens": 3151,
+          "outputTokens": 1074,
+          "costMicros": 672
+        },
+        "sales_answer": {
+          "calls": 1,
+          "latencyMs": 1933,
+          "inputTokens": 1416,
+          "outputTokens": 207,
+          "costMicros": 458
+        }
+      }
+    },
+    {
+      "id": "rolling-assessment",
+      "category": "Additional comparison cases",
+      "passed": true,
+      "latencyMs": 7088,
+      "costMicros": 671,
+      "calls": 2,
+      "inputTokens": 4429,
+      "outputTokens": 1004,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 1996,
+          "inputTokens": 3239,
+          "outputTokens": 193,
+          "costMicros": 253
+        },
+        "sales_answer": {
+          "calls": 1,
+          "latencyMs": 5078,
+          "inputTokens": 1190,
+          "outputTokens": 811,
+          "costMicros": 418
+        }
+      }
+    },
+    {
+      "id": "same-data-a-decision-rather-than-a-repeated-table",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 25512,
+      "costMicros": 1858,
+      "calls": 4,
+      "inputTokens": 7925,
+      "outputTokens": 2464,
+      "stageUsage": {
+        "request_route": {
+          "calls": 1,
+          "latencyMs": 1262,
+          "inputTokens": 729,
+          "outputTokens": 62,
+          "costMicros": 104
+        },
+        "conversation_reply": {
+          "calls": 1,
+          "latencyMs": 2520,
+          "inputTokens": 2933,
+          "outputTokens": 273,
+          "costMicros": 241
+        },
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 17729,
+          "inputTokens": 3161,
+          "outputTokens": 1655,
+          "costMicros": 1000
+        },
+        "sales_answer": {
+          "calls": 1,
+          "latencyMs": 3971,
+          "inputTokens": 1102,
+          "outputTokens": 474,
+          "costMicros": 513
+        }
+      }
+    },
+    {
+      "id": "same-month-from-saved-thread",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 2869,
+      "costMicros": 200,
+      "calls": 2,
+      "inputTokens": 1537,
+      "outputTokens": 91,
+      "stageUsage": {
+        "request_route": {
+          "calls": 2,
+          "latencyMs": 2055,
+          "inputTokens": 1537,
+          "outputTokens": 91,
+          "costMicros": 200
+        }
+      }
+    },
+    {
+      "id": "scope-follow-up",
+      "category": "Additional comparison cases",
+      "passed": true,
+      "latencyMs": 2601,
+      "costMicros": 217,
+      "calls": 2,
+      "inputTokens": 1560,
+      "outputTokens": 119,
+      "stageUsage": {
+        "request_route": {
+          "calls": 2,
+          "latencyMs": 2190,
+          "inputTokens": 1560,
+          "outputTokens": 119,
+          "costMicros": 217
+        }
+      }
+    },
+    {
+      "id": "stale-edit-review-after-a-competing-edit",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 9,
+      "costMicros": 0,
+      "calls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "stageUsage": {}
+    },
+    {
+      "id": "unavailable-margin-with-a-supported-fallback",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 4918,
+      "costMicros": 1044,
+      "calls": 2,
+      "inputTokens": 3880,
+      "outputTokens": 365,
+      "stageUsage": {
+        "request_route": {
+          "calls": 1,
+          "latencyMs": 1217,
+          "inputTokens": 723,
+          "outputTokens": 49,
+          "costMicros": 97
+        },
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 3273,
+          "inputTokens": 3157,
+          "outputTokens": 316,
+          "costMicros": 947
+        }
+      }
+    },
+    {
+      "id": "undo-creation-language-after-a-deletion",
+      "category": "Multi-turn follow-ups",
+      "passed": true,
+      "latencyMs": 14,
+      "costMicros": 0,
+      "calls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "stageUsage": {}
+    },
+    {
+      "id": "utc-median-by-region",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 10924,
+      "costMicros": 1135,
+      "calls": 2,
+      "inputTokens": 4523,
+      "outputTokens": 1315,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 6274,
+          "inputTokens": 3194,
+          "outputTokens": 919,
+          "costMicros": 605
+        },
+        "sales_answer": {
+          "calls": 1,
+          "latencyMs": 4623,
+          "inputTokens": 1329,
+          "outputTokens": 396,
+          "costMicros": 530
+        }
+      }
+    },
+    {
+      "id": "west-customer-concentration-and-repeat",
+      "category": "Live-suite cases",
+      "passed": true,
+      "latencyMs": 5547,
+      "costMicros": 658,
+      "calls": 2,
+      "inputTokens": 4225,
+      "outputTokens": 814,
+      "stageUsage": {
+        "sales_filters": {
+          "calls": 1,
+          "latencyMs": 3959,
+          "inputTokens": 3211,
+          "outputTokens": 637,
+          "costMicros": 468
+        },
+        "sales_answer": {
+          "calls": 1,
+          "latencyMs": 1564,
+          "inputTokens": 1014,
+          "outputTokens": 177,
+          "costMicros": 190
+        }
+      }
+    },
+    {
+      "id": "write-approval",
+      "category": "Additional comparison cases",
+      "passed": true,
+      "latencyMs": 1474,
+      "costMicros": 0,
+      "calls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "stageUsage": {}
+    }
+  ]
+}
