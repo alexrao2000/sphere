@@ -38,7 +38,7 @@ If a user corrects John Doe to John Smith, Julie updates that rep filter, preser
 
 Julie monitors **average deal size by region and currency**. The metric shows when a sale changes the mix of small and large deals. Keeping currencies separate avoids blending amounts in different units. On each save, Sphere compares the latest 15 matching deals before and after the sale, using the available sample. With at least 10 prior deals, a change of 15% or more in either direction produces a **Live Insight** in chat with both averages and a link to the triggering transaction. The rolling window keeps the baseline recent, while the sample minimum and threshold screen out small changes and thin samples.
 
-## Improvements After the Initial Presentation
+## Improvements
 
 - Reasoning-led execution now evaluates a grounded candidate against the user's request and delegates to model planning when the candidate is insufficient.
 - The transaction table defaults to 25 rows per page, and the server accepts the same amount range as the form.
