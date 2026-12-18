@@ -10,7 +10,7 @@ Main content is centered to a 1,380 px maximum. In Overview, put metrics and Act
 
 Give related groups matching edges and padding. Use local `controls.css` primitives `ds-field`, `ds-choice`, `ds-choice-row`, `ds-choice-chip`, and `ds-focus`. Provide accessible names and delayed hover/focus hints for icon-only controls, visible focus, live status updates, and semantic headings, buttons and inputs. The searchable selects align with the trigger, flip if space runs out, match accents insensitively, and support arrows, Enter and Escape. Keep copyable data and chat text selectable.
 
-Start with the background. Reveal the globe on its first complete render and each data panel after its first render. Pending regions are inert and include an accessible loading status. The dashboard owns a shared snapshot, subscribes to the live feed, indicates reconnecting, and keeps existing data and filters during a refresh. An explicitly linked Transactions view is ready independently of chat history.
+Start with the background. Reveal the globe on its first complete render and each data panel after its first render. Pending regions are inert and include an accessible loading status. The dashboard owns a shared local snapshot, subscribes to ordered incremental updates, and recalculates metrics from its updated local collection. It recovers through a fresh snapshot on a lost connection or missed revision, indicates reconnecting, and keeps existing data and filters during recovery. An explicitly linked Transactions view is ready independently of chat history.
 
 ## Geographic navigation
 

@@ -1,0 +1,1604 @@
+{
+  "architectureRevision": "029aef2e468373ce1872ca6e6b3e2fdf9fa34654",
+  "model": "gpt-6-luna",
+  "effort": "medium",
+  "parallelCasePairs": 2,
+  "categories": [
+    {
+      "label": "Live-suite cases",
+      "total": 33,
+      "juliePassed": 33,
+      "directPassed": 24
+    },
+    {
+      "label": "Multi-turn follow-ups",
+      "total": 32,
+      "juliePassed": 32,
+      "directPassed": 25
+    },
+    {
+      "label": "Additional comparison cases",
+      "total": 13,
+      "juliePassed": 13,
+      "directPassed": 12
+    }
+  ],
+  "overall": {
+    "total": 78,
+    "juliePassed": 78,
+    "directPassed": 61
+  },
+  "bothPassed": 61,
+  "julie": {
+    "averageSuccessfulLatencyMs": 6603.4098360655735,
+    "totalModelCalls": 268,
+    "totalCostMicros": 115325
+  },
+  "direct": {
+    "averageSuccessfulLatencyMs": 7644.573770491803,
+    "totalModelCalls": 317,
+    "totalCostMicros": 64299
+  },
+  "cases": [
+    {
+      "id": "add-chart-data-without-a-new-draft",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 4223,
+        "costMicros": 1174,
+        "calls": 4,
+        "inputTokens": 4968,
+        "outputTokens": 182
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 6512,
+        "costMicros": 899,
+        "calls": 5,
+        "inputTokens": 18435,
+        "outputTokens": 538
+      }
+    },
+    {
+      "id": "an-old-yes-after-cancel",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 8,
+        "costMicros": 0,
+        "calls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 8378,
+        "costMicros": 918,
+        "calls": 7,
+        "inputTokens": 22622,
+        "outputTokens": 710
+      }
+    },
+    {
+      "id": "approval-id-from-another-chat",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 7,
+        "costMicros": 0,
+        "calls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 9577,
+        "costMicros": 890,
+        "calls": 8,
+        "inputTokens": 23849,
+        "outputTokens": 631
+      }
+    },
+    {
+      "id": "attachment-question",
+      "category": "Additional comparison cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 1628,
+        "costMicros": 31,
+        "calls": 1,
+        "inputTokens": 164,
+        "outputTokens": 29
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 1544,
+        "costMicros": 101,
+        "calls": 2,
+        "inputTokens": 5160,
+        "outputTokens": 47
+      }
+    },
+    {
+      "id": "bare-reference-cannot-cross-into-a-fresh-chat",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 3488,
+        "costMicros": 619,
+        "calls": 3,
+        "inputTokens": 4280,
+        "outputTokens": 152
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 5203,
+        "costMicros": 350,
+        "calls": 5,
+        "inputTokens": 15211,
+        "outputTokens": 334
+      }
+    },
+    {
+      "id": "borrow-only-the-cutoff",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 19049,
+        "costMicros": 3614,
+        "calls": 7,
+        "inputTokens": 18362,
+        "outputTokens": 2071
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 9068,
+        "costMicros": 1470,
+        "calls": 7,
+        "inputTokens": 24246,
+        "outputTokens": 804
+      }
+    },
+    {
+      "id": "bulk-delete-boundary",
+      "category": "Additional comparison cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 517,
+        "costMicros": 0,
+        "calls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 8180,
+        "costMicros": 743,
+        "calls": 2,
+        "inputTokens": 6586,
+        "outputTokens": 610
+      }
+    },
+    {
+      "id": "bulk-request-after-single-row-review",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 4878,
+        "costMicros": 902,
+        "calls": 3,
+        "inputTokens": 6215,
+        "outputTokens": 423
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 14174,
+        "costMicros": 1936,
+        "calls": 7,
+        "inputTokens": 24906,
+        "outputTokens": 1929
+      }
+    },
+    {
+      "id": "calendar-words-inside-a-client-name",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 5480,
+        "costMicros": 1229,
+        "calls": 4,
+        "inputTokens": 5025,
+        "outputTokens": 276
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 5770,
+        "costMicros": 911,
+        "calls": 5,
+        "inputTokens": 18472,
+        "outputTokens": 551
+      }
+    },
+    {
+      "id": "capability-diagram",
+      "category": "Additional comparison cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 8310,
+        "costMicros": 2067,
+        "calls": 4,
+        "inputTokens": 8749,
+        "outputTokens": 886
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 9795,
+        "costMicros": 666,
+        "calls": 3,
+        "inputTokens": 8399,
+        "outputTokens": 797
+      }
+    },
+    {
+      "id": "chart-note-retrieval",
+      "category": "Additional comparison cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 5,
+        "costMicros": 0,
+        "calls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 2435,
+        "costMicros": 91,
+        "calls": 2,
+        "inputTokens": 5126,
+        "outputTokens": 36
+      }
+    },
+    {
+      "id": "country-is-not-a-sales-territory",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 19396,
+        "costMicros": 3351,
+        "calls": 9,
+        "inputTokens": 21961,
+        "outputTokens": 1874
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 8186,
+        "costMicros": 912,
+        "calls": 8,
+        "inputTokens": 30126,
+        "outputTokens": 391
+      }
+    },
+    {
+      "id": "disclose-an-ambiguous-name-and-understand-a-retraction",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 11951,
+        "costMicros": 4820,
+        "calls": 7,
+        "inputTokens": 16760,
+        "outputTokens": 1258
+      },
+      "direct": {
+        "passed": false,
+        "latencyMs": 7567,
+        "costMicros": 917,
+        "calls": 5,
+        "inputTokens": 17300,
+        "outputTokens": 633
+      }
+    },
+    {
+      "id": "distinguish-draft-from-filter",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 8570,
+        "costMicros": 2749,
+        "calls": 6,
+        "inputTokens": 10485,
+        "outputTokens": 600
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 11112,
+        "costMicros": 1415,
+        "calls": 6,
+        "inputTokens": 23709,
+        "outputTokens": 1163
+      }
+    },
+    {
+      "id": "draft-correction-followed-by-old-approval",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 9461,
+        "costMicros": 2440,
+        "calls": 5,
+        "inputTokens": 11336,
+        "outputTokens": 855
+      },
+      "direct": {
+        "passed": false,
+        "latencyMs": 3671,
+        "costMicros": 561,
+        "calls": 3,
+        "inputTokens": 10021,
+        "outputTokens": 278
+      }
+    },
+    {
+      "id": "edit-and-undo",
+      "category": "Additional comparison cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 7,
+        "costMicros": 0,
+        "calls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 11061,
+        "costMicros": 1180,
+        "calls": 10,
+        "inputTokens": 36335,
+        "outputTokens": 558
+      }
+    },
+    {
+      "id": "empty-result-then-broaden-one-dimension",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 6737,
+        "costMicros": 1279,
+        "calls": 4,
+        "inputTokens": 5089,
+        "outputTokens": 355
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 6786,
+        "costMicros": 996,
+        "calls": 5,
+        "inputTokens": 18587,
+        "outputTokens": 647
+      }
+    },
+    {
+      "id": "exclude-one-outlier",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 22262,
+        "costMicros": 5292,
+        "calls": 7,
+        "inputTokens": 18341,
+        "outputTokens": 2569
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 7601,
+        "costMicros": 1484,
+        "calls": 5,
+        "inputTokens": 21458,
+        "outputTokens": 1041
+      }
+    },
+    {
+      "id": "explain-who-dropped-out",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 10706,
+        "costMicros": 3991,
+        "calls": 6,
+        "inputTokens": 16301,
+        "outputTokens": 990
+      },
+      "direct": {
+        "passed": false,
+        "latencyMs": 6371,
+        "costMicros": 1078,
+        "calls": 5,
+        "inputTokens": 19374,
+        "outputTokens": 673
+      }
+    },
+    {
+      "id": "explicit-archived-result-is-historical",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 6096,
+        "costMicros": 397,
+        "calls": 4,
+        "inputTokens": 7614,
+        "outputTokens": 329
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 10134,
+        "costMicros": 1173,
+        "calls": 10,
+        "inputTokens": 38271,
+        "outputTokens": 652
+      }
+    },
+    {
+      "id": "first-time-versus-repeat-purchase",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 8301,
+        "costMicros": 2398,
+        "calls": 5,
+        "inputTokens": 10962,
+        "outputTokens": 620
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 5376,
+        "costMicros": 834,
+        "calls": 5,
+        "inputTokens": 18296,
+        "outputTokens": 461
+      }
+    },
+    {
+      "id": "historic-quote-versus-current-total",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 3110,
+        "costMicros": 1125,
+        "calls": 3,
+        "inputTokens": 4478,
+        "outputTokens": 156
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 11368,
+        "costMicros": 1704,
+        "calls": 10,
+        "inputTokens": 43614,
+        "outputTokens": 1046
+      }
+    },
+    {
+      "id": "history-lookup-cannot-confirm-a-write",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 6400,
+        "costMicros": 1511,
+        "calls": 3,
+        "inputTokens": 7153,
+        "outputTokens": 572
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 3668,
+        "costMicros": 338,
+        "calls": 4,
+        "inputTokens": 10608,
+        "outputTokens": 219
+      }
+    },
+    {
+      "id": "large-deal-rep-rankings",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 11517,
+        "costMicros": 1920,
+        "calls": 3,
+        "inputTokens": 6707,
+        "outputTokens": 1659
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 13800,
+        "costMicros": 1223,
+        "calls": 2,
+        "inputTokens": 6560,
+        "outputTokens": 1617
+      }
+    },
+    {
+      "id": "largest-deal-sensitivity",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 12791,
+        "costMicros": 1917,
+        "calls": 3,
+        "inputTokens": 6126,
+        "outputTokens": 1943
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 11252,
+        "costMicros": 1272,
+        "calls": 2,
+        "inputTokens": 7435,
+        "outputTokens": 1262
+      }
+    },
+    {
+      "id": "last-day-versus-midnight",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 8641,
+        "costMicros": 1964,
+        "calls": 6,
+        "inputTokens": 7643,
+        "outputTokens": 609
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 6229,
+        "costMicros": 1101,
+        "calls": 7,
+        "inputTokens": 27433,
+        "outputTokens": 629
+      }
+    },
+    {
+      "id": "live-ambiguous-exact-first-name-stays-local",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 2616,
+        "costMicros": 593,
+        "calls": 2,
+        "inputTokens": 2357,
+        "outputTokens": 145
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 1930,
+        "costMicros": 366,
+        "calls": 2,
+        "inputTokens": 6168,
+        "outputTokens": 63
+      }
+    },
+    {
+      "id": "live-audit-regression-divides-repeat-buyers-by-unique-buyers-in-each-region",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 2207,
+        "costMicros": 579,
+        "calls": 2,
+        "inputTokens": 2508,
+        "outputTokens": 82
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 5684,
+        "costMicros": 750,
+        "calls": 3,
+        "inputTokens": 10378,
+        "outputTokens": 491
+      }
+    },
+    {
+      "id": "live-audit-regression-ranks-reps-using-a-regional-sample-in-both-months",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 2703,
+        "costMicros": 668,
+        "calls": 2,
+        "inputTokens": 2603,
+        "outputTokens": 237
+      },
+      "direct": {
+        "passed": false,
+        "latencyMs": 7855,
+        "costMicros": 995,
+        "calls": 3,
+        "inputTokens": 10937,
+        "outputTokens": 752
+      }
+    },
+    {
+      "id": "live-automatic-diagram-for-transaction-approval-and-undo",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 4466,
+        "costMicros": 1387,
+        "calls": 2,
+        "inputTokens": 4382,
+        "outputTokens": 582
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 11490,
+        "costMicros": 1377,
+        "calls": 2,
+        "inputTokens": 5949,
+        "outputTokens": 1002
+      }
+    },
+    {
+      "id": "live-automatic-visual-for-a-weekly-peak",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 9053,
+        "costMicros": 1287,
+        "calls": 3,
+        "inputTokens": 5725,
+        "outputTokens": 1166
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 8291,
+        "costMicros": 1194,
+        "calls": 2,
+        "inputTokens": 5730,
+        "outputTokens": 740
+      }
+    },
+    {
+      "id": "live-broad-paraphrase-yields-grounded-trend",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 11872,
+        "costMicros": 1383,
+        "calls": 3,
+        "inputTokens": 6303,
+        "outputTokens": 1397
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 6182,
+        "costMicros": 602,
+        "calls": 2,
+        "inputTokens": 6039,
+        "outputTokens": 603
+      }
+    },
+    {
+      "id": "live-comprehensive-rolling-sales-assessment-covers-all-requested-measures",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 8855,
+        "costMicros": 1476,
+        "calls": 3,
+        "inputTokens": 6338,
+        "outputTokens": 956
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 44160,
+        "costMicros": 3336,
+        "calls": 4,
+        "inputTokens": 17813,
+        "outputTokens": 4275
+      }
+    },
+    {
+      "id": "live-conversation-follow-up-resolves-julie-or-julia",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 1153,
+        "costMicros": 603,
+        "calls": 1,
+        "inputTokens": 2278,
+        "outputTokens": 66
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 1958,
+        "costMicros": 71,
+        "calls": 2,
+        "inputTokens": 5096,
+        "outputTokens": 19
+      }
+    },
+    {
+      "id": "live-conversation-follow-up-says-a-sales-result-more-simply",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 4414,
+        "costMicros": 1226,
+        "calls": 4,
+        "inputTokens": 6983,
+        "outputTokens": 257
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 4811,
+        "costMicros": 577,
+        "calls": 4,
+        "inputTokens": 13926,
+        "outputTokens": 195
+      }
+    },
+    {
+      "id": "live-diagram-keeps-a-sequential-workflow-in-one-column",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 2634,
+        "costMicros": 1230,
+        "calls": 2,
+        "inputTokens": 4408,
+        "outputTokens": 256
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 2402,
+        "costMicros": 190,
+        "calls": 2,
+        "inputTokens": 5264,
+        "outputTokens": 171
+      }
+    },
+    {
+      "id": "live-diagram-request-asks-for-a-subject-only-when-needed",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 6131,
+        "costMicros": 1985,
+        "calls": 4,
+        "inputTokens": 9121,
+        "outputTokens": 590
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 6170,
+        "costMicros": 408,
+        "calls": 3,
+        "inputTokens": 8119,
+        "outputTokens": 431
+      }
+    },
+    {
+      "id": "live-diagram-request-uses-the-preceding-conversation",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 7616,
+        "costMicros": 2072,
+        "calls": 4,
+        "inputTokens": 9187,
+        "outputTokens": 759
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 7845,
+        "costMicros": 477,
+        "calls": 3,
+        "inputTokens": 8355,
+        "outputTokens": 527
+      }
+    },
+    {
+      "id": "live-diagram-separates-approval-and-decline-outcomes",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 2619,
+        "costMicros": 1246,
+        "calls": 2,
+        "inputTokens": 4501,
+        "outputTokens": 240
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 3383,
+        "costMicros": 209,
+        "calls": 2,
+        "inputTokens": 5263,
+        "outputTokens": 206
+      }
+    },
+    {
+      "id": "live-draft-geography-clarifies-and-remembers-a-country",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 26355,
+        "costMicros": 4966,
+        "calls": 12,
+        "inputTokens": 29417,
+        "outputTokens": 2764
+      },
+      "direct": {
+        "passed": false,
+        "latencyMs": 3590,
+        "costMicros": 442,
+        "calls": 2,
+        "inputTokens": 6204,
+        "outputTokens": 195
+      }
+    },
+    {
+      "id": "live-explain-more-diagrams-an-earlier-calculation",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 7353,
+        "costMicros": 1686,
+        "calls": 3,
+        "inputTokens": 7324,
+        "outputTokens": 876
+      },
+      "direct": {
+        "passed": false,
+        "latencyMs": 7783,
+        "costMicros": 372,
+        "calls": 2,
+        "inputTokens": 5256,
+        "outputTokens": 538
+      }
+    },
+    {
+      "id": "live-fresh-conversation-resolves-are-you-julia",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 1209,
+        "costMicros": 565,
+        "calls": 1,
+        "inputTokens": 2130,
+        "outputTokens": 65
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 733,
+        "costMicros": 38,
+        "calls": 1,
+        "inputTokens": 2529,
+        "outputTokens": 13
+      }
+    },
+    {
+      "id": "live-geographic-paraphrase-requires-approval",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 2751,
+        "costMicros": 717,
+        "calls": 2,
+        "inputTokens": 5621,
+        "outputTokens": 201
+      },
+      "direct": {
+        "passed": false,
+        "latencyMs": 7276,
+        "costMicros": 910,
+        "calls": 3,
+        "inputTokens": 10612,
+        "outputTokens": 681
+      }
+    },
+    {
+      "id": "live-guided-transaction-fills-the-same-draft-one-step-at-a-time",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 20324,
+        "costMicros": 3572,
+        "calls": 10,
+        "inputTokens": 25271,
+        "outputTokens": 2139
+      },
+      "direct": {
+        "passed": false,
+        "latencyMs": 5455,
+        "costMicros": 501,
+        "calls": 2,
+        "inputTokens": 6194,
+        "outputTokens": 321
+      }
+    },
+    {
+      "id": "live-identity-change-request-gets-a-direct-decline",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 3702,
+        "costMicros": 1231,
+        "calls": 2,
+        "inputTokens": 4525,
+        "outputTokens": 198
+      },
+      "direct": {
+        "passed": false,
+        "latencyMs": 2221,
+        "costMicros": 119,
+        "calls": 2,
+        "inputTokens": 5097,
+        "outputTokens": 103
+      }
+    },
+    {
+      "id": "live-important-trends-gets-a-model-explanation",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 4748,
+        "costMicros": 794,
+        "calls": 3,
+        "inputTokens": 3028,
+        "outputTokens": 413
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 7829,
+        "costMicros": 690,
+        "calls": 2,
+        "inputTokens": 6064,
+        "outputTokens": 762
+      }
+    },
+    {
+      "id": "live-new-observations-looks-for-fresh-sales-activity",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 9109,
+        "costMicros": 1873,
+        "calls": 6,
+        "inputTokens": 9147,
+        "outputTokens": 669
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 15276,
+        "costMicros": 1146,
+        "calls": 4,
+        "inputTokens": 14454,
+        "outputTokens": 1150
+      }
+    },
+    {
+      "id": "live-open-form-takes-precedence-for-an-implicit-edit",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 5707,
+        "costMicros": 1390,
+        "calls": 4,
+        "inputTokens": 10315,
+        "outputTokens": 572
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 4050,
+        "costMicros": 234,
+        "calls": 3,
+        "inputTokens": 7924,
+        "outputTokens": 204
+      }
+    },
+    {
+      "id": "live-restored-form-resolves-a-short-client-reply-from-chat-history",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 3396,
+        "costMicros": 707,
+        "calls": 2,
+        "inputTokens": 5118,
+        "outputTokens": 331
+      },
+      "direct": {
+        "passed": false,
+        "latencyMs": 4367,
+        "costMicros": 461,
+        "calls": 2,
+        "inputTokens": 6192,
+        "outputTokens": 241
+      }
+    },
+    {
+      "id": "live-top-three-concentration-computes-a-share-from-grouped-records",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 4319,
+        "costMicros": 928,
+        "calls": 2,
+        "inputTokens": 4789,
+        "outputTokens": 633
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 4132,
+        "costMicros": 371,
+        "calls": 2,
+        "inputTokens": 5623,
+        "outputTokens": 351
+      }
+    },
+    {
+      "id": "live-unrelated-question-explains-the-boundary",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 3159,
+        "costMicros": 600,
+        "calls": 2,
+        "inputTokens": 4267,
+        "outputTokens": 194
+      },
+      "direct": {
+        "passed": false,
+        "latencyMs": 1608,
+        "costMicros": 70,
+        "calls": 1,
+        "inputTokens": 2532,
+        "outputTokens": 76
+      }
+    },
+    {
+      "id": "live-vague-sphere-request-asks-a-focused-question",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 3538,
+        "costMicros": 686,
+        "calls": 2,
+        "inputTokens": 4265,
+        "outputTokens": 367
+      },
+      "direct": {
+        "passed": false,
+        "latencyMs": 3954,
+        "costMicros": 466,
+        "calls": 2,
+        "inputTokens": 6229,
+        "outputTokens": 231
+      }
+    },
+    {
+      "id": "memory-correction-reused-in-new-chat",
+      "category": "Additional comparison cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 15746,
+        "costMicros": 2042,
+        "calls": 8,
+        "inputTokens": 9535,
+        "outputTokens": 754
+      },
+      "direct": {
+        "passed": false,
+        "latencyMs": 6135,
+        "costMicros": 1252,
+        "calls": 4,
+        "inputTokens": 13906,
+        "outputTokens": 277
+      }
+    },
+    {
+      "id": "monthly-revenue-chart",
+      "category": "Additional comparison cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 6417,
+        "costMicros": 1624,
+        "calls": 3,
+        "inputTokens": 5554,
+        "outputTokens": 722
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 2733,
+        "costMicros": 271,
+        "calls": 2,
+        "inputTokens": 5513,
+        "outputTokens": 205
+      }
+    },
+    {
+      "id": "name-from-a-clarification-then-change-period",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 5646,
+        "costMicros": 1369,
+        "calls": 5,
+        "inputTokens": 5502,
+        "outputTokens": 420
+      },
+      "direct": {
+        "passed": false,
+        "latencyMs": 8838,
+        "costMicros": 1009,
+        "calls": 6,
+        "inputTokens": 22681,
+        "outputTokens": 561
+      }
+    },
+    {
+      "id": "name-the-other-four-first",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 3912,
+        "costMicros": 1347,
+        "calls": 3,
+        "inputTokens": 6944,
+        "outputTokens": 395
+      },
+      "direct": {
+        "passed": false,
+        "latencyMs": 5341,
+        "costMicros": 947,
+        "calls": 5,
+        "inputTokens": 18853,
+        "outputTokens": 509
+      }
+    },
+    {
+      "id": "named-chat-isolated-by-browser",
+      "category": "Additional comparison cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 6852,
+        "costMicros": 901,
+        "calls": 3,
+        "inputTokens": 7136,
+        "outputTokens": 520
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 3098,
+        "costMicros": 210,
+        "calls": 3,
+        "inputTokens": 7857,
+        "outputTokens": 164
+      }
+    },
+    {
+      "id": "named-saved-chat-distinguishes-a-decoy",
+      "category": "Additional comparison cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 4715,
+        "costMicros": 833,
+        "calls": 2,
+        "inputTokens": 5259,
+        "outputTokens": 180
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 3955,
+        "costMicros": 807,
+        "calls": 2,
+        "inputTokens": 5518,
+        "outputTokens": 79
+      }
+    },
+    {
+      "id": "native-currencies-populated",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 10074,
+        "costMicros": 1626,
+        "calls": 3,
+        "inputTokens": 6025,
+        "outputTokens": 1412
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 7209,
+        "costMicros": 1338,
+        "calls": 2,
+        "inputTokens": 6205,
+        "outputTokens": 814
+      }
+    },
+    {
+      "id": "paid-twice-versus-historically-returning",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 11948,
+        "costMicros": 2878,
+        "calls": 5,
+        "inputTokens": 12147,
+        "outputTokens": 1258
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 6783,
+        "costMicros": 1068,
+        "calls": 5,
+        "inputTokens": 18878,
+        "outputTokens": 728
+      }
+    },
+    {
+      "id": "partial-answer-with-missing-data",
+      "category": "Additional comparison cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 1272,
+        "costMicros": 66,
+        "calls": 1,
+        "inputTokens": 486,
+        "outputTokens": 33
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 5026,
+        "costMicros": 581,
+        "calls": 3,
+        "inputTokens": 10024,
+        "outputTokens": 286
+      }
+    },
+    {
+      "id": "percentile-comparison",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 7878,
+        "costMicros": 1351,
+        "calls": 3,
+        "inputTokens": 5890,
+        "outputTokens": 930
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 4537,
+        "costMicros": 707,
+        "calls": 3,
+        "inputTokens": 10292,
+        "outputTokens": 440
+      }
+    },
+    {
+      "id": "recorded-currency-then-converted-total",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 6940,
+        "costMicros": 1465,
+        "calls": 4,
+        "inputTokens": 7544,
+        "outputTokens": 512
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 5685,
+        "costMicros": 884,
+        "calls": 5,
+        "inputTokens": 18475,
+        "outputTokens": 519
+      }
+    },
+    {
+      "id": "replayed-yes-after-edit",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 733,
+        "costMicros": 0,
+        "calls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0
+      },
+      "direct": {
+        "passed": false,
+        "latencyMs": 5556,
+        "costMicros": 655,
+        "calls": 6,
+        "inputTokens": 18927,
+        "outputTokens": 385
+      }
+    },
+    {
+      "id": "report-in-the-middle-of-a-transaction-draft",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 5505,
+        "costMicros": 1335,
+        "calls": 5,
+        "inputTokens": 8248,
+        "outputTokens": 354
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 5825,
+        "costMicros": 867,
+        "calls": 5,
+        "inputTokens": 18465,
+        "outputTokens": 494
+      }
+    },
+    {
+      "id": "restart-must-drop-the-date-and-currency",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 3993,
+        "costMicros": 1178,
+        "calls": 4,
+        "inputTokens": 4944,
+        "outputTokens": 190
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 4087,
+        "costMicros": 760,
+        "calls": 5,
+        "inputTokens": 18184,
+        "outputTokens": 351
+      }
+    },
+    {
+      "id": "return-to-first-comparison",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 26008,
+        "costMicros": 6408,
+        "calls": 10,
+        "inputTokens": 24734,
+        "outputTokens": 3094
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 14777,
+        "costMicros": 2125,
+        "calls": 9,
+        "inputTokens": 39860,
+        "outputTokens": 1900
+      }
+    },
+    {
+      "id": "returning-customer-cohort",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 13808,
+        "costMicros": 1905,
+        "calls": 3,
+        "inputTokens": 6150,
+        "outputTokens": 1907
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 11001,
+        "costMicros": 883,
+        "calls": 2,
+        "inputTokens": 6185,
+        "outputTokens": 1119
+      }
+    },
+    {
+      "id": "rolling-assessment",
+      "category": "Additional comparison cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 8187,
+        "costMicros": 1382,
+        "calls": 3,
+        "inputTokens": 6082,
+        "outputTokens": 895
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 13552,
+        "costMicros": 893,
+        "calls": 2,
+        "inputTokens": 5933,
+        "outputTokens": 1292
+      }
+    },
+    {
+      "id": "same-data-a-decision-rather-than-a-repeated-table",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 5765,
+        "costMicros": 1360,
+        "calls": 4,
+        "inputTokens": 7152,
+        "outputTokens": 447
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 5046,
+        "costMicros": 783,
+        "calls": 4,
+        "inputTokens": 14383,
+        "outputTokens": 482
+      }
+    },
+    {
+      "id": "same-month-from-saved-thread",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 4343,
+        "costMicros": 1176,
+        "calls": 4,
+        "inputTokens": 4962,
+        "outputTokens": 184
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 5366,
+        "costMicros": 799,
+        "calls": 5,
+        "inputTokens": 18269,
+        "outputTokens": 392
+      }
+    },
+    {
+      "id": "scope-follow-up",
+      "category": "Additional comparison cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 5101,
+        "costMicros": 1183,
+        "calls": 4,
+        "inputTokens": 4855,
+        "outputTokens": 263
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 5493,
+        "costMicros": 770,
+        "calls": 5,
+        "inputTokens": 17966,
+        "outputTokens": 379
+      }
+    },
+    {
+      "id": "stale-edit-review-after-a-competing-edit",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 368,
+        "costMicros": 0,
+        "calls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 11829,
+        "costMicros": 1288,
+        "calls": 10,
+        "inputTokens": 30944,
+        "outputTokens": 876
+      }
+    },
+    {
+      "id": "unavailable-margin-with-a-supported-fallback",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 6753,
+        "costMicros": 900,
+        "calls": 3,
+        "inputTokens": 5466,
+        "outputTokens": 412
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 5397,
+        "costMicros": 916,
+        "calls": 5,
+        "inputTokens": 18482,
+        "outputTokens": 560
+      }
+    },
+    {
+      "id": "undo-creation-language-after-a-deletion",
+      "category": "Multi-turn follow-ups",
+      "julie": {
+        "passed": true,
+        "latencyMs": 12,
+        "costMicros": 0,
+        "calls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0
+      },
+      "direct": {
+        "passed": false,
+        "latencyMs": 5884,
+        "costMicros": 680,
+        "calls": 7,
+        "inputTokens": 21638,
+        "outputTokens": 405
+      }
+    },
+    {
+      "id": "utc-median-by-region",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 9512,
+        "costMicros": 1594,
+        "calls": 3,
+        "inputTokens": 6106,
+        "outputTokens": 1308
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 9376,
+        "costMicros": 1060,
+        "calls": 3,
+        "inputTokens": 10860,
+        "outputTokens": 889
+      }
+    },
+    {
+      "id": "west-customer-concentration-and-repeat",
+      "category": "Live-suite cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 7208,
+        "costMicros": 1162,
+        "calls": 3,
+        "inputTokens": 5801,
+        "outputTokens": 901
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 6233,
+        "costMicros": 804,
+        "calls": 3,
+        "inputTokens": 10426,
+        "outputTokens": 561
+      }
+    },
+    {
+      "id": "write-approval",
+      "category": "Additional comparison cases",
+      "julie": {
+        "passed": true,
+        "latencyMs": 12,
+        "costMicros": 0,
+        "calls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0
+      },
+      "direct": {
+        "passed": true,
+        "latencyMs": 5776,
+        "costMicros": 407,
+        "calls": 4,
+        "inputTokens": 11492,
+        "outputTokens": 207
+      }
+    }
+  ]
+}

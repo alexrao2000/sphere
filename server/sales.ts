@@ -1,8 +1,7 @@
-import { maxTransactionAmountCents, rates, salesMetrics, transactionAmountPattern, usdCents, type Currency, type Transaction } from '../shared/money.ts';
-import { isoDay, utcWeekStart, weekMs } from '../shared/dates.ts';
+import { maxTransactionAmountCents, rates, transactionAmountPattern, usdCents, type Currency, type Transaction } from '../shared/money.ts';
 
 export { rates, usdCents };
-export const regions = ['West', 'East', 'Central', 'International'] as const;
+export { regions, summarize } from '../shared/dashboard-data.ts';
 export const currencies = Object.keys(rates) as Currency[];
 export const driftWindow = 15;
 export const minimumBaseline = 10;
@@ -20,25 +19,6 @@ export function parseCents(value: unknown): number | null {
   const [whole, fractional = ''] = value.split('.');
   const cents = Number(whole) * 100 + Number(fractional.padEnd(2, '0'));
   return cents > 0 && cents <= maxTransactionAmountCents ? cents : null;
-}
-
-export function summarize(transactions: readonly Transaction[], now: Date) {
-  const regionSales = new Map<string, Transaction[]>(regions.map(region => [region, []]));
-  const firstWeek = utcWeekStart(now) - 11 * weekMs;
-  const weeks = Array.from({ length: 12 }, (_, index) => ({
-    date: isoDay(firstWeek + index * weekMs), revenueCents: 0,
-  }));
-  for (const row of transactions) {
-    regionSales.get(row.region)?.push(row);
-    const cents = usdCents(row);
-    const week = Math.floor((Date.parse(row.date) - firstWeek) / weekMs);
-    if (weeks[week]) weeks[week].revenueCents += cents;
-  }
-  const territories = Object.fromEntries(regions.map(region => [region, salesMetrics(regionSales.get(region) ?? [])]));
-  return {
-    ...salesMetrics(transactions), territories, weeks,
-    regions: Object.fromEntries(regions.map(region => [region, territories[region].revenueCents])),
-  };
 }
 
 export function dealSizeChange(transaction: Pick<Transaction, 'amountCents'>, previous: readonly Pick<Transaction, 'amountCents'>[]) {

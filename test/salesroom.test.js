@@ -21,6 +21,7 @@ import { makeExploration, runExploration } from '../server/exploration.ts';
 import { createTelemetry, noTelemetry } from '../server/telemetry/index.ts';
 import { publishRegression } from '../server/telemetry/regression.ts';
 import { chartData, chartQuestion } from '../shared/chart-data.ts';
+import { applyDashboardUpdate } from '../shared/dashboard-data.ts';
 import { conversationTitle } from '../shared/chat-conversation.ts';
 import { matchesTransaction, transactionViewFilters, transactionViewUrl } from '../shared/filters.ts';
 import { continents } from '../shared/geography.ts';
@@ -207,8 +208,9 @@ async function readSnapshots(url) {
   assert.match(res.headers.get('content-type'), /text\/event-stream/);
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
-  let pending = '';
+  let pending = '', snapshot, lastFrame;
   return {
+    get lastFrame() { return lastFrame; },
     async next() {
       while (true) {
         const mark = pending.indexOf('\n\n');
@@ -216,7 +218,19 @@ async function readSnapshots(url) {
           const frame = pending.slice(0, mark);
           pending = pending.slice(mark + 2);
           const data = frame.match(/^data: (.+)$/m);
-          if (data) return JSON.parse(data[1]);
+          if (data) {
+            const event = frame.match(/^event: (.+)$/m)?.[1];
+            const payload = JSON.parse(data[1]);
+            lastFrame = { event, payload };
+            if (event === 'snapshot') snapshot = payload;
+            else {
+              assert.equal(event, 'update');
+              assert.ok(snapshot, 'an update must follow a snapshot');
+              snapshot = applyDashboardUpdate(snapshot, payload);
+              assert.ok(snapshot, 'an update must follow the previous revision');
+            }
+            return snapshot;
+          }
         } else {
           const { value, done } = await reader.read();
           assert.equal(done, false, 'expected the connected stream to deliver a snapshot');
@@ -431,6 +445,13 @@ test('a committed sale reaches two existing subscribers with analytics and one d
   assert.equal(created.body.observation.beforeCents, created.body.insight.beforeCents);
   assert.equal(created.body.observation.afterCents, created.body.insight.afterCents);
   for (const [index, updated] of (await Promise.all(streams.map(stream => stream.next()))).entries()) {
+    const { event, payload } = streams[index].lastFrame;
+    assert.equal(event, 'update');
+    assert.equal(payload.revision, initial[index].revision + 1);
+    assert.deepEqual(payload.transaction, { kind: 'upsert', transaction: created.body.transaction });
+    assert.equal(payload.transactions, undefined);
+    assert.equal(payload.analytics, undefined);
+    assert.ok(JSON.stringify(payload).length < JSON.stringify(updated).length);
     assert.equal(updated.analytics.count, initial[index].analytics.count + 1);
     assert.equal(updated.analytics.revenueCents, initial[index].analytics.revenueCents + 50_000_000);
     assert.equal(updated.transactions[0].id, request.id);
@@ -448,6 +469,61 @@ test('a committed sale reaches two existing subscribers with analytics and one d
   const latest = await reconnect.next();
   assert.equal(latest.analytics.count, initial[0].analytics.count + 1);
   assert.equal(latest.insights.length, 1);
+});
+
+test('incremental dashboard updates retain commit order across sales, edits, deletions, undo, and reconnect', async t => {
+  const app = await start(t);
+  const scope = randomUUID(), conversationId = randomUUID();
+  const stream = await readSnapshots(app.url);
+  t.after(() => stream.close());
+  const initial = await stream.next();
+  assert.equal(stream.lastFrame.event, 'snapshot');
+  const first = sale({ customer: 'Incremental Fixture A' });
+  const second = sale({ customer: 'Incremental Fixture B', amount: '800.00' });
+  const results = await Promise.all([app.post('/api/transactions', first), app.post('/api/transactions', second)]);
+  assert.ok(results.every(result => result.status === 201));
+  const afterOne = await stream.next();
+  const firstUpdate = stream.lastFrame.payload;
+  assert.equal(applyDashboardUpdate(afterOne, firstUpdate), afterOne, 'duplicate revisions are ignored');
+  assert.equal(applyDashboardUpdate(afterOne, { ...firstUpdate, revision: afterOne.revision + 2 }), null, 'a missed revision requests resynchronization');
+  const afterBoth = await stream.next();
+  assert.equal(afterBoth.revision, initial.revision + 2);
+  assert.deepEqual(afterBoth, await app.get('/api/snapshot'), 'same-timestamp transaction order and all analytics match PostgreSQL');
+
+  const repeat = await app.post('/api/transactions', first);
+  assert.equal(repeat.status, 200);
+  assert.equal((await app.get('/api/snapshot')).revision, afterBoth.revision);
+  const ask = async (message, transactionIds) => (await app.post('/api/chat', { scope, conversationId, message, transactionIds })).body;
+  const decide = (planId, decision) => app.post('/api/chat/transaction-change', { scope, conversationId, planId, decision });
+  const edit = (await ask('Change the amount to 950', [first.id])).sandboxPlan;
+  assert.ok(edit);
+  assert.equal((await decide(edit.id, 'approve')).body.plan.status, 'applied');
+  const edited = await stream.next();
+  assert.deepEqual(stream.lastFrame.payload.transaction, { kind: 'upsert', transaction: edited.transactions.find(row => row.id === first.id) });
+  assert.equal(edited.transactions.find(row => row.id === first.id).amountCents, 95000);
+  assert.deepEqual(edited, await app.get('/api/snapshot'));
+
+  const deletion = (await ask('Delete this transaction', [first.id])).sandboxPlan;
+  assert.ok(deletion);
+  assert.equal((await decide(deletion.id, 'approve')).body.plan.status, 'applied');
+  const deleted = await stream.next();
+  assert.deepEqual(stream.lastFrame.payload.transaction, { kind: 'delete', id: first.id });
+  assert.deepEqual(deleted, await app.get('/api/snapshot'));
+  assert.ok(deleted.transactions.every(row => row.id !== first.id));
+  assert.equal((await decide(deletion.id, 'undo')).body.plan.status, 'undone');
+  const restored = await stream.next();
+  assert.equal(stream.lastFrame.payload.transaction.kind, 'upsert');
+  assert.deepEqual(restored, await app.get('/api/snapshot'));
+  assert.ok(restored.transactions.some(row => row.id === first.id));
+
+  const third = sale({ customer: 'Incremental Fixture C', amount: '200.00' });
+  const [created, reconnect] = await Promise.all([app.post('/api/transactions', third), readSnapshots(app.url)]);
+  t.after(() => reconnect.close());
+  assert.equal(created.status, 201);
+  const authoritative = await app.get('/api/snapshot');
+  const recovered = await reconnect.next();
+  assert.deepEqual(recovered.revision === authoritative.revision ? recovered : await reconnect.next(), authoritative);
+  assert.deepEqual(await stream.next(), authoritative);
 });
 
 test('agent evaluation returns a new deal-size observation even below the live alert threshold', async t => {

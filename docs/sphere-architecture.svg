@@ -51,7 +51,7 @@
 
 <text x="326" y="272" text-anchor="end" class="edge">Load and save chats</text>
 <text x="463" y="254" class="edge">Catalog via tRPC, save via chat</text>
-<text x="692" y="279" text-anchor="end" class="edge">Sales and alerts via SSE</text>
+<text x="692" y="279" text-anchor="end" class="edge">Incremental sales and alerts via SSE</text>
 <text x="826" y="272" class="edge">Question and streamed reply</text>
 
 <text x="59" y="336" class="section">NODE.JS SERVER</text>
@@ -64,9 +64,9 @@
 <text x="445" y="383" class="name">Transaction service</text>
 <text x="445" y="410" class="body">Validates form and simulated sales</text>
 <text x="445" y="433" class="body">Checks regional deal-size drift</text>
-<text x="445" y="456" class="body">Publishes sales and any new alert</text>
+<text x="445" y="456" class="body">Publishes ordered sale changes</text>
 <text x="807" y="383" class="name">Julie agent</text>
-<text x="807" y="410" class="body">Loads context and learned corrections</text>
+<text x="807" y="410" class="body">Loads context and relevant lessons</text>
 <text x="807" y="433" class="body">Interprets and validates requests</text>
 <text x="807" y="456" class="body">Queries sales and explains results</text>
 

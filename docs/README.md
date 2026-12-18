@@ -4,7 +4,7 @@ Build Sphere, a shared sales workspace for browsing closed deals, tracking live 
 
 | Spec | Defines |
 | --- | --- |
-| [Data and HTTP](data-and-http.md) | Sales records, geography, arithmetic, database schema, seeding, routes, live snapshots, chat state, and transaction writes |
+| [Data and HTTP](data-and-http.md) | Sales records, geography, arithmetic, database schema, seeding, routes, live updates, chat state, and transaction writes |
 | [Browser workspace](browser-workspace.md) | Overview, globe, Activity, Transactions, and Julie's layouts and interactions |
 | [Julie](julie.md) | Intent resolution, sales analysis, conversation memory, draft and approval flows, visuals, and model boundaries |
 | [Build and operation](build-and-operation.md) | File layout, toolchain, assets, scripts, environment, telemetry, and CI |
@@ -15,7 +15,7 @@ Build Sphere, a shared sales workspace for browsing closed deals, tracking live 
 ## Generation order
 
 1. Create the package, browser shell, shared domain modules, and PostgreSQL adapter and migration. Implement the fixture first so subsequent checks can run without external credentials.
-2. Add the store, seed materializer, snapshots, REST and tRPC writes, and simulator. Verify persistence, duplicate writes, insights, and reconnects.
+2. Add the store, seed materializer, snapshots and incremental updates, REST and tRPC writes, and simulator. Verify persistence, duplicate writes, insights, and reconnects.
 3. Build the overview and transaction drill-down using the same filters and arithmetic as the server. Add chart notes and browser preferences.
 4. Implement chat history, streaming, Julie's local behavior, then the typed model routes. Connect chat browsing, file context, transaction drafts, and reviewed changes. Verify browser and conversation isolation before enabling optional providers.
 5. Generate the scripts, package lock, workflows, and root README. Run the acceptance suites from a clean checkout.

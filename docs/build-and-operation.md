@@ -7,7 +7,7 @@ Generate these files from the contracts in this directory. Names in a row are re
 | Directory | Files and responsibilities |
 | --- | --- |
 | Root | `README.md` explains the use cases, local startup, provider-free seeding, checks and a few example prompts. Add `Makefile`, `.env.example`, `.gitignore`, `package.json`, `package-lock.json`, `tsconfig.json` and `playwright.config.js`. |
-| `shared/` | `money.ts`, `dates.ts`, `filters.ts`, `country-locations.ts`, `geography.ts`, `markets.ts` define the shared sales domain. `chart-data.ts`, `chart-note-context.ts`, `chat-conversation.ts`, `chat-files.ts`, and `chat-visual.ts` provide portable computation and validation. |
+| `shared/` | `money.ts`, `dates.ts`, `filters.ts`, `country-locations.ts`, `geography.ts`, `markets.ts` define the shared sales domain. `chart-data.ts`, `dashboard-data.ts`, `chart-note-context.ts`, `chat-conversation.ts`, `chat-files.ts`, and `chat-visual.ts` provide portable computation and validation. |
 | `public/` shell | `index.html`, `app.ts`, `styles.css`, `controls.css`, `resize-edges.css`, `ui.ts`, `icon.tsx`, `icon.png`, `tooltips.ts`, `tour.ts`. |
 | `public/` dashboard | `dashboard.ts`, `regions.tsx`, `globe.ts`, `earth-renderer.ts`, `atmosphere.ts`, `atmosphere.css`, `blue-marble.jpg`, `starfield.jpg`, `chart.tsx`, `chart-plots.tsx`, `chart-notes.ts`, `chart-zoom.ts`, `transaction-table.tsx`, `panel-layout.ts`, `panel-order.ts`, `item-order.ts`, `resize-edges.ts`, `searchable-select.tsx`, `select-options.ts`, `context-drag.ts`. |
 | `public/` chat and forms | `chat.ts`, `chat-activity.ts`, `chat-composer.ts`, `chat-history.ts`, `chat-layout.ts`, `chat-message.tsx`, `chat-navigation.tsx`, `chat-reply-controls.tsx`, `chat-stream.ts`, `chat-transaction-preview.tsx`, `chat-visual.tsx`, `transactions.tsx`, `transaction-cards.tsx`, `transaction-metadata.ts`. |
@@ -102,4 +102,9 @@ Julie uses the chat API with real saved threads and browser cookies. The direct 
 
 The paired suite includes all prompts from `eval:live` and all cases from `eval:followups`, plus the additional baseline cases, including scoped memory and cross-chat retrieval. The seven composition prompts are shared between the live and paired runners. Some cases use a common rubric for reply content, calculations, or verified state because the portable comparison does not require Julie’s specific routes, timing, or response fields. Run the original live suites to check those application contracts and `npm test` and `npm run eval:browser` for deterministic and browser regressions.
 
-Each JSON line reports the case's check results, turn timings, provider calls, token counts, and cost when the provider reports it. Turn timing starts after test setup and ends when the reply arrives. For Julie, the output includes the duration of each provider stage. A final line reports pass counts and cases only one arm passed. Set `SPHERE_BASELINE_SHOW_REPLIES=1` to include synthetic replies for diagnosis. Repeat live comparisons before treating small differences as stable.
+Each JSON line reports the case's check results, turn timings, provider calls, token counts, and cost when the provider reports it. Turn timing starts after test setup and ends when the reply arrives. For Julie, the output includes the duration of each provider stage. A final line reports pass counts and cases only one arm passed. Set `SPHERE_BASELINE_SHOW_REPLIES=1` to include synthetic replies for diagnosis. Repeat live comparisons before treating small differences as stable. To refresh the README, charts and case-level results from the same run, capture the entire output and pass the tested revision to the report generator. Use an installed Playwright browser for chart rendering (or set `SPHERE_BROWSER_CHANNEL=chrome`).
+
+```sh
+npm run eval:baseline > /tmp/sphere-benchmark.jsonl
+node scripts/report-agent-baseline.js /tmp/sphere-benchmark.jsonl "$(git rev-parse HEAD)" --write
+```

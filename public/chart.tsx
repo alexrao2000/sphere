@@ -15,7 +15,7 @@ import { getStored, icon, putStored, requireElement } from './ui.ts';
 
 import type { TransactionFilters } from '../shared/filters.ts';
 import type { RegionSnapshot } from './regions.tsx';
-import type { summarize } from '../server/sales.ts';
+import type { summarize } from '../shared/dashboard-data.ts';
 
 type Geography = { continent: string; region: string; country: string };
 type ChartState = Omit<ChartOptions, 'zoom'> & Geography & { view: ChartView; scatterAxis: 'date' | 'count'; displayCurrency: Currency;

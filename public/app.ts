@@ -8,11 +8,7 @@ import { createAtmosphere } from './atmosphere.ts';
 import { createTour } from './tour.ts';
 import { installTooltips } from './tooltips.ts';
 import { api, icon, requireElement } from './ui.ts';
-import type { ChartSnapshot } from './chart.tsx';
-import type { detectDrift } from '../server/sales.ts';
-
-type Insight = NonNullable<ReturnType<typeof detectDrift>>;
-type Snapshot = ChartSnapshot & { simulationRunning?: boolean; insights: Insight[] };
+import { applyDashboardUpdate, type DashboardInsight, type DashboardSnapshot, type DashboardUpdate } from '../shared/dashboard-data.ts';
 
 for (const element of document.querySelectorAll<HTMLElement>('[data-icon]')) element.innerHTML = icon(element.dataset.icon ?? '');
 installTooltips();
@@ -85,27 +81,47 @@ confirmation.addEventListener('close', () => {
   if (confirmation.returnValue === 'start' && !running) void changeSimulation(true);
 });
 
-const events = new EventSource('/api/events');
-let hasSnapshot = false;
-let initialInsights: Insight[] | undefined;
-let newestInsights: Insight[] | undefined;
-let showInsights: ((insights: Insight[], live: boolean) => void) | undefined;
-events.addEventListener('snapshot', event => {
-  const snapshot = JSON.parse(event.data) as Snapshot;
-  dashboard.update(snapshot);
-  document.dispatchEvent(new Event('salesroom:transactions-updated'));
-  showSimulation(snapshot.simulationRunning === true);
-  if (showInsights) showInsights(snapshot.insights, hasSnapshot);
-  else {
-    initialInsights ??= snapshot.insights;
-    newestInsights = snapshot.insights;
+let currentSnapshot: DashboardSnapshot | undefined;
+let initialInsights: DashboardInsight[] | undefined;
+let newestInsights: DashboardInsight[] | undefined;
+let showInsights: ((insights: DashboardInsight[], live: boolean) => void) | undefined;
+
+function receiveSnapshot(snapshot: DashboardSnapshot, transactionChanged: boolean, insightsChanged: boolean) {
+  const previous = currentSnapshot;
+  currentSnapshot = snapshot;
+  if (transactionChanged || previous?.asOf.slice(0, 10) !== snapshot.asOf.slice(0, 10)) dashboard.update(snapshot);
+  if (transactionChanged) document.dispatchEvent(new Event('salesroom:transactions-updated'));
+  showSimulation(snapshot.simulationRunning);
+  if (insightsChanged) {
+    if (showInsights) showInsights(snapshot.insights, Boolean(previous));
+    else {
+      initialInsights ??= snapshot.insights;
+      newestInsights = snapshot.insights;
+    }
   }
-  hasSnapshot = true;
   connection.hidden = true;
-});
-events.addEventListener('error', () => {
-  connection.hidden = false;
-});
+}
+
+function connectDashboard() {
+  const events = new EventSource('/api/events');
+  events.addEventListener('snapshot', event => {
+    receiveSnapshot(JSON.parse(event.data) as DashboardSnapshot, true, true);
+  });
+  events.addEventListener('update', event => {
+    const update = JSON.parse(event.data) as DashboardUpdate;
+    const updated = currentSnapshot && applyDashboardUpdate(currentSnapshot, update);
+    if (!updated) {
+      connection.hidden = false;
+      events.close();
+      connectDashboard();
+      return;
+    }
+    if (updated === currentSnapshot) return;
+    receiveSnapshot(updated, Boolean(update.transaction), Boolean(update.insights));
+  });
+  events.addEventListener('error', () => { connection.hidden = false; });
+}
+connectDashboard();
 
 const chat = await chatReady;
 const layout = createChatLayout(chat, dashboard);

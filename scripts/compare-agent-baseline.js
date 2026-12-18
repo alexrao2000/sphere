@@ -311,7 +311,7 @@ try {
       results.push(result);
     }));
   }
-  console.log(JSON.stringify({ model, effort, parallel, cases: results.length,
+  console.log(JSON.stringify({ model, effort, parallel, fullSuite: !pattern, cases: results.length,
     Julie: results.filter(row => row.arms[0].passed).length, direct: results.filter(row => row.arms[1].passed).length,
     directOnly: results.filter(row => !row.arms[0].passed && row.arms[1].passed).length,
     julieOnly: results.filter(row => row.arms[0].passed && !row.arms[1].passed).length }));

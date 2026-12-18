@@ -14,8 +14,9 @@ import { noTelemetry, type Telemetry } from './telemetry/index.ts';
 import { createSimulator } from './simulator.ts';
 import { createSandbox } from './sandbox.ts';
 import { createExchangeRates, type ExchangeRates } from './exchange-rates.ts';
-import { recordConversion } from '../shared/money.ts';
-import { markets } from '../shared/markets.ts';
+import { recordConversion, recordedTransaction } from '../shared/money.ts';
+import type { DashboardSnapshot, DashboardUpdate } from '../shared/dashboard-data.ts';
+import { countryFor, markets } from '../shared/markets.ts';
 import { maxChatMessageLength, validChatFiles } from '../shared/chat-files.ts';
 import { validChartNotes, type ChartNoteContext } from '../shared/chart-note-context.ts';
 import { isChatDiagram } from '../shared/chat-visual.ts';
@@ -235,23 +236,38 @@ export async function createApp({
     submit: body => recordSale(body, 'simulator'),
     delay: simulationDelay,
   });
-  const snapshot = async () => ({ ...await store.snapshot(clock()), simulationRunning: simulator.running });
+  let revision = 0;
+  const snapshot = async (): Promise<DashboardSnapshot> => ({
+    ...await store.snapshot(clock()), simulationRunning: simulator.running, revision,
+  });
 
-  let publications = Promise.resolve();
-  function publishSnapshot(send: (frame: string) => void) {
-    const next = publications.then(async () => send(eventFrame('snapshot', await snapshot())));
-    publications = next.catch(() => {});
+  // Commit, publication and initial subscription share one queue, so a new
+  // subscriber cannot observe a snapshot between a commit and its update.
+  let salesOperations = Promise.resolve();
+  function serializeSales<T>(work: () => Promise<T>): Promise<T> {
+    const next = salesOperations.then(work);
+    salesOperations = next.then(() => {}, () => {});
     return next;
   }
 
-  function update() {
+  async function publish(update: Omit<DashboardUpdate, 'revision' | 'asOf' | 'insights'>, refreshInsights = false) {
+    revision++;
     if (!clients.size) return;
-    return publishSnapshot(frame => {
+    try {
+      const frame = eventFrame('update', {
+        ...update, revision, asOf: clock().toISOString(),
+        ...(refreshInsights && { insights: (await store.recentInsights()).reverse() }),
+      } satisfies DashboardUpdate);
       for (const client of clients) {
         if (client.writableLength > 256_000) client.destroy();
         else client.write(frame);
       }
-    }).catch(error => console.error('Sales update failed:', error instanceof Error ? error.name : 'Error'));
+    } catch (error) {
+      // The mutation already committed. Force subscribers to recover from
+      // the authoritative snapshot instead of silently missing the update.
+      console.error('Sales update failed:', error instanceof Error ? error.name : 'Error');
+      for (const client of clients) client.destroy();
+    }
   }
 
   function recordSale(body: unknown, source: string, auditScope?: string) {
@@ -266,24 +282,34 @@ export async function createApp({
       const date = clock().toISOString();
       const existing = await store.transaction(sale.id);
       const transaction = existing ? { ...sale, date } : recordConversion({ ...sale, date }, await exchangeRates(sale.currency, date));
-      const result = await store.add(transaction, auditScope, Boolean(existing));
-      if (result.conflict || !result.transaction) throw new RequestError(409, 'That transaction ID was used for a different sale.');
-      if (!result.duplicate) await update();
-      record({ source, duplicate: result.duplicate, drift: Boolean(result.insight) });
-      return { ...result, transaction: result.transaction, duplicate: result.duplicate };
+      return serializeSales(async () => {
+        const result = await store.add(transaction, auditScope, Boolean(existing));
+        if (result.conflict || !result.transaction) throw new RequestError(409, 'That transaction ID was used for a different sale.');
+        if (!result.duplicate) await publish({ transaction: { kind: 'upsert', transaction: result.transaction } }, Boolean(result.insight));
+        record({ source, duplicate: result.duplicate, drift: Boolean(result.insight) });
+        return { ...result, transaction: result.transaction, duplicate: result.duplicate };
+      });
     });
   }
 
   async function settleChange(scope: string, conversation: string, id: string, decision: ApprovalAction) {
-    const plan = await telemetry.run('transaction.approval', async record => {
-      const result = await sandbox.settle(scope, conversation, id, decision);
-      record({ decision, outcome: result?.status ?? 'missing' });
-      return result;
+    return serializeSales(async () => {
+      const plan = await telemetry.run('transaction.approval', async record => {
+        const result = await sandbox.settle(scope, conversation, id, decision);
+        record({ decision, outcome: result?.status ?? 'missing' });
+        return result;
+      });
+      if (!plan) throw new RequestError(404, 'That transaction change is unavailable.');
+      const { changed, ...publicPlan } = plan;
+      if (changed) {
+        const after = decision === 'undo' ? plan.before : plan.after;
+        const before = decision === 'undo' ? plan.after : plan.before;
+        const transaction = after ? { kind: 'upsert' as const, transaction: { ...recordedTransaction(after), country: countryFor(after) } }
+          : { kind: 'delete' as const, id: before!.id };
+        await publish({ transaction }, !before || !after);
+      }
+      return publicPlan;
     });
-    if (!plan) throw new RequestError(404, 'That transaction change is unavailable.');
-    const { changed, ...publicPlan } = plan;
-    if (changed) await update();
-    return publicPlan;
   }
 
   async function offerApproval(reply: AgentReply, draft: TransactionDraft | null | undefined, key: string, attemptId?: string) {
@@ -342,9 +368,10 @@ export async function createApp({
         return rpc(req, res);
       }
       if (req.method === 'GET' && path === '/api/catalog') return json(res, 200, await catalog());
-      if (req.method === 'GET' && path === '/api/snapshot') return json(res, 200, await snapshot());
+      if (req.method === 'GET' && path === '/api/snapshot') return json(res, 200, await serializeSales(snapshot));
       if (req.method === 'GET' && path === '/api/events') {
-        await publishSnapshot(frame => {
+        await serializeSales(async () => {
+          const frame = eventFrame('snapshot', await snapshot());
           if (res.destroyed) return;
           res.writeHead(200, { ...eventHeaders, connection: 'keep-alive' });
           res.on('close', () => clients.delete(res));
@@ -370,8 +397,11 @@ export async function createApp({
       if (req.method === 'POST' && path === '/api/simulation') {
         const { running } = await readJson(req);
         if (typeof running !== 'boolean') throw new RequestError(400, 'Set running to true or false.');
-        if (await simulator.setRunning(running)) await update();
-        return json(res, 200, { running: simulator.running });
+        const state = await serializeSales(async () => {
+          if (await simulator.setRunning(running)) await publish({ simulationRunning: simulator.running });
+          return { running: simulator.running };
+        });
+        return json(res, 200, state);
       }
       if (path === '/api/chat/history' && req.method === 'POST') {
         const { threads = [], active = null, legacyScope } = await readJson(req, 8 * 1024 * 1024);
@@ -556,8 +586,8 @@ export async function createApp({
     server,
     async close() {
       clearInterval(heartbeat);
-      await simulator.setRunning(false);
-      await publications;
+      await serializeSales(async () => { await simulator.setRunning(false); });
+      await salesOperations;
       for (const client of clients) client.end();
       if (server.listening) {
         await new Promise<void>((resolve, reject) => {

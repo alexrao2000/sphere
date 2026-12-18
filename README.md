@@ -20,7 +20,7 @@ The form requires client name, amount, currency, region, and sales rep. Country 
 
 ## Real-Time Updates
 
-After a transaction commits, the server broadcasts an updated snapshot with transactions and analytics over Server-Sent Events. Open tabs update without a refresh and keep their filters. Reconnecting loads the current snapshot. **Simulate sales** exercises the same write path.
+On connection, the server sends a full dashboard snapshot over Server-Sent Events. After a transaction commits, it sends an ordered update containing the inserted, edited, restored, or deleted record and any affected insight window. Browsers update their local records and recompute metrics using the same sales calculations as the server. Open tabs retain their filters, and reconnecting or detecting a missed update loads the current snapshot. **Simulate sales** exercises the same write path. In a 150-deal synthetic workspace, an ordinary transaction update was 465 bytes versus 50,913 bytes for the corresponding full snapshot, a 99.1% reduction in the event payload.
 
 ## Julie
 
@@ -44,6 +44,7 @@ Julie monitors **average deal size by region and currency**. The metric shows wh
 - The transaction table defaults to 25 rows per page, and the server accepts the same amount range as the form.
 - Julie now uses a persistent, hierarchical lesson index. The model selects relevant lessons and decides when to save, revise, or forget durable terminology, corrections, and presentation preferences. Lessons can apply across chats in one browser or be restricted to a single conversation.
 - Each sale records its USD value alongside its original currency and amount, the conversion rate, its timestamp, and its source. Cached daily reference rates reduce external calls, and previously recorded values stay stable when rates change. Existing fictional sales retain their original conversion basis.
+- Live dashboard synchronization broadcasts incremental transaction updates. A full snapshot is used on connection and recovery, and the browser recalculates metrics from its local data.
 
 ## Run Locally
 
@@ -64,26 +65,32 @@ Use `make run` to build and start without file watching. Run `make help` for the
 - **Frontend.** React and TypeScript render the dashboard, charts, transaction table, and chat. The globe uses WebGL. The browser applies the same sales filters as the server.
 - **Backend.** A TypeScript Node.js service serves the app, streams chat and dashboard events, and uses tRPC for the form catalog. PostgreSQL stores sales, exchange-rate snapshots, insights, chats, drafts, and indexed lessons. A transaction ID makes a retry safe, and qualifying alerts commit with the sale.
 - **Agent.** A configured model checks grounded candidate operations before execution and selects further planning when the candidate misses part of the request. The local operation remains available when routing is unavailable. The server validates fields and calculates figures from recorded sales. A transaction write requires user approval.
-- **Trade-off.** One server and full snapshots make reconnects simple at demo scale. A larger deployment would benefit from incremental updates and authorization for each account.
+- **Trade-off.** Incremental updates and full snapshots for recovery keep synchronization simple within one service. At production scale, a durable change feed and shared event distribution would support multiple instances. Authenticated organizations and users would need enforced permissions for records, chats, and lessons.
 
 Run `make check` to check types, build the browser bundle, and run the Node suite. For focused browser checks, run `make browser-install` once, then `make test-ui`. GitHub runs the type, build, and Node check automatically. The Playwright workflow is manual. [Repository specification](docs/README.md)
 
 ## Agent Evaluation
 
-We run the same requests and sample data through two setups. **Julie** uses Sphere’s planner, conversation history, memory, and approval checks. **Direct Luna** chooses from comparable tools through native function calling. Both use GPT-6 Luna at medium effort for each model call in this benchmark. The published latency and cost figures predate the reasoning-led routing and persistent lesson-memory improvements; rerun the paired suite to measure the current architecture. The default Auto provider can vary effort or use a fallback.
+We run the same requests and sample data through two setups. **Julie** uses Sphere’s planner, conversation history, memory, and approval checks. **Direct Luna** chooses from comparable tools through native function calling. Both use GPT-6 Luna with the same reasoning effort for each model call in this benchmark. Julie’s current reasoning-led routing and persistent topic-indexed lesson memory are included in the comparison. The default Auto provider can vary effort or use a fallback.
+
+<!-- benchmark-report:start -->
+Measured at revision `029aef2` with gpt-6-luna at medium effort and 2 concurrent case pairs. [Case-level results](docs/benchmark-results.json)
 
 | Cases | Total | Julie Passed | Direct Luna Passed |
 | --- | ---: | ---: | ---: |
-| Live-suite cases | 33 | 33 | 25 |
-| Multi-turn follow-ups | 32 | 32 | 23 |
+| Live-suite cases | 33 | 33 | 24 |
+| Multi-turn follow-ups | 32 | 32 | 25 |
 | Additional comparison cases | 13 | 13 | 12 |
-| **All cases** | 78 | 78 | 60 |
+| **All cases** | 78 | 78 | 61 |
 
 ### Latency and Estimated Model Cost
 
-![Average latency per case across 60 cases both passed. Direct Luna took 6.88 seconds and Julie took 3.62 seconds.](docs/benchmark-average-latency.png)
+![Average latency per case across 61 cases both passed. Direct Luna took 7.64 s and Julie took 6.60 s.](docs/benchmark-average-latency.png)
 
-![Total estimated model cost across 78 attempts per setup. Direct Luna cost $0.0508 and Julie cost $0.0380.](docs/benchmark-total-cost.png)
+![Total estimated model cost across 78 attempts per setup. Direct Luna cost $0.0643 and Julie cost $0.1153.](docs/benchmark-total-cost.png)
+
+Julie made 268 model calls and Direct Luna made 317 across all attempts. Latency is the sum of measured turn times per case, averaged over cases both setups passed. Estimated model cost includes every attempted case. These figures come from the same run, including failures.
+<!-- benchmark-report:end -->
 
 Run `make eval` for provider-free checks or `make eval-browser` for the browser suite. With model credentials configured, use `make eval-live` and `make eval-followups` to check Julie and `make eval-baseline` for the paired comparison. [Evaluation setup and methodology](docs/build-and-operation.md#direct-model-baseline)
 
