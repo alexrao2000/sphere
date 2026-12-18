@@ -3,10 +3,11 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { compositionPrompts } from '../test-support/composition-cases.js';
 import { followUpCases } from '../test-support/follow-up-cases.js';
 import { followUpHoldouts } from '../test-support/follow-up-holdouts.js';
+import { memoryHoldouts } from '../test-support/memory-holdouts.js';
 
 const [filename, revision, ...flags] = process.argv.slice(2);
 assert.ok(filename && /^[a-f0-9]{7,40}$/.test(revision ?? ''),
-  'Usage: node scripts/report-agent-baseline.js <run.jsonl> <revision> [--write] [--basic <run.jsonl> --reasoning <run.jsonl>]');
+  'Usage: node scripts/report-agent-baseline.js <run.jsonl> <revision> [--write] [--basic <run.jsonl> --reasoning <run.jsonl>] [--memory-holdouts <run.jsonl> --memory-basic <run.jsonl> --memory-reasoning <run.jsonl>]');
 const composition = new Set(compositionPrompts.map(prompt => prompt.id));
 const followups = new Set([...followUpCases, ...followUpHoldouts].map(check => check.name));
 const categories = ['Live-suite cases', 'Multi-turn follow-ups', 'Additional comparison cases'];
@@ -65,6 +66,38 @@ const report = {
   julie: measurements(cases.map(row => row.julie), pairCommon.map(row => row.julie)),
   direct: measurements(cases.map(row => row.direct), pairCommon.map(row => row.direct)), cases,
 };
+
+const memoryIndex = flags.indexOf('--memory-holdouts');
+let memoryReport;
+if (memoryIndex >= 0) {
+  const path = flags[memoryIndex + 1];
+  assert.ok(path && !path.startsWith('--'), 'Supply the memory workflow log.');
+  const { run: memoryRun, rows: memoryRows } = await readRun(path, ['Julie']);
+  assert.equal(memoryRun.suite, 'memory-holdouts');
+  assert.equal(memoryRun.model, run.model);
+  assert.equal(memoryRun.effort, run.effort);
+  assert.deepEqual(memoryRows.map(row => row.id).sort(), memoryHoldouts.map(item => item.id).sort(), 'The memory workflow run is incomplete.');
+  const outcomes = memoryRows.map(row => ({ id: row.id, group: row.group, ...metrics(row.arms[0]) }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  memoryReport = { architectureRevision: revision, model: memoryRun.model, effort: memoryRun.effort,
+    parallelCases: memoryRun.parallel, total: outcomes.length, passed: memoryRun.Julie,
+    ...measurements(outcomes, outcomes.filter(row => row.passed)), cases: outcomes };
+  const archivedFlags = historicVersions.map(version => ({ ...version, flag: version.flag.replace('--', '--memory-') }));
+  if (archivedFlags.some(version => flags.includes(version.flag))) {
+    const sharedMemoryCases = memoryHoldouts.filter(item => item.group === 'memory-holdout').map(item => item.id).sort();
+    memoryReport.historical = await Promise.all(archivedFlags.map(async version => {
+      const index = flags.indexOf(version.flag);
+      assert.ok(index >= 0 && flags[index + 1] && !flags[index + 1].startsWith('--'), `Supply the ${version.label} memory workflow log.`);
+      const { run: archivedRun, rows: archivedRows } = await readRun(flags[index + 1], ['Julie']);
+      assert.equal(archivedRun.suite, 'memory-holdouts');
+      assert.equal(archivedRun.model, memoryRun.model);
+      assert.equal(archivedRun.effort, memoryRun.effort);
+      assert.deepEqual(archivedRows.map(row => row.id).sort(), sharedMemoryCases);
+      return { label: version.label, revision: version.revision, passed: archivedRun.Julie, total: archivedRows.length,
+        cases: archivedRows.map(row => ({ id: row.id, ...metrics(row.arms[0]) })).sort((a, b) => a.id.localeCompare(b.id)) };
+    }));
+  }
+}
 
 const refreshHistory = historicVersions.some(version => flags.includes(version.flag));
 let history = [];
@@ -161,6 +194,7 @@ if (flags.includes('--write')) {
     writeFile(new URL('../docs/benchmark-total-cost.png', import.meta.url), costChart),
     writeFile(new URL('../docs/benchmark-results.json', import.meta.url), JSON.stringify(report, null, 2) + '\n'),
     ...(refreshHistory ? [writeFile(historyPath, JSON.stringify(history, null, 2) + '\n')] : []),
+    ...(memoryReport ? [writeFile(new URL('../docs/benchmark-memory-holdouts.json', import.meta.url), JSON.stringify(memoryReport, null, 2) + '\n')] : []),
     writeFile(readmePath, readme.replace(new RegExp(`${startMarker}[\\s\\S]*?${endMarker}`), () => readmeSection)),
   ]);
 }

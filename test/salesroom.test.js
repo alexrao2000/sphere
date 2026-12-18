@@ -1823,8 +1823,15 @@ test('agent evaluation samples each region in both periods before ranking reps',
   await store.close();
 
   let plannerCalls = 0;
-  const app = await start(t, { filename, model: async () => {
+  let delegateRanking = false;
+  const app = await start(t, { filename, routingModel: () => ({ route: delegateRanking ? 'plan' : 'deterministic' }), model: async request => {
     plannerCalls += 1;
+    if (delegateRanking) {
+      const candidate = request.input.groundedCandidate;
+      assert.equal(candidate.calculations[0].operation, 'group_change');
+      assert.ok(candidate.queries.every(query => query.minDeals === 3 && query.minDealsBy === 'region'));
+      return { action: 'explore', exploration: candidate };
+    }
     const terms = [{ field: 'currency', operator: 'in', values: ['USD'] }];
     const exploration = makeExploration([
       { from: '2026-12-01', until: '2027-01-01', groupBy: ['rep'], metrics: ['average'], minDeals: 3, terms },
@@ -1855,6 +1862,11 @@ test('agent evaluation samples each region in both periods before ranking reps',
   assert.equal(plannerCalls, 1);
   assert.match(ranking.markdown, /Average deal size change by region/i);
   assert.match(ranking.markdown, /\| West \|[^\n]+\| 100% \|/);
+
+  delegateRanking = true;
+  const replanned = await app.ask(randomUUID(), 'Who moved up most by avg ticket Nov to Dec? skip any region with fewer than three closes in either month.');
+  assert.equal(plannerCalls, 2);
+  assert.match(replanned.markdown, /\| John Doe \|[^\n]+\| 200% \|/);
 });
 
 test('exploration calculates individual rankings, UTC slices, and sample-aware grouped shares', async () => {

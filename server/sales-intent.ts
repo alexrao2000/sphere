@@ -375,6 +375,7 @@ export async function modelIntent(
       'Use scope refine when the user refers to previous results and wants to narrow them or change a dimension. Return only changes stated in this message. Use scope new for a standalone search.',
       'Use UTC YYYY-MM-DD inclusive from and exclusive until. Amount bounds are integer cents and inclusive.',
     ]),
+      parsed.exploration && 'A groundedCandidate is a validated candidate plan for this request. Preserve its supported measures, calculation operations, scopes and filters unless the current request or applicable user context calls for a different interpretation. Fill in or correct the parts that needed further planning.',
       'Choose assessment for a multi-part performance review comparing equal adjacent rolling periods through the available data. It compares overall revenue and allows separate revenue contributions by up to three requested grouping dimensions, deal count versus average-size drivers, unusually large deals with a two-period sensitivity check, and changing customer concentration. Select only relevant groups and checks. Set days to the requested number per window and filters to explicitly stated catalog values. Leave each unused filter null. Use explore for fixed historical ranges, advanced group eligibility, and explicit amount cutoffs. Only set assessment for the assessment action, with exploration and any top-level filters null.',
       parsed.wantsVisual && 'Use explore for the requested sales visual. Group the relevant data for that visual and retain the scope of any result the user refers to. Answer comparison and movement questions in words as well.',
       'Use the request and recent exchange to decide whether a vague message continues a sales task. If a reliable plan depends on a genuinely missing detail, use clarify and ask one concrete question in feedback. Name the actual missing detail or plausible readings in the context of the requested task. Do not ask the user to name generic sales filters.',
@@ -387,6 +388,7 @@ export async function modelIntent(
     input: {
       query: message, today: isoDay(now), asOf: now.toISOString(), catalog, resolvedEntities: entities,
       previousFilters: previous?.filters ?? null, previousExploration: previous?.exploration ?? null,
+      ...(parsed.exploration && { groundedCandidate: parsed.exploration }),
       ...(previousResult && { previousResult: { question: previousResult.question, answer: previousResult.answer } }),
       ...(relatedContext && { contextOfConditionalFallback: relatedContext }),
       ...(namedPeriods ? { namedPeriods: { current: namedPeriods[0], baseline: namedPeriods[1] } } :

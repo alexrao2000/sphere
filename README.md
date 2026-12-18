@@ -42,7 +42,7 @@ Julie monitors **average deal size by region and currency**. The metric shows wh
 
 - Reasoning-led execution now evaluates a grounded candidate against the user's request and delegates to model planning when the candidate is insufficient.
 - The transaction table defaults to 25 rows per page, and the server accepts the same amount range as the form.
-- Julie now uses a persistent, hierarchical lesson index. The model selects relevant lessons and decides when to save, revise, or forget durable terminology, corrections, and presentation preferences. Lessons can apply across chats in one browser or be restricted to a single conversation.
+- Julie now uses a persistent, hierarchical lesson index. The model selects relevant lessons and decides when to save, revise, or forget durable terminology, corrections, and presentation preferences. Lessons can apply across chats in one browser or be restricted to a single conversation. Routine memory assessment now shares Julie’s reasoning and planning requests; additional memory operations run only when needed.
 - Each sale records its USD value alongside its original currency and amount, the conversion rate, its timestamp, and its source. Cached daily reference rates reduce external calls, and previously recorded values stay stable when rates change. Existing fictional sales retain their original conversion basis.
 - Live dashboard synchronization broadcasts incremental transaction updates. A full snapshot is used on connection and recovery, and the browser recalculates metrics from its local data.
 
@@ -83,37 +83,46 @@ Each version uses gpt-6-luna at medium effort on the same 78 cases. [Current pai
 
 | Architecture | Revision | Cases passed | Avg. latency | Estimated model cost | Model calls |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Julie (Basic) | [2479cbc](https://github.com/alexrao2000/sphere/commit/2479cbc341d27faf10136fc47aec71784504b41c) | 78/78 | 4.19 s | $0.0449 | 117 |
-| Julie (Reasoning) | [bc6e3d3](https://github.com/alexrao2000/sphere/commit/bc6e3d3ba4b2a9cb87adfaf6f81b9e74e71a80eb) | 77/78 | 4.92 s | $0.0340 | 155 |
-| Julie (Reasoning + Memory) | [029aef2](https://github.com/alexrao2000/sphere/commit/029aef2e468373ce1872ca6e6b3e2fdf9fa34654) | 78/78 | 6.48 s | $0.1153 | 268 |
-| Direct Luna | [029aef2](https://github.com/alexrao2000/sphere/commit/029aef2e468373ce1872ca6e6b3e2fdf9fa34654) | 61/78 | 7.59 s | $0.0643 | 317 |
+| Julie (Basic) | [2479cbc](https://github.com/alexrao2000/sphere/commit/2479cbc341d27faf10136fc47aec71784504b41c) | 78/78 | 4.11 s | $0.0449 | 117 |
+| Julie (Reasoning) | [bc6e3d3](https://github.com/alexrao2000/sphere/commit/bc6e3d3ba4b2a9cb87adfaf6f81b9e74e71a80eb) | 77/78 | 4.65 s | $0.0340 | 155 |
+| Julie (Reasoning + Memory) | [1b1f345](https://github.com/alexrao2000/sphere/commit/1b1f3457ae51aded23eecaa794013a8e32c930b6) | 77/78 | 5.97 s | $0.0592 | 164 |
+| Direct Luna | [1b1f345](https://github.com/alexrao2000/sphere/commit/1b1f3457ae51aded23eecaa794013a8e32c930b6) | 51/78 | 6.74 s | $0.0645 | 316 |
 
 ### Pass Rates by Case Group
 
 | Cases | Total | Julie (Basic) | Julie (Reasoning) | Julie (Reasoning + Memory) | Direct Luna |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Live-suite cases | 33 | 33 | 32 | 33 | 24 |
-| Multi-turn follow-ups | 32 | 32 | 32 | 32 | 25 |
-| Additional comparison cases | 13 | 13 | 13 | 13 | 12 |
+| Live-suite cases | 33 | 33 | 32 | 32 | 21 |
+| Multi-turn follow-ups | 32 | 32 | 32 | 32 | 20 |
+| Additional comparison cases | 13 | 13 | 13 | 13 | 10 |
 
 ### Latency and Estimated Model Cost
 
-![Average latency per case across 60 cases all setups passed. Julie (Basic): 4.19 s, Julie (Reasoning): 4.92 s, Julie (Reasoning + Memory): 6.48 s, Direct Luna: 7.59 s.](docs/benchmark-average-latency.png)
+![Average latency per case across 50 cases all setups passed. Julie (Basic): 4.11 s, Julie (Reasoning): 4.65 s, Julie (Reasoning + Memory): 5.97 s, Direct Luna: 6.74 s.](docs/benchmark-average-latency.png)
 
-![Total estimated model cost across 78 attempts per setup. Julie (Basic): $0.0449, Julie (Reasoning): $0.0340, Julie (Reasoning + Memory): $0.1153, Direct Luna: $0.0643.](docs/benchmark-total-cost.png)
+![Total estimated model cost across 78 attempts per setup. Julie (Basic): $0.0449, Julie (Reasoning): $0.0340, Julie (Reasoning + Memory): $0.0592, Direct Luna: $0.0645.](docs/benchmark-total-cost.png)
 
-Latency averages the sum of measured turn times over the 60 cases all 4 setups passed. Estimated model cost and calls include every attempted case. Each row uses one complete run with Basic and Reasoning evaluated concurrently at 2 cases per version and the latest Julie and Direct Luna evaluated at 2 concurrent case pairs. Direct Luna uses the baseline from the current paired run, with the same direct tool implementation across these revisions.
+Latency averages the sum of measured turn times over the 50 cases all 4 setups passed. Estimated model cost and calls include every attempted case. Each row uses one complete run with Basic and Reasoning evaluated concurrently at 2 cases per version and the latest Julie and Direct Luna evaluated at 2 concurrent case pairs. Direct Luna uses the baseline from the current paired run, with the same direct tool implementation across these revisions.
 <!-- benchmark-report:end -->
 
 ### Memory Cost and Latency
 
 The initial memory implementation used a separate model call to review lessons on most substantive turns. In its [78-case run](https://github.com/alexrao2000/sphere/blob/c3135191ea5ecb65ac1693cac804848dac369100/docs/benchmark-results.json), it made 111 memory-review calls and three binding-learning calls. Relative to the Reasoning version, total input tokens grew from 323,369 to 537,152. The second reasoning pass repeated much of the context. The current architecture assesses ordinary memory relevance and learning intent alongside existing routing or planning, using a bounded topic index and escalating to a dedicated operation when the model needs to search, save, revise, or forget a lesson.
 
+In the optimized paired run, Julie used 164 model calls (down from 268), including two dedicated memory-review calls. Estimated cost fell from $0.1153 to $0.0592, a 49% reduction, and mean latency across the 77 cases Julie passed in both runs fell from 6.90 to 6.14 seconds. The remaining case returned an absolute increase where the evaluation expected a percentage increase. A subsequent planner update preserves the grounded candidate and sets percentage change as the default for improvement rankings. A targeted live recheck passed through model planning.
+
 ### What the Evaluation Measures
 
 The 78-case suite emphasizes reproducible closed-sales lookups, calculations, scoped follow-ups, and safe actions. Many requests state the relevant entities and criteria explicitly, so simpler deterministic retrieval can score well. Those results provide a useful regression baseline, with limited coverage of the cumulative value of reasoning and memory across different conversations and organizations.
 
 The separate [memory workflows](test-support/memory-holdouts.js) exercise implicit business definitions, mixed-currency comparisons, combinations of saved definitions, temporary overrides, conversation and browser isolation, revision and forgetting, and relevant older lessons among 65 unrelated topics. These workflows extend the evaluation beyond explicit queries with predetermined scopes. The production design would extend the current browser and conversation scope to authenticated users and organizations.
+
+| Memory workflows | Julie (Basic) | Julie (Reasoning) | Julie (Reasoning + Memory) |
+| --- | ---: | ---: | ---: |
+| Four shared business-definition, override, isolation and revision workflows | 0/4 | 0/4 | 4/4 |
+| Retrieve an older preference among 65 unrelated topics | — | — | 1/1 |
+
+All five current workflows passed. The first four were also run against the archived Julie revisions using the same model and effort. The older-topic workflow requires a durable lesson store. [Case-level memory evaluation results](docs/benchmark-memory-holdouts.json).
 
 Run `make eval` for provider-free checks or `make eval-browser` for the browser suite. With model credentials configured, use `make eval-live` and `make eval-followups` to check Julie and `make eval-baseline` for the paired comparison. Use `npm run eval:memory` for the separate memory workflows. [Evaluation setup and methodology](docs/build-and-operation.md#direct-model-baseline)
 

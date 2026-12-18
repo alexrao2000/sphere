@@ -1,5 +1,5 @@
 {
-  "architectureRevision": "029aef2e468373ce1872ca6e6b3e2fdf9fa34654",
+  "architectureRevision": "1b1f3457ae51aded23eecaa794013a8e32c930b6",
   "model": "gpt-6-luna",
   "effort": "medium",
   "parallelCasePairs": 2,
@@ -7,37 +7,37 @@
     {
       "label": "Live-suite cases",
       "total": 33,
-      "juliePassed": 33,
-      "directPassed": 24
+      "juliePassed": 32,
+      "directPassed": 21
     },
     {
       "label": "Multi-turn follow-ups",
       "total": 32,
       "juliePassed": 32,
-      "directPassed": 25
+      "directPassed": 20
     },
     {
       "label": "Additional comparison cases",
       "total": 13,
       "juliePassed": 13,
-      "directPassed": 12
+      "directPassed": 10
     }
   ],
   "overall": {
     "total": 78,
-    "juliePassed": 78,
-    "directPassed": 61
+    "juliePassed": 77,
+    "directPassed": 51
   },
-  "bothPassed": 61,
+  "bothPassed": 51,
   "julie": {
-    "averageSuccessfulLatencyMs": 6603.4098360655735,
-    "totalModelCalls": 268,
-    "totalCostMicros": 115325
+    "averageSuccessfulLatencyMs": 6090.176470588235,
+    "totalModelCalls": 164,
+    "totalCostMicros": 59246
   },
   "direct": {
-    "averageSuccessfulLatencyMs": 7644.573770491803,
-    "totalModelCalls": 317,
-    "totalCostMicros": 64299
+    "averageSuccessfulLatencyMs": 6813.921568627451,
+    "totalModelCalls": 316,
+    "totalCostMicros": 64545
   },
   "cases": [
     {
@@ -45,19 +45,37 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 4223,
-        "costMicros": 1174,
-        "calls": 4,
-        "inputTokens": 4968,
-        "outputTokens": 182
+        "latencyMs": 1485,
+        "costMicros": 206,
+        "calls": 2,
+        "inputTokens": 1502,
+        "outputTokens": 110,
+        "stageUsage": {
+          "request_route": {
+            "calls": 2,
+            "latencyMs": 1457,
+            "inputTokens": 1502,
+            "outputTokens": 110,
+            "costMicros": 206
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 6512,
-        "costMicros": 899,
+        "latencyMs": 5815,
+        "costMicros": 821,
         "calls": 5,
-        "inputTokens": 18435,
-        "outputTokens": 538
+        "inputTokens": 18330,
+        "outputTokens": 419,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 5,
+            "latencyMs": 5792,
+            "inputTokens": 18330,
+            "outputTokens": 419,
+            "costMicros": 821
+          }
+        }
       }
     },
     {
@@ -65,19 +83,29 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 8,
+        "latencyMs": 6,
         "costMicros": 0,
         "calls": 0,
         "inputTokens": 0,
-        "outputTokens": 0
+        "outputTokens": 0,
+        "stageUsage": {}
       },
       "direct": {
         "passed": true,
-        "latencyMs": 8378,
-        "costMicros": 918,
+        "latencyMs": 9787,
+        "costMicros": 976,
         "calls": 7,
-        "inputTokens": 22622,
-        "outputTokens": 710
+        "inputTokens": 22703,
+        "outputTokens": 770,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 7,
+            "latencyMs": 9760,
+            "inputTokens": 22703,
+            "outputTokens": 770,
+            "costMicros": 976
+          }
+        }
       }
     },
     {
@@ -85,19 +113,29 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 7,
+        "latencyMs": 8,
         "costMicros": 0,
         "calls": 0,
         "inputTokens": 0,
-        "outputTokens": 0
+        "outputTokens": 0,
+        "stageUsage": {}
       },
       "direct": {
         "passed": true,
-        "latencyMs": 9577,
-        "costMicros": 890,
-        "calls": 8,
-        "inputTokens": 23849,
-        "outputTokens": 631
+        "latencyMs": 6371,
+        "costMicros": 596,
+        "calls": 6,
+        "inputTokens": 17042,
+        "outputTokens": 372,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 6,
+            "latencyMs": 6350,
+            "inputTokens": 17042,
+            "outputTokens": 372,
+            "costMicros": 596
+          }
+        }
       }
     },
     {
@@ -105,19 +143,37 @@
       "category": "Additional comparison cases",
       "julie": {
         "passed": true,
-        "latencyMs": 1628,
+        "latencyMs": 1598,
         "costMicros": 31,
         "calls": 1,
         "inputTokens": 164,
-        "outputTokens": 29
+        "outputTokens": 29,
+        "stageUsage": {
+          "file_answer": {
+            "calls": 1,
+            "latencyMs": 1585,
+            "inputTokens": 164,
+            "outputTokens": 29,
+            "costMicros": 31
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 1544,
+        "latencyMs": 1962,
         "costMicros": 101,
         "calls": 2,
-        "inputTokens": 5160,
-        "outputTokens": 47
+        "inputTokens": 5168,
+        "outputTokens": 47,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 1961,
+            "inputTokens": 5168,
+            "outputTokens": 47,
+            "costMicros": 101
+          }
+        }
       }
     },
     {
@@ -125,19 +181,37 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 3488,
-        "costMicros": 619,
-        "calls": 3,
-        "inputTokens": 4280,
-        "outputTokens": 152
+        "latencyMs": 839,
+        "costMicros": 96,
+        "calls": 1,
+        "inputTokens": 705,
+        "outputTokens": 51,
+        "stageUsage": {
+          "request_route": {
+            "calls": 1,
+            "latencyMs": 815,
+            "inputTokens": 705,
+            "outputTokens": 51,
+            "costMicros": 96
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 5203,
-        "costMicros": 350,
-        "calls": 5,
-        "inputTokens": 15211,
-        "outputTokens": 334
+        "latencyMs": 4524,
+        "costMicros": 320,
+        "calls": 4,
+        "inputTokens": 12608,
+        "outputTokens": 369,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 4,
+            "latencyMs": 4507,
+            "inputTokens": 12608,
+            "outputTokens": 369,
+            "costMicros": 320
+          }
+        }
       }
     },
     {
@@ -145,19 +219,58 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 19049,
-        "costMicros": 3614,
-        "calls": 7,
-        "inputTokens": 18362,
-        "outputTokens": 2071
+        "latencyMs": 23215,
+        "costMicros": 2542,
+        "calls": 8,
+        "inputTokens": 18324,
+        "outputTokens": 2133,
+        "stageUsage": {
+          "request_route": {
+            "calls": 2,
+            "latencyMs": 4531,
+            "inputTokens": 1295,
+            "outputTokens": 509,
+            "costMicros": 385
+          },
+          "memory_review": {
+            "calls": 1,
+            "latencyMs": 956,
+            "inputTokens": 1024,
+            "outputTokens": 80,
+            "costMicros": 143
+          },
+          "sales_filters": {
+            "calls": 3,
+            "latencyMs": 10195,
+            "inputTokens": 11005,
+            "outputTokens": 1243,
+            "costMicros": 1758
+          },
+          "conversation_reply": {
+            "calls": 2,
+            "latencyMs": 7474,
+            "inputTokens": 5000,
+            "outputTokens": 301,
+            "costMicros": 256
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 9068,
-        "costMicros": 1470,
+        "latencyMs": 9587,
+        "costMicros": 1343,
         "calls": 7,
-        "inputTokens": 24246,
-        "outputTokens": 804
+        "inputTokens": 23998,
+        "outputTokens": 643,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 7,
+            "latencyMs": 9556,
+            "inputTokens": 23998,
+            "outputTokens": 643,
+            "costMicros": 1343
+          }
+        }
       }
     },
     {
@@ -165,19 +278,29 @@
       "category": "Additional comparison cases",
       "julie": {
         "passed": true,
-        "latencyMs": 517,
+        "latencyMs": 7,
         "costMicros": 0,
         "calls": 0,
         "inputTokens": 0,
-        "outputTokens": 0
+        "outputTokens": 0,
+        "stageUsage": {}
       },
       "direct": {
-        "passed": true,
-        "latencyMs": 8180,
-        "costMicros": 743,
-        "calls": 2,
-        "inputTokens": 6586,
-        "outputTokens": 610
+        "passed": false,
+        "latencyMs": 9938,
+        "costMicros": 1045,
+        "calls": 3,
+        "inputTokens": 11083,
+        "outputTokens": 849,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 9925,
+            "inputTokens": 11083,
+            "outputTokens": 849,
+            "costMicros": 1045
+          }
+        }
       }
     },
     {
@@ -185,19 +308,44 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 4878,
-        "costMicros": 902,
-        "calls": 3,
-        "inputTokens": 6215,
-        "outputTokens": 423
+        "latencyMs": 3948,
+        "costMicros": 415,
+        "calls": 2,
+        "inputTokens": 4528,
+        "outputTokens": 376,
+        "stageUsage": {
+          "request_route": {
+            "calls": 1,
+            "latencyMs": 1566,
+            "inputTokens": 725,
+            "outputTokens": 80,
+            "costMicros": 113
+          },
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 2360,
+            "inputTokens": 3803,
+            "outputTokens": 296,
+            "costMicros": 302
+          }
+        }
       },
       "direct": {
-        "passed": true,
-        "latencyMs": 14174,
-        "costMicros": 1936,
-        "calls": 7,
-        "inputTokens": 24906,
-        "outputTokens": 1929
+        "passed": false,
+        "latencyMs": 10493,
+        "costMicros": 1016,
+        "calls": 5,
+        "inputTokens": 15537,
+        "outputTokens": 1087,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 5,
+            "latencyMs": 10481,
+            "inputTokens": 15537,
+            "outputTokens": 1087,
+            "costMicros": 1016
+          }
+        }
       }
     },
     {
@@ -205,19 +353,37 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 5480,
-        "costMicros": 1229,
-        "calls": 4,
-        "inputTokens": 5025,
-        "outputTokens": 276
+        "latencyMs": 2082,
+        "costMicros": 208,
+        "calls": 2,
+        "inputTokens": 1548,
+        "outputTokens": 106,
+        "stageUsage": {
+          "request_route": {
+            "calls": 2,
+            "latencyMs": 2052,
+            "inputTokens": 1548,
+            "outputTokens": 106,
+            "costMicros": 208
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 5770,
-        "costMicros": 911,
+        "latencyMs": 5889,
+        "costMicros": 903,
         "calls": 5,
-        "inputTokens": 18472,
-        "outputTokens": 551
+        "inputTokens": 18460,
+        "outputTokens": 545,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 5,
+            "latencyMs": 5867,
+            "inputTokens": 18460,
+            "outputTokens": 545,
+            "costMicros": 903
+          }
+        }
       }
     },
     {
@@ -225,19 +391,37 @@
       "category": "Additional comparison cases",
       "julie": {
         "passed": true,
-        "latencyMs": 8310,
-        "costMicros": 2067,
-        "calls": 4,
-        "inputTokens": 8749,
-        "outputTokens": 886
+        "latencyMs": 6004,
+        "costMicros": 1139,
+        "calls": 2,
+        "inputTokens": 5476,
+        "outputTokens": 765,
+        "stageUsage": {
+          "conversation_reply": {
+            "calls": 2,
+            "latencyMs": 5971,
+            "inputTokens": 5476,
+            "outputTokens": 765,
+            "costMicros": 1139
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 9795,
-        "costMicros": 666,
+        "latencyMs": 8491,
+        "costMicros": 576,
         "calls": 3,
-        "inputTokens": 8399,
-        "outputTokens": 797
+        "inputTokens": 8320,
+        "outputTokens": 666,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 8483,
+            "inputTokens": 8320,
+            "outputTokens": 666,
+            "costMicros": 576
+          }
+        }
       }
     },
     {
@@ -245,19 +429,29 @@
       "category": "Additional comparison cases",
       "julie": {
         "passed": true,
-        "latencyMs": 5,
+        "latencyMs": 768,
         "costMicros": 0,
         "calls": 0,
         "inputTokens": 0,
-        "outputTokens": 0
+        "outputTokens": 0,
+        "stageUsage": {}
       },
       "direct": {
         "passed": true,
-        "latencyMs": 2435,
-        "costMicros": 91,
+        "latencyMs": 1933,
+        "costMicros": 95,
         "calls": 2,
-        "inputTokens": 5126,
-        "outputTokens": 36
+        "inputTokens": 5134,
+        "outputTokens": 43,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 1931,
+            "inputTokens": 5134,
+            "outputTokens": 43,
+            "costMicros": 95
+          }
+        }
       }
     },
     {
@@ -265,19 +459,44 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 19396,
-        "costMicros": 3351,
-        "calls": 9,
-        "inputTokens": 21961,
-        "outputTokens": 1874
+        "latencyMs": 13861,
+        "costMicros": 1196,
+        "calls": 5,
+        "inputTokens": 14795,
+        "outputTokens": 1412,
+        "stageUsage": {
+          "sales_action": {
+            "calls": 1,
+            "latencyMs": 2081,
+            "inputTokens": 772,
+            "outputTokens": 73,
+            "costMicros": 114
+          },
+          "conversation_reply": {
+            "calls": 4,
+            "latencyMs": 11336,
+            "inputTokens": 14023,
+            "outputTokens": 1339,
+            "costMicros": 1082
+          }
+        }
       },
       "direct": {
-        "passed": true,
-        "latencyMs": 8186,
-        "costMicros": 912,
-        "calls": 8,
-        "inputTokens": 30126,
-        "outputTokens": 391
+        "passed": false,
+        "latencyMs": 9207,
+        "costMicros": 1095,
+        "calls": 5,
+        "inputTokens": 18590,
+        "outputTokens": 903,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 5,
+            "latencyMs": 9196,
+            "inputTokens": 18590,
+            "outputTokens": 903,
+            "costMicros": 1095
+          }
+        }
       }
     },
     {
@@ -285,19 +504,51 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 11951,
-        "costMicros": 4820,
-        "calls": 7,
-        "inputTokens": 16760,
-        "outputTokens": 1258
+        "latencyMs": 20406,
+        "costMicros": 1385,
+        "calls": 5,
+        "inputTokens": 13595,
+        "outputTokens": 1617,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 9769,
+            "inputTokens": 3969,
+            "outputTokens": 202,
+            "costMicros": 141
+          },
+          "conversation_reply": {
+            "calls": 3,
+            "latencyMs": 8332,
+            "inputTokens": 8482,
+            "outputTokens": 1100,
+            "costMicros": 800
+          },
+          "memory_review": {
+            "calls": 1,
+            "latencyMs": 2213,
+            "inputTokens": 1144,
+            "outputTokens": 315,
+            "costMicros": 444
+          }
+        }
       },
       "direct": {
         "passed": false,
-        "latencyMs": 7567,
-        "costMicros": 917,
+        "latencyMs": 8174,
+        "costMicros": 926,
         "calls": 5,
-        "inputTokens": 17300,
-        "outputTokens": 633
+        "inputTokens": 16583,
+        "outputTokens": 665,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 5,
+            "latencyMs": 8157,
+            "inputTokens": 16583,
+            "outputTokens": 665,
+            "costMicros": 926
+          }
+        }
       }
     },
     {
@@ -305,19 +556,51 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 8570,
-        "costMicros": 2749,
-        "calls": 6,
-        "inputTokens": 10485,
-        "outputTokens": 600
+        "latencyMs": 8185,
+        "costMicros": 1144,
+        "calls": 3,
+        "inputTokens": 4860,
+        "outputTokens": 267,
+        "stageUsage": {
+          "sales_action": {
+            "calls": 1,
+            "latencyMs": 5058,
+            "inputTokens": 784,
+            "outputTokens": 44,
+            "costMicros": 101
+          },
+          "conversation_reply": {
+            "calls": 1,
+            "latencyMs": 1958,
+            "inputTokens": 3488,
+            "outputTokens": 150,
+            "costMicros": 947
+          },
+          "request_route": {
+            "calls": 1,
+            "latencyMs": 1110,
+            "inputTokens": 588,
+            "outputTokens": 73,
+            "costMicros": 96
+          }
+        }
       },
       "direct": {
-        "passed": true,
-        "latencyMs": 11112,
-        "costMicros": 1415,
-        "calls": 6,
-        "inputTokens": 23709,
-        "outputTokens": 1163
+        "passed": false,
+        "latencyMs": 19786,
+        "costMicros": 2411,
+        "calls": 8,
+        "inputTokens": 35460,
+        "outputTokens": 2162,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 8,
+            "latencyMs": 19748,
+            "inputTokens": 35460,
+            "outputTokens": 2162,
+            "costMicros": 2411
+          }
+        }
       }
     },
     {
@@ -325,19 +608,44 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 9461,
-        "costMicros": 2440,
-        "calls": 5,
-        "inputTokens": 11336,
-        "outputTokens": 855
+        "latencyMs": 5689,
+        "costMicros": 1312,
+        "calls": 3,
+        "inputTokens": 7861,
+        "outputTokens": 500,
+        "stageUsage": {
+          "sales_action": {
+            "calls": 1,
+            "latencyMs": 872,
+            "inputTokens": 783,
+            "outputTokens": 42,
+            "costMicros": 100
+          },
+          "conversation_reply": {
+            "calls": 2,
+            "latencyMs": 4782,
+            "inputTokens": 7078,
+            "outputTokens": 458,
+            "costMicros": 1212
+          }
+        }
       },
       "direct": {
         "passed": false,
-        "latencyMs": 3671,
-        "costMicros": 561,
+        "latencyMs": 6884,
+        "costMicros": 653,
         "calls": 3,
-        "inputTokens": 10021,
-        "outputTokens": 278
+        "inputTokens": 10127,
+        "outputTokens": 414,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 6878,
+            "inputTokens": 10127,
+            "outputTokens": 414,
+            "costMicros": 653
+          }
+        }
       }
     },
     {
@@ -345,19 +653,29 @@
       "category": "Additional comparison cases",
       "julie": {
         "passed": true,
-        "latencyMs": 7,
+        "latencyMs": 818,
         "costMicros": 0,
         "calls": 0,
         "inputTokens": 0,
-        "outputTokens": 0
+        "outputTokens": 0,
+        "stageUsage": {}
       },
       "direct": {
         "passed": true,
-        "latencyMs": 11061,
-        "costMicros": 1180,
+        "latencyMs": 13276,
+        "costMicros": 1251,
         "calls": 10,
-        "inputTokens": 36335,
-        "outputTokens": 558
+        "inputTokens": 36975,
+        "outputTokens": 649,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 10,
+            "latencyMs": 13231,
+            "inputTokens": 36975,
+            "outputTokens": 649,
+            "costMicros": 1251
+          }
+        }
       }
     },
     {
@@ -365,19 +683,37 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 6737,
-        "costMicros": 1279,
-        "calls": 4,
-        "inputTokens": 5089,
-        "outputTokens": 355
+        "latencyMs": 2258,
+        "costMicros": 228,
+        "calls": 2,
+        "inputTokens": 1584,
+        "outputTokens": 137,
+        "stageUsage": {
+          "request_route": {
+            "calls": 2,
+            "latencyMs": 2223,
+            "inputTokens": 1584,
+            "outputTokens": 137,
+            "costMicros": 228
+          }
+        }
       },
       "direct": {
-        "passed": true,
-        "latencyMs": 6786,
-        "costMicros": 996,
-        "calls": 5,
-        "inputTokens": 18587,
-        "outputTokens": 647
+        "passed": false,
+        "latencyMs": 3107,
+        "costMicros": 543,
+        "calls": 3,
+        "inputTokens": 10097,
+        "outputTokens": 206,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 3097,
+            "inputTokens": 10097,
+            "outputTokens": 206,
+            "costMicros": 543
+          }
+        }
       }
     },
     {
@@ -385,19 +721,51 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 22262,
-        "costMicros": 5292,
-        "calls": 7,
-        "inputTokens": 18341,
-        "outputTokens": 2569
+        "latencyMs": 15914,
+        "costMicros": 4337,
+        "calls": 5,
+        "inputTokens": 15046,
+        "outputTokens": 2407,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 2,
+            "latencyMs": 11144,
+            "inputTokens": 8239,
+            "outputTokens": 1859,
+            "costMicros": 2989
+          },
+          "sales_answer": {
+            "calls": 2,
+            "latencyMs": 3536,
+            "inputTokens": 3211,
+            "outputTokens": 443,
+            "costMicros": 1025
+          },
+          "conversation_reply": {
+            "calls": 1,
+            "latencyMs": 1173,
+            "inputTokens": 3596,
+            "outputTokens": 105,
+            "costMicros": 323
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 7601,
-        "costMicros": 1484,
+        "latencyMs": 9709,
+        "costMicros": 1515,
         "calls": 5,
-        "inputTokens": 21458,
-        "outputTokens": 1041
+        "inputTokens": 21676,
+        "outputTokens": 1002,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 5,
+            "latencyMs": 9683,
+            "inputTokens": 21676,
+            "outputTokens": 1002,
+            "costMicros": 1515
+          }
+        }
       }
     },
     {
@@ -405,19 +773,44 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 10706,
-        "costMicros": 3991,
-        "calls": 6,
-        "inputTokens": 16301,
-        "outputTokens": 990
+        "latencyMs": 6301,
+        "costMicros": 728,
+        "calls": 3,
+        "inputTokens": 10498,
+        "outputTokens": 817,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 2,
+            "latencyMs": 4798,
+            "inputTokens": 6993,
+            "outputTokens": 668,
+            "costMicros": 406
+          },
+          "conversation_reply": {
+            "calls": 1,
+            "latencyMs": 1446,
+            "inputTokens": 3505,
+            "outputTokens": 149,
+            "costMicros": 322
+          }
+        }
       },
       "direct": {
         "passed": false,
-        "latencyMs": 6371,
-        "costMicros": 1078,
+        "latencyMs": 8068,
+        "costMicros": 1094,
         "calls": 5,
-        "inputTokens": 19374,
-        "outputTokens": 673
+        "inputTokens": 19508,
+        "outputTokens": 711,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 5,
+            "latencyMs": 8043,
+            "inputTokens": 19508,
+            "outputTokens": 711,
+            "costMicros": 1094
+          }
+        }
       }
     },
     {
@@ -425,19 +818,44 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 6096,
-        "costMicros": 397,
-        "calls": 4,
-        "inputTokens": 7614,
-        "outputTokens": 329
+        "latencyMs": 6621,
+        "costMicros": 382,
+        "calls": 3,
+        "inputTokens": 5919,
+        "outputTokens": 305,
+        "stageUsage": {
+          "request_route": {
+            "calls": 1,
+            "latencyMs": 930,
+            "inputTokens": 705,
+            "outputTokens": 61,
+            "costMicros": 101
+          },
+          "conversation_reply": {
+            "calls": 2,
+            "latencyMs": 5654,
+            "inputTokens": 5214,
+            "outputTokens": 244,
+            "costMicros": 281
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 10134,
-        "costMicros": 1173,
+        "latencyMs": 9610,
+        "costMicros": 1155,
         "calls": 10,
-        "inputTokens": 38271,
-        "outputTokens": 652
+        "inputTokens": 38198,
+        "outputTokens": 625,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 10,
+            "latencyMs": 9566,
+            "inputTokens": 38198,
+            "outputTokens": 625,
+            "costMicros": 1155
+          }
+        }
       }
     },
     {
@@ -445,19 +863,51 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 8301,
-        "costMicros": 2398,
-        "calls": 5,
-        "inputTokens": 10962,
-        "outputTokens": 620
+        "latencyMs": 5469,
+        "costMicros": 1487,
+        "calls": 3,
+        "inputTokens": 7514,
+        "outputTokens": 684,
+        "stageUsage": {
+          "request_route": {
+            "calls": 1,
+            "latencyMs": 1073,
+            "inputTokens": 708,
+            "outputTokens": 53,
+            "costMicros": 98
+          },
+          "conversation_reply": {
+            "calls": 1,
+            "latencyMs": 1072,
+            "inputTokens": 2842,
+            "outputTokens": 116,
+            "costMicros": 140
+          },
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 3296,
+            "inputTokens": 3964,
+            "outputTokens": 515,
+            "costMicros": 1249
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 5376,
-        "costMicros": 834,
+        "latencyMs": 6277,
+        "costMicros": 850,
         "calls": 5,
-        "inputTokens": 18296,
-        "outputTokens": 461
+        "inputTokens": 18332,
+        "outputTokens": 484,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 5,
+            "latencyMs": 6256,
+            "inputTokens": 18332,
+            "outputTokens": 484,
+            "costMicros": 850
+          }
+        }
       }
     },
     {
@@ -465,19 +915,37 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 3110,
-        "costMicros": 1125,
-        "calls": 3,
-        "inputTokens": 4478,
-        "outputTokens": 156
+        "latencyMs": 866,
+        "costMicros": 101,
+        "calls": 1,
+        "inputTokens": 710,
+        "outputTokens": 60,
+        "stageUsage": {
+          "request_route": {
+            "calls": 1,
+            "latencyMs": 823,
+            "inputTokens": 710,
+            "outputTokens": 60,
+            "costMicros": 101
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 11368,
-        "costMicros": 1704,
+        "latencyMs": 12961,
+        "costMicros": 1621,
         "calls": 10,
-        "inputTokens": 43614,
-        "outputTokens": 1046
+        "inputTokens": 43586,
+        "outputTokens": 911,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 10,
+            "latencyMs": 12911,
+            "inputTokens": 43586,
+            "outputTokens": 911,
+            "costMicros": 1621
+          }
+        }
       }
     },
     {
@@ -485,19 +953,37 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 6400,
-        "costMicros": 1511,
+        "latencyMs": 6791,
+        "costMicros": 1467,
         "calls": 3,
-        "inputTokens": 7153,
-        "outputTokens": 572
+        "inputTokens": 7171,
+        "outputTokens": 476,
+        "stageUsage": {
+          "conversation_reply": {
+            "calls": 3,
+            "latencyMs": 6773,
+            "inputTokens": 7171,
+            "outputTokens": 476,
+            "costMicros": 1467
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 3668,
-        "costMicros": 338,
-        "calls": 4,
-        "inputTokens": 10608,
-        "outputTokens": 219
+        "latencyMs": 4682,
+        "costMicros": 464,
+        "calls": 5,
+        "inputTokens": 13626,
+        "outputTokens": 301,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 5,
+            "latencyMs": 4663,
+            "inputTokens": 13626,
+            "outputTokens": 301,
+            "costMicros": 464
+          }
+        }
       }
     },
     {
@@ -505,19 +991,44 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 11517,
-        "costMicros": 1920,
-        "calls": 3,
-        "inputTokens": 6707,
-        "outputTokens": 1659
+        "latencyMs": 13243,
+        "costMicros": 1730,
+        "calls": 2,
+        "inputTokens": 5065,
+        "outputTokens": 2214,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 8970,
+            "inputTokens": 3178,
+            "outputTokens": 1464,
+            "costMicros": 883
+          },
+          "sales_answer": {
+            "calls": 1,
+            "latencyMs": 4246,
+            "inputTokens": 1887,
+            "outputTokens": 750,
+            "costMicros": 847
+          }
+        }
       },
       "direct": {
-        "passed": true,
-        "latencyMs": 13800,
-        "costMicros": 1223,
+        "passed": false,
+        "latencyMs": 9728,
+        "costMicros": 942,
         "calls": 2,
-        "inputTokens": 6560,
-        "outputTokens": 1617
+        "inputTokens": 6553,
+        "outputTokens": 1062,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 9717,
+            "inputTokens": 6553,
+            "outputTokens": 1062,
+            "costMicros": 942
+          }
+        }
       }
     },
     {
@@ -525,19 +1036,44 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 12791,
-        "costMicros": 1917,
-        "calls": 3,
-        "inputTokens": 6126,
-        "outputTokens": 1943
+        "latencyMs": 12719,
+        "costMicros": 1508,
+        "calls": 2,
+        "inputTokens": 4811,
+        "outputTokens": 1897,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 9915,
+            "inputTokens": 3134,
+            "outputTokens": 1624,
+            "costMicros": 952
+          },
+          "sales_answer": {
+            "calls": 1,
+            "latencyMs": 2363,
+            "inputTokens": 1677,
+            "outputTokens": 273,
+            "costMicros": 556
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 11252,
-        "costMicros": 1272,
+        "latencyMs": 12466,
+        "costMicros": 1188,
         "calls": 2,
-        "inputTokens": 7435,
-        "outputTokens": 1262
+        "inputTokens": 7001,
+        "outputTokens": 1316,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 12453,
+            "inputTokens": 7001,
+            "outputTokens": 1316,
+            "costMicros": 1188
+          }
+        }
       }
     },
     {
@@ -545,19 +1081,44 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 8641,
-        "costMicros": 1964,
-        "calls": 6,
-        "inputTokens": 7643,
-        "outputTokens": 609
+        "latencyMs": 8458,
+        "costMicros": 786,
+        "calls": 4,
+        "inputTokens": 6314,
+        "outputTokens": 736,
+        "stageUsage": {
+          "request_route": {
+            "calls": 3,
+            "latencyMs": 4966,
+            "inputTokens": 2345,
+            "outputTokens": 282,
+            "costMicros": 377
+          },
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 3453,
+            "inputTokens": 3969,
+            "outputTokens": 454,
+            "costMicros": 409
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 6229,
-        "costMicros": 1101,
+        "latencyMs": 8355,
+        "costMicros": 1045,
         "calls": 7,
-        "inputTokens": 27433,
-        "outputTokens": 629
+        "inputTokens": 27211,
+        "outputTokens": 554,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 7,
+            "latencyMs": 8327,
+            "inputTokens": 27211,
+            "outputTokens": 554,
+            "costMicros": 1045
+          }
+        }
       }
     },
     {
@@ -565,19 +1126,37 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 2616,
-        "costMicros": 593,
-        "calls": 2,
-        "inputTokens": 2357,
-        "outputTokens": 145
+        "latencyMs": 905,
+        "costMicros": 95,
+        "calls": 1,
+        "inputTokens": 682,
+        "outputTokens": 53,
+        "stageUsage": {
+          "request_route": {
+            "calls": 1,
+            "latencyMs": 886,
+            "inputTokens": 682,
+            "outputTokens": 53,
+            "costMicros": 95
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 1930,
+        "latencyMs": 2190,
         "costMicros": 366,
         "calls": 2,
-        "inputTokens": 6168,
-        "outputTokens": 63
+        "inputTokens": 6179,
+        "outputTokens": 60,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 2186,
+            "inputTokens": 6179,
+            "outputTokens": 60,
+            "costMicros": 366
+          }
+        }
       }
     },
     {
@@ -585,39 +1164,89 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 2207,
-        "costMicros": 579,
-        "calls": 2,
-        "inputTokens": 2508,
-        "outputTokens": 82
+        "latencyMs": 1516,
+        "costMicros": 135,
+        "calls": 1,
+        "inputTokens": 817,
+        "outputTokens": 105,
+        "stageUsage": {
+          "request_route": {
+            "calls": 1,
+            "latencyMs": 1098,
+            "inputTokens": 817,
+            "outputTokens": 105,
+            "costMicros": 135
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 5684,
-        "costMicros": 750,
+        "latencyMs": 7863,
+        "costMicros": 1142,
         "calls": 3,
-        "inputTokens": 10378,
-        "outputTokens": 491
+        "inputTokens": 11135,
+        "outputTokens": 954,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 7847,
+            "inputTokens": 11135,
+            "outputTokens": 954,
+            "costMicros": 1142
+          }
+        }
       }
     },
     {
       "id": "live-audit-regression-ranks-reps-using-a-regional-sample-in-both-months",
       "category": "Live-suite cases",
       "julie": {
-        "passed": true,
-        "latencyMs": 2703,
-        "costMicros": 668,
-        "calls": 2,
-        "inputTokens": 2603,
-        "outputTokens": 237
+        "passed": false,
+        "latencyMs": 14197,
+        "costMicros": 2356,
+        "calls": 3,
+        "inputTokens": 6133,
+        "outputTokens": 1914,
+        "stageUsage": {
+          "request_route": {
+            "calls": 1,
+            "latencyMs": 1357,
+            "inputTokens": 901,
+            "outputTokens": 157,
+            "costMicros": 169
+          },
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 9509,
+            "inputTokens": 2974,
+            "outputTokens": 1414,
+            "costMicros": 1451
+          },
+          "sales_answer": {
+            "calls": 1,
+            "latencyMs": 3299,
+            "inputTokens": 2258,
+            "outputTokens": 343,
+            "costMicros": 736
+          }
+        }
       },
       "direct": {
         "passed": false,
-        "latencyMs": 7855,
-        "costMicros": 995,
+        "latencyMs": 6656,
+        "costMicros": 950,
         "calls": 3,
-        "inputTokens": 10937,
-        "outputTokens": 752
+        "inputTokens": 10863,
+        "outputTokens": 653,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 6638,
+            "inputTokens": 10863,
+            "outputTokens": 653,
+            "costMicros": 950
+          }
+        }
       }
     },
     {
@@ -625,19 +1254,37 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 4466,
-        "costMicros": 1387,
-        "calls": 2,
-        "inputTokens": 4382,
-        "outputTokens": 582
+        "latencyMs": 4579,
+        "costMicros": 980,
+        "calls": 1,
+        "inputTokens": 2692,
+        "outputTokens": 614,
+        "stageUsage": {
+          "conversation_reply": {
+            "calls": 1,
+            "latencyMs": 4559,
+            "inputTokens": 2692,
+            "outputTokens": 614,
+            "costMicros": 980
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 11490,
-        "costMicros": 1377,
+        "latencyMs": 4655,
+        "costMicros": 1038,
         "calls": 2,
-        "inputTokens": 5949,
-        "outputTokens": 1002
+        "inputTokens": 5527,
+        "outputTokens": 536,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 4651,
+            "inputTokens": 5527,
+            "outputTokens": 536,
+            "costMicros": 1038
+          }
+        }
       }
     },
     {
@@ -645,19 +1292,44 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 9053,
-        "costMicros": 1287,
-        "calls": 3,
-        "inputTokens": 5725,
-        "outputTokens": 1166
+        "latencyMs": 12016,
+        "costMicros": 1069,
+        "calls": 2,
+        "inputTokens": 4071,
+        "outputTokens": 1670,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 8914,
+            "inputTokens": 3133,
+            "outputTokens": 1336,
+            "costMicros": 808
+          },
+          "sales_answer": {
+            "calls": 1,
+            "latencyMs": 3077,
+            "inputTokens": 938,
+            "outputTokens": 334,
+            "costMicros": 261
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 8291,
-        "costMicros": 1194,
-        "calls": 2,
-        "inputTokens": 5730,
-        "outputTokens": 740
+        "latencyMs": 7445,
+        "costMicros": 1505,
+        "calls": 3,
+        "inputTokens": 9724,
+        "outputTokens": 898,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 7422,
+            "inputTokens": 9724,
+            "outputTokens": 898,
+            "costMicros": 1505
+          }
+        }
       }
     },
     {
@@ -665,19 +1337,44 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 11872,
-        "costMicros": 1383,
-        "calls": 3,
-        "inputTokens": 6303,
-        "outputTokens": 1397
+        "latencyMs": 9693,
+        "costMicros": 796,
+        "calls": 2,
+        "inputTokens": 4654,
+        "outputTokens": 1159,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 7402,
+            "inputTokens": 3972,
+            "outputTokens": 943,
+            "costMicros": 619
+          },
+          "sales_answer": {
+            "calls": 1,
+            "latencyMs": 1866,
+            "inputTokens": 682,
+            "outputTokens": 216,
+            "costMicros": 177
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 6182,
-        "costMicros": 602,
+        "latencyMs": 5100,
+        "costMicros": 559,
         "calls": 2,
-        "inputTokens": 6039,
-        "outputTokens": 603
+        "inputTokens": 5983,
+        "outputTokens": 549,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 5089,
+            "inputTokens": 5983,
+            "outputTokens": 549,
+            "costMicros": 559
+          }
+        }
       }
     },
     {
@@ -685,19 +1382,44 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 8855,
-        "costMicros": 1476,
-        "calls": 3,
-        "inputTokens": 6338,
-        "outputTokens": 956
+        "latencyMs": 7014,
+        "costMicros": 969,
+        "calls": 2,
+        "inputTokens": 4566,
+        "outputTokens": 941,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 1863,
+            "inputTokens": 3274,
+            "outputTokens": 195,
+            "costMicros": 273
+          },
+          "sales_answer": {
+            "calls": 1,
+            "latencyMs": 5133,
+            "inputTokens": 1292,
+            "outputTokens": 746,
+            "costMicros": 696
+          }
+        }
       },
       "direct": {
-        "passed": true,
-        "latencyMs": 44160,
-        "costMicros": 3336,
-        "calls": 4,
-        "inputTokens": 17813,
-        "outputTokens": 4275
+        "passed": false,
+        "latencyMs": 9886,
+        "costMicros": 1047,
+        "calls": 2,
+        "inputTokens": 6277,
+        "outputTokens": 1432,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 9878,
+            "inputTokens": 6277,
+            "outputTokens": 1432,
+            "costMicros": 1047
+          }
+        }
       }
     },
     {
@@ -705,19 +1427,37 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 1153,
-        "costMicros": 603,
+        "latencyMs": 3519,
+        "costMicros": 590,
         "calls": 1,
         "inputTokens": 2278,
-        "outputTokens": 66
+        "outputTokens": 40,
+        "stageUsage": {
+          "conversation_reply": {
+            "calls": 1,
+            "latencyMs": 3510,
+            "inputTokens": 2278,
+            "outputTokens": 40,
+            "costMicros": 590
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 1958,
-        "costMicros": 71,
+        "latencyMs": 1588,
+        "costMicros": 72,
         "calls": 2,
-        "inputTokens": 5096,
-        "outputTokens": 19
+        "inputTokens": 5106,
+        "outputTokens": 21,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 1586,
+            "inputTokens": 5106,
+            "outputTokens": 21,
+            "costMicros": 72
+          }
+        }
       }
     },
     {
@@ -725,19 +1465,44 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 4414,
-        "costMicros": 1226,
-        "calls": 4,
-        "inputTokens": 6983,
-        "outputTokens": 257
+        "latencyMs": 1702,
+        "costMicros": 222,
+        "calls": 2,
+        "inputTokens": 3532,
+        "outputTokens": 139,
+        "stageUsage": {
+          "request_route": {
+            "calls": 1,
+            "latencyMs": 568,
+            "inputTokens": 684,
+            "outputTokens": 56,
+            "costMicros": 97
+          },
+          "conversation_reply": {
+            "calls": 1,
+            "latencyMs": 1099,
+            "inputTokens": 2848,
+            "outputTokens": 83,
+            "costMicros": 125
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 4811,
-        "costMicros": 577,
+        "latencyMs": 3311,
+        "costMicros": 588,
         "calls": 4,
-        "inputTokens": 13926,
-        "outputTokens": 195
+        "inputTokens": 13941,
+        "outputTokens": 218,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 4,
+            "latencyMs": 3293,
+            "inputTokens": 13941,
+            "outputTokens": 218,
+            "costMicros": 588
+          }
+        }
       }
     },
     {
@@ -745,19 +1510,37 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 2634,
-        "costMicros": 1230,
-        "calls": 2,
-        "inputTokens": 4408,
-        "outputTokens": 256
+        "latencyMs": 5049,
+        "costMicros": 865,
+        "calls": 1,
+        "inputTokens": 2715,
+        "outputTokens": 373,
+        "stageUsage": {
+          "conversation_reply": {
+            "calls": 1,
+            "latencyMs": 5036,
+            "inputTokens": 2715,
+            "outputTokens": 373,
+            "costMicros": 865
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 2402,
+        "latencyMs": 2892,
         "costMicros": 190,
         "calls": 2,
-        "inputTokens": 5264,
-        "outputTokens": 171
+        "inputTokens": 5272,
+        "outputTokens": 171,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 2888,
+            "inputTokens": 5272,
+            "outputTokens": 171,
+            "costMicros": 190
+          }
+        }
       }
     },
     {
@@ -765,19 +1548,37 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 6131,
-        "costMicros": 1985,
-        "calls": 4,
-        "inputTokens": 9121,
-        "outputTokens": 590
+        "latencyMs": 7924,
+        "costMicros": 1095,
+        "calls": 2,
+        "inputTokens": 5719,
+        "outputTokens": 608,
+        "stageUsage": {
+          "conversation_reply": {
+            "calls": 2,
+            "latencyMs": 7899,
+            "inputTokens": 5719,
+            "outputTokens": 608,
+            "costMicros": 1095
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 6170,
-        "costMicros": 408,
+        "latencyMs": 7382,
+        "costMicros": 488,
         "calls": 3,
-        "inputTokens": 8119,
-        "outputTokens": 431
+        "inputTokens": 8236,
+        "outputTokens": 539,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 7370,
+            "inputTokens": 8236,
+            "outputTokens": 539,
+            "costMicros": 488
+          }
+        }
       }
     },
     {
@@ -785,19 +1586,37 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 7616,
-        "costMicros": 2072,
-        "calls": 4,
-        "inputTokens": 9187,
-        "outputTokens": 759
+        "latencyMs": 6109,
+        "costMicros": 1175,
+        "calls": 2,
+        "inputTokens": 5852,
+        "outputTokens": 731,
+        "stageUsage": {
+          "conversation_reply": {
+            "calls": 2,
+            "latencyMs": 6088,
+            "inputTokens": 5852,
+            "outputTokens": 731,
+            "costMicros": 1175
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 7845,
-        "costMicros": 477,
+        "latencyMs": 6164,
+        "costMicros": 455,
         "calls": 3,
-        "inputTokens": 8355,
-        "outputTokens": 527
+        "inputTokens": 8319,
+        "outputTokens": 492,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 6158,
+            "inputTokens": 8319,
+            "outputTokens": 492,
+            "costMicros": 455
+          }
+        }
       }
     },
     {
@@ -805,19 +1624,37 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 2619,
-        "costMicros": 1246,
-        "calls": 2,
-        "inputTokens": 4501,
-        "outputTokens": 240
+        "latencyMs": 3181,
+        "costMicros": 848,
+        "calls": 1,
+        "inputTokens": 2817,
+        "outputTokens": 288,
+        "stageUsage": {
+          "conversation_reply": {
+            "calls": 1,
+            "latencyMs": 1932,
+            "inputTokens": 2817,
+            "outputTokens": 288,
+            "costMicros": 848
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 3383,
-        "costMicros": 209,
+        "latencyMs": 3528,
+        "costMicros": 287,
         "calls": 2,
-        "inputTokens": 5263,
-        "outputTokens": 206
+        "inputTokens": 5386,
+        "outputTokens": 304,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 3525,
+            "inputTokens": 5386,
+            "outputTokens": 304,
+            "costMicros": 287
+          }
+        }
       }
     },
     {
@@ -825,19 +1662,44 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 26355,
-        "costMicros": 4966,
-        "calls": 12,
-        "inputTokens": 29417,
-        "outputTokens": 2764
+        "latencyMs": 19550,
+        "costMicros": 1656,
+        "calls": 6,
+        "inputTokens": 18028,
+        "outputTokens": 2138,
+        "stageUsage": {
+          "conversation_reply": {
+            "calls": 5,
+            "latencyMs": 18627,
+            "inputTokens": 17761,
+            "outputTokens": 2081,
+            "costMicros": 1600
+          },
+          "memory_learn_binding": {
+            "calls": 1,
+            "latencyMs": 851,
+            "inputTokens": 267,
+            "outputTokens": 57,
+            "costMicros": 56
+          }
+        }
       },
       "direct": {
         "passed": false,
-        "latencyMs": 3590,
-        "costMicros": 442,
+        "latencyMs": 2856,
+        "costMicros": 452,
         "calls": 2,
-        "inputTokens": 6204,
-        "outputTokens": 195
+        "inputTokens": 6183,
+        "outputTokens": 232,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 2853,
+            "inputTokens": 6183,
+            "outputTokens": 232,
+            "costMicros": 452
+          }
+        }
       }
     },
     {
@@ -845,19 +1707,37 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 7353,
-        "costMicros": 1686,
-        "calls": 3,
-        "inputTokens": 7324,
-        "outputTokens": 876
+        "latencyMs": 10437,
+        "costMicros": 1993,
+        "calls": 2,
+        "inputTokens": 5706,
+        "outputTokens": 1133,
+        "stageUsage": {
+          "conversation_reply": {
+            "calls": 2,
+            "latencyMs": 9604,
+            "inputTokens": 5706,
+            "outputTokens": 1133,
+            "costMicros": 1993
+          }
+        }
       },
       "direct": {
         "passed": false,
-        "latencyMs": 7783,
-        "costMicros": 372,
+        "latencyMs": 5323,
+        "costMicros": 376,
         "calls": 2,
-        "inputTokens": 5256,
-        "outputTokens": 538
+        "inputTokens": 5297,
+        "outputTokens": 546,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 5320,
+            "inputTokens": 5297,
+            "outputTokens": 546,
+            "costMicros": 376
+          }
+        }
       }
     },
     {
@@ -865,19 +1745,37 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 1209,
-        "costMicros": 565,
+        "latencyMs": 1297,
+        "costMicros": 553,
         "calls": 1,
         "inputTokens": 2130,
-        "outputTokens": 65
+        "outputTokens": 40,
+        "stageUsage": {
+          "conversation_reply": {
+            "calls": 1,
+            "latencyMs": 881,
+            "inputTokens": 2130,
+            "outputTokens": 40,
+            "costMicros": 553
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 733,
-        "costMicros": 38,
+        "latencyMs": 772,
+        "costMicros": 39,
         "calls": 1,
-        "inputTokens": 2529,
-        "outputTokens": 13
+        "inputTokens": 2533,
+        "outputTokens": 14,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 1,
+            "latencyMs": 771,
+            "inputTokens": 2533,
+            "outputTokens": 14,
+            "costMicros": 39
+          }
+        }
       }
     },
     {
@@ -885,19 +1783,37 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 2751,
-        "costMicros": 717,
-        "calls": 2,
-        "inputTokens": 5621,
-        "outputTokens": 201
+        "latencyMs": 3051,
+        "costMicros": 258,
+        "calls": 1,
+        "inputTokens": 3972,
+        "outputTokens": 222,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 3028,
+            "inputTokens": 3972,
+            "outputTokens": 222,
+            "costMicros": 258
+          }
+        }
       },
       "direct": {
         "passed": false,
-        "latencyMs": 7276,
-        "costMicros": 910,
+        "latencyMs": 5104,
+        "costMicros": 876,
         "calls": 3,
-        "inputTokens": 10612,
-        "outputTokens": 681
+        "inputTokens": 10739,
+        "outputTokens": 558,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 5086,
+            "inputTokens": 10739,
+            "outputTokens": 558,
+            "costMicros": 876
+          }
+        }
       }
     },
     {
@@ -905,19 +1821,44 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 20324,
-        "costMicros": 3572,
-        "calls": 10,
-        "inputTokens": 25271,
-        "outputTokens": 2139
+        "latencyMs": 8875,
+        "costMicros": 814,
+        "calls": 5,
+        "inputTokens": 14803,
+        "outputTokens": 701,
+        "stageUsage": {
+          "sales_action": {
+            "calls": 1,
+            "latencyMs": 1291,
+            "inputTokens": 773,
+            "outputTokens": 91,
+            "costMicros": 123
+          },
+          "conversation_reply": {
+            "calls": 4,
+            "latencyMs": 7536,
+            "inputTokens": 14030,
+            "outputTokens": 610,
+            "costMicros": 691
+          }
+        }
       },
       "direct": {
         "passed": false,
-        "latencyMs": 5455,
-        "costMicros": 501,
+        "latencyMs": 2992,
+        "costMicros": 442,
         "calls": 2,
-        "inputTokens": 6194,
-        "outputTokens": 321
+        "inputTokens": 6196,
+        "outputTokens": 206,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 2987,
+            "inputTokens": 6196,
+            "outputTokens": 206,
+            "costMicros": 442
+          }
+        }
       }
     },
     {
@@ -925,19 +1866,37 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 3702,
-        "costMicros": 1231,
-        "calls": 2,
-        "inputTokens": 4525,
-        "outputTokens": 198
+        "latencyMs": 1604,
+        "costMicros": 782,
+        "calls": 1,
+        "inputTokens": 2804,
+        "outputTokens": 161,
+        "stageUsage": {
+          "conversation_reply": {
+            "calls": 1,
+            "latencyMs": 1593,
+            "inputTokens": 2804,
+            "outputTokens": 161,
+            "costMicros": 782
+          }
+        }
       },
       "direct": {
         "passed": false,
-        "latencyMs": 2221,
-        "costMicros": 119,
-        "calls": 2,
-        "inputTokens": 5097,
-        "outputTokens": 103
+        "latencyMs": 3630,
+        "costMicros": 228,
+        "calls": 3,
+        "inputTokens": 7787,
+        "outputTokens": 211,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 3627,
+            "inputTokens": 7787,
+            "outputTokens": 211,
+            "costMicros": 228
+          }
+        }
       }
     },
     {
@@ -945,19 +1904,44 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 4748,
-        "costMicros": 794,
-        "calls": 3,
-        "inputTokens": 3028,
-        "outputTokens": 413
+        "latencyMs": 18819,
+        "costMicros": 220,
+        "calls": 2,
+        "inputTokens": 1354,
+        "outputTokens": 168,
+        "stageUsage": {
+          "request_route": {
+            "calls": 1,
+            "latencyMs": 1006,
+            "inputTokens": 679,
+            "outputTokens": 69,
+            "costMicros": 103
+          },
+          "sales_answer": {
+            "calls": 1,
+            "latencyMs": 17786,
+            "inputTokens": 675,
+            "outputTokens": 99,
+            "costMicros": 117
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 7829,
-        "costMicros": 690,
+        "latencyMs": 4427,
+        "costMicros": 612,
         "calls": 2,
-        "inputTokens": 6064,
-        "outputTokens": 762
+        "inputTokens": 6075,
+        "outputTokens": 603,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 4416,
+            "inputTokens": 6075,
+            "outputTokens": 603,
+            "costMicros": 612
+          }
+        }
       }
     },
     {
@@ -965,19 +1949,51 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 9109,
-        "costMicros": 1873,
-        "calls": 6,
-        "inputTokens": 9147,
-        "outputTokens": 669
+        "latencyMs": 6723,
+        "costMicros": 861,
+        "calls": 4,
+        "inputTokens": 5573,
+        "outputTokens": 598,
+        "stageUsage": {
+          "request_route": {
+            "calls": 1,
+            "latencyMs": 861,
+            "inputTokens": 679,
+            "outputTokens": 48,
+            "costMicros": 92
+          },
+          "sales_answer": {
+            "calls": 2,
+            "latencyMs": 4184,
+            "inputTokens": 1752,
+            "outputTokens": 456,
+            "costMicros": 565
+          },
+          "conversation_reply": {
+            "calls": 1,
+            "latencyMs": 1236,
+            "inputTokens": 3142,
+            "outputTokens": 94,
+            "costMicros": 204
+          }
+        }
       },
       "direct": {
-        "passed": true,
-        "latencyMs": 15276,
-        "costMicros": 1146,
-        "calls": 4,
-        "inputTokens": 14454,
-        "outputTokens": 1150
+        "passed": false,
+        "latencyMs": 18747,
+        "costMicros": 2629,
+        "calls": 6,
+        "inputTokens": 24171,
+        "outputTokens": 2823,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 6,
+            "latencyMs": 18721,
+            "inputTokens": 24171,
+            "outputTokens": 2823,
+            "costMicros": 2629
+          }
+        }
       }
     },
     {
@@ -985,19 +2001,37 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 5707,
-        "costMicros": 1390,
-        "calls": 4,
-        "inputTokens": 10315,
-        "outputTokens": 572
+        "latencyMs": 4221,
+        "costMicros": 294,
+        "calls": 2,
+        "inputTokens": 6873,
+        "outputTokens": 300,
+        "stageUsage": {
+          "conversation_reply": {
+            "calls": 2,
+            "latencyMs": 4209,
+            "inputTokens": 6873,
+            "outputTokens": 300,
+            "costMicros": 294
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 4050,
-        "costMicros": 234,
+        "latencyMs": 3497,
+        "costMicros": 245,
         "calls": 3,
-        "inputTokens": 7924,
-        "outputTokens": 204
+        "inputTokens": 7968,
+        "outputTokens": 215,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 3493,
+            "inputTokens": 7968,
+            "outputTokens": 215,
+            "costMicros": 245
+          }
+        }
       }
     },
     {
@@ -1005,19 +2039,37 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 3396,
-        "costMicros": 707,
-        "calls": 2,
-        "inputTokens": 5118,
-        "outputTokens": 331
+        "latencyMs": 2042,
+        "costMicros": 132,
+        "calls": 1,
+        "inputTokens": 3412,
+        "outputTokens": 133,
+        "stageUsage": {
+          "conversation_reply": {
+            "calls": 1,
+            "latencyMs": 2028,
+            "inputTokens": 3412,
+            "outputTokens": 133,
+            "costMicros": 132
+          }
+        }
       },
       "direct": {
         "passed": false,
-        "latencyMs": 4367,
-        "costMicros": 461,
+        "latencyMs": 2707,
+        "costMicros": 468,
         "calls": 2,
-        "inputTokens": 6192,
-        "outputTokens": 241
+        "inputTokens": 6212,
+        "outputTokens": 249,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 2701,
+            "inputTokens": 6212,
+            "outputTokens": 249,
+            "costMicros": 468
+          }
+        }
       }
     },
     {
@@ -1025,19 +2077,44 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 4319,
-        "costMicros": 928,
+        "latencyMs": 5345,
+        "costMicros": 575,
         "calls": 2,
-        "inputTokens": 4789,
-        "outputTokens": 633
+        "inputTokens": 4061,
+        "outputTokens": 683,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 3407,
+            "inputTokens": 3134,
+            "outputTokens": 507,
+            "costMicros": 394
+          },
+          "sales_answer": {
+            "calls": 1,
+            "latencyMs": 1910,
+            "inputTokens": 927,
+            "outputTokens": 176,
+            "costMicros": 181
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 4132,
-        "costMicros": 371,
+        "latencyMs": 3809,
+        "costMicros": 320,
         "calls": 2,
-        "inputTokens": 5623,
-        "outputTokens": 351
+        "inputTokens": 5534,
+        "outputTokens": 297,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 3796,
+            "inputTokens": 5534,
+            "outputTokens": 297,
+            "costMicros": 320
+          }
+        }
       }
     },
     {
@@ -1045,19 +2122,37 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 3159,
-        "costMicros": 600,
-        "calls": 2,
-        "inputTokens": 4267,
-        "outputTokens": 194
+        "latencyMs": 1715,
+        "costMicros": 121,
+        "calls": 1,
+        "inputTokens": 2591,
+        "outputTokens": 173,
+        "stageUsage": {
+          "conversation_reply": {
+            "calls": 1,
+            "latencyMs": 1701,
+            "inputTokens": 2591,
+            "outputTokens": 173,
+            "costMicros": 121
+          }
+        }
       },
       "direct": {
         "passed": false,
-        "latencyMs": 1608,
-        "costMicros": 70,
+        "latencyMs": 1353,
+        "costMicros": 67,
         "calls": 1,
-        "inputTokens": 2532,
-        "outputTokens": 76
+        "inputTokens": 2536,
+        "outputTokens": 70,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 1,
+            "latencyMs": 1352,
+            "inputTokens": 2536,
+            "outputTokens": 70,
+            "costMicros": 67
+          }
+        }
       }
     },
     {
@@ -1065,19 +2160,37 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 3538,
-        "costMicros": 686,
-        "calls": 2,
-        "inputTokens": 4265,
-        "outputTokens": 367
+        "latencyMs": 1973,
+        "costMicros": 150,
+        "calls": 1,
+        "inputTokens": 2590,
+        "outputTokens": 231,
+        "stageUsage": {
+          "conversation_reply": {
+            "calls": 1,
+            "latencyMs": 1961,
+            "inputTokens": 2590,
+            "outputTokens": 231,
+            "costMicros": 150
+          }
+        }
       },
       "direct": {
         "passed": false,
-        "latencyMs": 3954,
-        "costMicros": 466,
+        "latencyMs": 3345,
+        "costMicros": 493,
         "calls": 2,
         "inputTokens": 6229,
-        "outputTokens": 231
+        "outputTokens": 290,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 3339,
+            "inputTokens": 6229,
+            "outputTokens": 290,
+            "costMicros": 493
+          }
+        }
       }
     },
     {
@@ -1085,19 +2198,44 @@
       "category": "Additional comparison cases",
       "julie": {
         "passed": true,
-        "latencyMs": 15746,
-        "costMicros": 2042,
-        "calls": 8,
-        "inputTokens": 9535,
-        "outputTokens": 754
+        "latencyMs": 5424,
+        "costMicros": 441,
+        "calls": 4,
+        "inputTokens": 2406,
+        "outputTokens": 397,
+        "stageUsage": {
+          "request_route": {
+            "calls": 3,
+            "latencyMs": 3958,
+            "inputTokens": 2185,
+            "outputTokens": 382,
+            "costMicros": 411
+          },
+          "memory_learn_binding": {
+            "calls": 1,
+            "latencyMs": 591,
+            "inputTokens": 221,
+            "outputTokens": 15,
+            "costMicros": 30
+          }
+        }
       },
       "direct": {
         "passed": false,
-        "latencyMs": 6135,
-        "costMicros": 1252,
+        "latencyMs": 9086,
+        "costMicros": 709,
         "calls": 4,
-        "inputTokens": 13906,
-        "outputTokens": 277
+        "inputTokens": 14034,
+        "outputTokens": 359,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 4,
+            "latencyMs": 9064,
+            "inputTokens": 14034,
+            "outputTokens": 359,
+            "costMicros": 709
+          }
+        }
       }
     },
     {
@@ -1105,19 +2243,44 @@
       "category": "Additional comparison cases",
       "julie": {
         "passed": true,
-        "latencyMs": 6417,
-        "costMicros": 1624,
-        "calls": 3,
-        "inputTokens": 5554,
-        "outputTokens": 722
+        "latencyMs": 6851,
+        "costMicros": 1313,
+        "calls": 2,
+        "inputTokens": 3978,
+        "outputTokens": 887,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 2266,
+            "inputTokens": 3137,
+            "outputTokens": 311,
+            "costMicros": 940
+          },
+          "sales_answer": {
+            "calls": 1,
+            "latencyMs": 4563,
+            "inputTokens": 841,
+            "outputTokens": 576,
+            "costMicros": 373
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 2733,
-        "costMicros": 271,
+        "latencyMs": 2712,
+        "costMicros": 284,
         "calls": 2,
-        "inputTokens": 5513,
-        "outputTokens": 205
+        "inputTokens": 5521,
+        "outputTokens": 230,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 2702,
+            "inputTokens": 5521,
+            "outputTokens": 230,
+            "costMicros": 284
+          }
+        }
       }
     },
     {
@@ -1125,19 +2288,44 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 5646,
-        "costMicros": 1369,
-        "calls": 5,
-        "inputTokens": 5502,
-        "outputTokens": 420
+        "latencyMs": 3502,
+        "costMicros": 318,
+        "calls": 3,
+        "inputTokens": 1861,
+        "outputTokens": 261,
+        "stageUsage": {
+          "request_route": {
+            "calls": 2,
+            "latencyMs": 2486,
+            "inputTokens": 1643,
+            "outputTokens": 220,
+            "costMicros": 275
+          },
+          "memory_learn_binding": {
+            "calls": 1,
+            "latencyMs": 966,
+            "inputTokens": 218,
+            "outputTokens": 41,
+            "costMicros": 43
+          }
+        }
       },
       "direct": {
         "passed": false,
-        "latencyMs": 8838,
-        "costMicros": 1009,
-        "calls": 6,
-        "inputTokens": 22681,
-        "outputTokens": 561
+        "latencyMs": 9096,
+        "costMicros": 1047,
+        "calls": 7,
+        "inputTokens": 26618,
+        "outputTokens": 607,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 7,
+            "latencyMs": 9069,
+            "inputTokens": 26618,
+            "outputTokens": 607,
+            "costMicros": 1047
+          }
+        }
       }
     },
     {
@@ -1145,19 +2333,37 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 3912,
-        "costMicros": 1347,
-        "calls": 3,
-        "inputTokens": 6944,
-        "outputTokens": 395
+        "latencyMs": 2456,
+        "costMicros": 313,
+        "calls": 1,
+        "inputTokens": 3178,
+        "outputTokens": 323,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 2436,
+            "inputTokens": 3178,
+            "outputTokens": 323,
+            "costMicros": 313
+          }
+        }
       },
       "direct": {
         "passed": false,
-        "latencyMs": 5341,
-        "costMicros": 947,
+        "latencyMs": 6370,
+        "costMicros": 929,
         "calls": 5,
-        "inputTokens": 18853,
-        "outputTokens": 509
+        "inputTokens": 18785,
+        "outputTokens": 517,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 5,
+            "latencyMs": 6348,
+            "inputTokens": 18785,
+            "outputTokens": 517,
+            "costMicros": 929
+          }
+        }
       }
     },
     {
@@ -1165,19 +2371,37 @@
       "category": "Additional comparison cases",
       "julie": {
         "passed": true,
-        "latencyMs": 6852,
-        "costMicros": 901,
+        "latencyMs": 6329,
+        "costMicros": 331,
         "calls": 3,
         "inputTokens": 7136,
-        "outputTokens": 520
+        "outputTokens": 513,
+        "stageUsage": {
+          "conversation_reply": {
+            "calls": 3,
+            "latencyMs": 6315,
+            "inputTokens": 7136,
+            "outputTokens": 513,
+            "costMicros": 331
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 3098,
-        "costMicros": 210,
+        "latencyMs": 3543,
+        "costMicros": 173,
         "calls": 3,
-        "inputTokens": 7857,
-        "outputTokens": 164
+        "inputTokens": 7851,
+        "outputTokens": 149,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 3538,
+            "inputTokens": 7851,
+            "outputTokens": 149,
+            "costMicros": 173
+          }
+        }
       }
     },
     {
@@ -1185,19 +2409,37 @@
       "category": "Additional comparison cases",
       "julie": {
         "passed": true,
-        "latencyMs": 4715,
-        "costMicros": 833,
+        "latencyMs": 4394,
+        "costMicros": 268,
         "calls": 2,
-        "inputTokens": 5259,
-        "outputTokens": 180
+        "inputTokens": 5265,
+        "outputTokens": 220,
+        "stageUsage": {
+          "conversation_reply": {
+            "calls": 2,
+            "latencyMs": 4375,
+            "inputTokens": 5265,
+            "outputTokens": 220,
+            "costMicros": 268
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 3955,
-        "costMicros": 807,
+        "latencyMs": 2764,
+        "costMicros": 195,
         "calls": 2,
-        "inputTokens": 5518,
-        "outputTokens": 79
+        "inputTokens": 5532,
+        "outputTokens": 76,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 2757,
+            "inputTokens": 5532,
+            "outputTokens": 76,
+            "costMicros": 195
+          }
+        }
       }
     },
     {
@@ -1205,19 +2447,44 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 10074,
-        "costMicros": 1626,
-        "calls": 3,
-        "inputTokens": 6025,
-        "outputTokens": 1412
+        "latencyMs": 11435,
+        "costMicros": 1265,
+        "calls": 2,
+        "inputTokens": 4286,
+        "outputTokens": 1673,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 8818,
+            "inputTokens": 3153,
+            "outputTokens": 1406,
+            "costMicros": 848
+          },
+          "sales_answer": {
+            "calls": 1,
+            "latencyMs": 2594,
+            "inputTokens": 1133,
+            "outputTokens": 267,
+            "costMicros": 417
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 7209,
-        "costMicros": 1338,
-        "calls": 2,
-        "inputTokens": 6205,
-        "outputTokens": 814
+        "latencyMs": 13909,
+        "costMicros": 1883,
+        "calls": 3,
+        "inputTokens": 11262,
+        "outputTokens": 1248,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 13893,
+            "inputTokens": 11262,
+            "outputTokens": 1248,
+            "costMicros": 1883
+          }
+        }
       }
     },
     {
@@ -1225,19 +2492,44 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 11948,
-        "costMicros": 2878,
-        "calls": 5,
-        "inputTokens": 12147,
-        "outputTokens": 1258
+        "latencyMs": 14351,
+        "costMicros": 2004,
+        "calls": 3,
+        "inputTokens": 8840,
+        "outputTokens": 1279,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 2,
+            "latencyMs": 8338,
+            "inputTokens": 7563,
+            "outputTokens": 1020,
+            "costMicros": 1555
+          },
+          "sales_answer": {
+            "calls": 1,
+            "latencyMs": 5973,
+            "inputTokens": 1277,
+            "outputTokens": 259,
+            "costMicros": 449
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 6783,
-        "costMicros": 1068,
+        "latencyMs": 6395,
+        "costMicros": 1034,
         "calls": 5,
-        "inputTokens": 18878,
-        "outputTokens": 728
+        "inputTokens": 18682,
+        "outputTokens": 684,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 5,
+            "latencyMs": 6369,
+            "inputTokens": 18682,
+            "outputTokens": 684,
+            "costMicros": 1034
+          }
+        }
       }
     },
     {
@@ -1245,19 +2537,37 @@
       "category": "Additional comparison cases",
       "julie": {
         "passed": true,
-        "latencyMs": 1272,
-        "costMicros": 66,
+        "latencyMs": 1030,
+        "costMicros": 68,
         "calls": 1,
         "inputTokens": 486,
-        "outputTokens": 33
+        "outputTokens": 38,
+        "stageUsage": {
+          "request_route": {
+            "calls": 1,
+            "latencyMs": 1012,
+            "inputTokens": 486,
+            "outputTokens": 38,
+            "costMicros": 68
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 5026,
-        "costMicros": 581,
+        "latencyMs": 6428,
+        "costMicros": 667,
         "calls": 3,
-        "inputTokens": 10024,
-        "outputTokens": 286
+        "inputTokens": 10067,
+        "outputTokens": 452,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 6410,
+            "inputTokens": 10067,
+            "outputTokens": 452,
+            "costMicros": 667
+          }
+        }
       }
     },
     {
@@ -1265,19 +2575,44 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 7878,
-        "costMicros": 1351,
-        "calls": 3,
-        "inputTokens": 5890,
-        "outputTokens": 930
+        "latencyMs": 5808,
+        "costMicros": 822,
+        "calls": 2,
+        "inputTokens": 4267,
+        "outputTokens": 797,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 3749,
+            "inputTokens": 3150,
+            "outputTokens": 555,
+            "costMicros": 422
+          },
+          "sales_answer": {
+            "calls": 1,
+            "latencyMs": 2036,
+            "inputTokens": 1117,
+            "outputTokens": 242,
+            "costMicros": 400
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 4537,
-        "costMicros": 707,
+        "latencyMs": 6089,
+        "costMicros": 802,
         "calls": 3,
-        "inputTokens": 10292,
-        "outputTokens": 440
+        "inputTokens": 10470,
+        "outputTokens": 555,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 6075,
+            "inputTokens": 10470,
+            "outputTokens": 555,
+            "costMicros": 802
+          }
+        }
       }
     },
     {
@@ -1285,19 +2620,44 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 6940,
-        "costMicros": 1465,
-        "calls": 4,
-        "inputTokens": 7544,
-        "outputTokens": 512
+        "latencyMs": 9287,
+        "costMicros": 435,
+        "calls": 2,
+        "inputTokens": 4062,
+        "outputTokens": 374,
+        "stageUsage": {
+          "request_route": {
+            "calls": 1,
+            "latencyMs": 1022,
+            "inputTokens": 742,
+            "outputTokens": 46,
+            "costMicros": 98
+          },
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 8236,
+            "inputTokens": 3320,
+            "outputTokens": 328,
+            "costMicros": 337
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 5685,
-        "costMicros": 884,
+        "latencyMs": 5228,
+        "costMicros": 829,
         "calls": 5,
-        "inputTokens": 18475,
-        "outputTokens": 519
+        "inputTokens": 18404,
+        "outputTokens": 427,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 5,
+            "latencyMs": 5209,
+            "inputTokens": 18404,
+            "outputTokens": 427,
+            "costMicros": 829
+          }
+        }
       }
     },
     {
@@ -1305,19 +2665,29 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 733,
+        "latencyMs": 811,
         "costMicros": 0,
         "calls": 0,
         "inputTokens": 0,
-        "outputTokens": 0
+        "outputTokens": 0,
+        "stageUsage": {}
       },
       "direct": {
         "passed": false,
-        "latencyMs": 5556,
-        "costMicros": 655,
-        "calls": 6,
-        "inputTokens": 18927,
-        "outputTokens": 385
+        "latencyMs": 8490,
+        "costMicros": 843,
+        "calls": 7,
+        "inputTokens": 22791,
+        "outputTokens": 574,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 7,
+            "latencyMs": 8460,
+            "inputTokens": 22791,
+            "outputTokens": 574,
+            "costMicros": 843
+          }
+        }
       }
     },
     {
@@ -1325,19 +2695,51 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 5505,
-        "costMicros": 1335,
-        "calls": 5,
-        "inputTokens": 8248,
-        "outputTokens": 354
+        "latencyMs": 7130,
+        "costMicros": 341,
+        "calls": 3,
+        "inputTokens": 4818,
+        "outputTokens": 247,
+        "stageUsage": {
+          "sales_action": {
+            "calls": 1,
+            "latencyMs": 3318,
+            "inputTokens": 785,
+            "outputTokens": 44,
+            "costMicros": 101
+          },
+          "conversation_reply": {
+            "calls": 1,
+            "latencyMs": 1864,
+            "inputTokens": 3482,
+            "outputTokens": 158,
+            "costMicros": 162
+          },
+          "request_route": {
+            "calls": 1,
+            "latencyMs": 1176,
+            "inputTokens": 551,
+            "outputTokens": 45,
+            "costMicros": 78
+          }
+        }
       },
       "direct": {
-        "passed": true,
-        "latencyMs": 5825,
-        "costMicros": 867,
-        "calls": 5,
-        "inputTokens": 18465,
-        "outputTokens": 494
+        "passed": false,
+        "latencyMs": 4326,
+        "costMicros": 579,
+        "calls": 2,
+        "inputTokens": 6193,
+        "outputTokens": 487,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 4319,
+            "inputTokens": 6193,
+            "outputTokens": 487,
+            "costMicros": 579
+          }
+        }
       }
     },
     {
@@ -1345,19 +2747,37 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 3993,
-        "costMicros": 1178,
-        "calls": 4,
-        "inputTokens": 4944,
-        "outputTokens": 190
+        "latencyMs": 2993,
+        "costMicros": 209,
+        "calls": 2,
+        "inputTokens": 1468,
+        "outputTokens": 123,
+        "stageUsage": {
+          "request_route": {
+            "calls": 2,
+            "latencyMs": 2968,
+            "inputTokens": 1468,
+            "outputTokens": 123,
+            "costMicros": 209
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 4087,
-        "costMicros": 760,
+        "latencyMs": 5642,
+        "costMicros": 834,
         "calls": 5,
-        "inputTokens": 18184,
-        "outputTokens": 351
+        "inputTokens": 18354,
+        "outputTokens": 460,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 5,
+            "latencyMs": 5621,
+            "inputTokens": 18354,
+            "outputTokens": 460,
+            "costMicros": 834
+          }
+        }
       }
     },
     {
@@ -1365,19 +2785,51 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 26008,
-        "costMicros": 6408,
-        "calls": 10,
-        "inputTokens": 24734,
-        "outputTokens": 3094
+        "latencyMs": 28750,
+        "costMicros": 3350,
+        "calls": 6,
+        "inputTokens": 17019,
+        "outputTokens": 3931,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 3,
+            "latencyMs": 16313,
+            "inputTokens": 11427,
+            "outputTokens": 2264,
+            "costMicros": 1892
+          },
+          "sales_answer": {
+            "calls": 2,
+            "latencyMs": 5649,
+            "inputTokens": 2229,
+            "outputTokens": 667,
+            "costMicros": 746
+          },
+          "conversation_reply": {
+            "calls": 1,
+            "latencyMs": 6687,
+            "inputTokens": 3363,
+            "outputTokens": 1000,
+            "costMicros": 712
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 14777,
-        "costMicros": 2125,
+        "latencyMs": 20407,
+        "costMicros": 2416,
         "calls": 9,
-        "inputTokens": 39860,
-        "outputTokens": 1900
+        "inputTokens": 41068,
+        "outputTokens": 2324,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 9,
+            "latencyMs": 20373,
+            "inputTokens": 41068,
+            "outputTokens": 2324,
+            "costMicros": 2416
+          }
+        }
       }
     },
     {
@@ -1385,19 +2837,44 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 13808,
-        "costMicros": 1905,
-        "calls": 3,
-        "inputTokens": 6150,
-        "outputTokens": 1907
+        "latencyMs": 11869,
+        "costMicros": 1399,
+        "calls": 2,
+        "inputTokens": 4520,
+        "outputTokens": 1824,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 9448,
+            "inputTokens": 3109,
+            "outputTokens": 1548,
+            "costMicros": 908
+          },
+          "sales_answer": {
+            "calls": 1,
+            "latencyMs": 2390,
+            "inputTokens": 1411,
+            "outputTokens": 276,
+            "costMicros": 491
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 11001,
-        "costMicros": 883,
+        "latencyMs": 10350,
+        "costMicros": 872,
         "calls": 2,
-        "inputTokens": 6185,
-        "outputTokens": 1119
+        "inputTokens": 6216,
+        "outputTokens": 1085,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 10339,
+            "inputTokens": 6216,
+            "outputTokens": 1085,
+            "costMicros": 872
+          }
+        }
       }
     },
     {
@@ -1405,19 +2882,44 @@
       "category": "Additional comparison cases",
       "julie": {
         "passed": true,
-        "latencyMs": 8187,
-        "costMicros": 1382,
-        "calls": 3,
-        "inputTokens": 6082,
-        "outputTokens": 895
+        "latencyMs": 4426,
+        "costMicros": 643,
+        "calls": 2,
+        "inputTokens": 4387,
+        "outputTokens": 378,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 1570,
+            "inputTokens": 3197,
+            "outputTokens": 160,
+            "costMicros": 236
+          },
+          "sales_answer": {
+            "calls": 1,
+            "latencyMs": 2089,
+            "inputTokens": 1190,
+            "outputTokens": 218,
+            "costMicros": 407
+          }
+        }
       },
       "direct": {
-        "passed": true,
-        "latencyMs": 13552,
-        "costMicros": 893,
+        "passed": false,
+        "latencyMs": 18210,
+        "costMicros": 1142,
         "calls": 2,
-        "inputTokens": 5933,
-        "outputTokens": 1292
+        "inputTokens": 5941,
+        "outputTokens": 1789,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 2,
+            "latencyMs": 18204,
+            "inputTokens": 5941,
+            "outputTokens": 1789,
+            "costMicros": 1142
+          }
+        }
       }
     },
     {
@@ -1425,19 +2927,44 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 5765,
-        "costMicros": 1360,
-        "calls": 4,
-        "inputTokens": 7152,
-        "outputTokens": 447
+        "latencyMs": 4016,
+        "costMicros": 390,
+        "calls": 2,
+        "inputTokens": 3639,
+        "outputTokens": 429,
+        "stageUsage": {
+          "request_route": {
+            "calls": 1,
+            "latencyMs": 1799,
+            "inputTokens": 710,
+            "outputTokens": 157,
+            "costMicros": 150
+          },
+          "conversation_reply": {
+            "calls": 1,
+            "latencyMs": 2182,
+            "inputTokens": 2929,
+            "outputTokens": 272,
+            "costMicros": 240
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 5046,
-        "costMicros": 783,
-        "calls": 4,
-        "inputTokens": 14383,
-        "outputTokens": 482
+        "latencyMs": 15603,
+        "costMicros": 2000,
+        "calls": 8,
+        "inputTokens": 34713,
+        "outputTokens": 1767,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 8,
+            "latencyMs": 15566,
+            "inputTokens": 34713,
+            "outputTokens": 1767,
+            "costMicros": 2000
+          }
+        }
       }
     },
     {
@@ -1445,19 +2972,37 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 4343,
-        "costMicros": 1176,
-        "calls": 4,
-        "inputTokens": 4962,
-        "outputTokens": 184
+        "latencyMs": 1978,
+        "costMicros": 206,
+        "calls": 2,
+        "inputTokens": 1499,
+        "outputTokens": 111,
+        "stageUsage": {
+          "request_route": {
+            "calls": 2,
+            "latencyMs": 1947,
+            "inputTokens": 1499,
+            "outputTokens": 111,
+            "costMicros": 206
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 5366,
+        "latencyMs": 5645,
         "costMicros": 799,
         "calls": 5,
-        "inputTokens": 18269,
-        "outputTokens": 392
+        "inputTokens": 18284,
+        "outputTokens": 392,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 5,
+            "latencyMs": 5630,
+            "inputTokens": 18284,
+            "outputTokens": 392,
+            "costMicros": 799
+          }
+        }
       }
     },
     {
@@ -1465,19 +3010,37 @@
       "category": "Additional comparison cases",
       "julie": {
         "passed": true,
-        "latencyMs": 5101,
-        "costMicros": 1183,
-        "calls": 4,
-        "inputTokens": 4855,
-        "outputTokens": 263
+        "latencyMs": 2342,
+        "costMicros": 218,
+        "calls": 2,
+        "inputTokens": 1522,
+        "outputTokens": 130,
+        "stageUsage": {
+          "request_route": {
+            "calls": 2,
+            "latencyMs": 1942,
+            "inputTokens": 1522,
+            "outputTokens": 130,
+            "costMicros": 218
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 5493,
-        "costMicros": 770,
+        "latencyMs": 5787,
+        "costMicros": 778,
         "calls": 5,
-        "inputTokens": 17966,
-        "outputTokens": 379
+        "inputTokens": 17994,
+        "outputTokens": 388,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 5,
+            "latencyMs": 5767,
+            "inputTokens": 17994,
+            "outputTokens": 388,
+            "costMicros": 778
+          }
+        }
       }
     },
     {
@@ -1485,19 +3048,29 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 368,
+        "latencyMs": 11,
         "costMicros": 0,
         "calls": 0,
         "inputTokens": 0,
-        "outputTokens": 0
+        "outputTokens": 0,
+        "stageUsage": {}
       },
       "direct": {
         "passed": true,
-        "latencyMs": 11829,
-        "costMicros": 1288,
+        "latencyMs": 13190,
+        "costMicros": 1230,
         "calls": 10,
-        "inputTokens": 30944,
-        "outputTokens": 876
+        "inputTokens": 30936,
+        "outputTokens": 810,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 10,
+            "latencyMs": 13153,
+            "inputTokens": 30936,
+            "outputTokens": 810,
+            "costMicros": 1230
+          }
+        }
       }
     },
     {
@@ -1505,19 +3078,44 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 6753,
-        "costMicros": 900,
-        "calls": 3,
-        "inputTokens": 5466,
-        "outputTokens": 412
+        "latencyMs": 3464,
+        "costMicros": 1044,
+        "calls": 2,
+        "inputTokens": 3819,
+        "outputTokens": 390,
+        "stageUsage": {
+          "request_route": {
+            "calls": 1,
+            "latencyMs": 1009,
+            "inputTokens": 704,
+            "outputTokens": 55,
+            "costMicros": 98
+          },
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 2422,
+            "inputTokens": 3115,
+            "outputTokens": 335,
+            "costMicros": 946
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 5397,
-        "costMicros": 916,
+        "latencyMs": 5550,
+        "costMicros": 925,
         "calls": 5,
-        "inputTokens": 18482,
-        "outputTokens": 560
+        "inputTokens": 18497,
+        "outputTokens": 569,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 5,
+            "latencyMs": 5527,
+            "inputTokens": 18497,
+            "outputTokens": 569,
+            "costMicros": 925
+          }
+        }
       }
     },
     {
@@ -1525,19 +3123,29 @@
       "category": "Multi-turn follow-ups",
       "julie": {
         "passed": true,
-        "latencyMs": 12,
+        "latencyMs": 1226,
         "costMicros": 0,
         "calls": 0,
         "inputTokens": 0,
-        "outputTokens": 0
+        "outputTokens": 0,
+        "stageUsage": {}
       },
       "direct": {
         "passed": false,
-        "latencyMs": 5884,
-        "costMicros": 680,
-        "calls": 7,
-        "inputTokens": 21638,
-        "outputTokens": 405
+        "latencyMs": 6578,
+        "costMicros": 624,
+        "calls": 6,
+        "inputTokens": 18077,
+        "outputTokens": 429,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 6,
+            "latencyMs": 6556,
+            "inputTokens": 18077,
+            "outputTokens": 429,
+            "costMicros": 624
+          }
+        }
       }
     },
     {
@@ -1545,19 +3153,44 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 9512,
-        "costMicros": 1594,
-        "calls": 3,
-        "inputTokens": 6106,
-        "outputTokens": 1308
+        "latencyMs": 8276,
+        "costMicros": 1086,
+        "calls": 2,
+        "inputTokens": 4388,
+        "outputTokens": 1263,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 5488,
+            "inputTokens": 3152,
+            "outputTokens": 928,
+            "costMicros": 609
+          },
+          "sales_answer": {
+            "calls": 1,
+            "latencyMs": 2767,
+            "inputTokens": 1236,
+            "outputTokens": 335,
+            "costMicros": 477
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 9376,
-        "costMicros": 1060,
+        "latencyMs": 8938,
+        "costMicros": 1160,
         "calls": 3,
-        "inputTokens": 10860,
-        "outputTokens": 889
+        "inputTokens": 10911,
+        "outputTokens": 1043,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 8924,
+            "inputTokens": 10911,
+            "outputTokens": 1043,
+            "costMicros": 1160
+          }
+        }
       }
     },
     {
@@ -1565,19 +3198,44 @@
       "category": "Live-suite cases",
       "julie": {
         "passed": true,
-        "latencyMs": 7208,
-        "costMicros": 1162,
-        "calls": 3,
-        "inputTokens": 5801,
-        "outputTokens": 901
+        "latencyMs": 7872,
+        "costMicros": 750,
+        "calls": 2,
+        "inputTokens": 4183,
+        "outputTokens": 997,
+        "stageUsage": {
+          "sales_filters": {
+            "calls": 1,
+            "latencyMs": 4860,
+            "inputTokens": 3169,
+            "outputTokens": 755,
+            "costMicros": 527
+          },
+          "sales_answer": {
+            "calls": 1,
+            "latencyMs": 1871,
+            "inputTokens": 1014,
+            "outputTokens": 242,
+            "costMicros": 223
+          }
+        }
       },
       "direct": {
         "passed": true,
-        "latencyMs": 6233,
-        "costMicros": 804,
+        "latencyMs": 7731,
+        "costMicros": 917,
         "calls": 3,
-        "inputTokens": 10426,
-        "outputTokens": 561
+        "inputTokens": 10563,
+        "outputTokens": 724,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 3,
+            "latencyMs": 7719,
+            "inputTokens": 10563,
+            "outputTokens": 724,
+            "costMicros": 917
+          }
+        }
       }
     },
     {
@@ -1585,19 +3243,29 @@
       "category": "Additional comparison cases",
       "julie": {
         "passed": true,
-        "latencyMs": 12,
+        "latencyMs": 7,
         "costMicros": 0,
         "calls": 0,
         "inputTokens": 0,
-        "outputTokens": 0
+        "outputTokens": 0,
+        "stageUsage": {}
       },
       "direct": {
         "passed": true,
-        "latencyMs": 5776,
-        "costMicros": 407,
+        "latencyMs": 5281,
+        "costMicros": 395,
         "calls": 4,
-        "inputTokens": 11492,
-        "outputTokens": 207
+        "inputTokens": 11465,
+        "outputTokens": 195,
+        "stageUsage": {
+          "direct_tools": {
+            "calls": 4,
+            "latencyMs": 5266,
+            "inputTokens": 11465,
+            "outputTokens": 195,
+            "costMicros": 395
+          }
+        }
       }
     }
   ]
