@@ -27,7 +27,7 @@ export type ExplorationQuery = {
 export type ExplorationReference = { query: number; row: number | string | null; metric: ExplorationMetric };
 export type ExplorationCalculation = { operation: (typeof operations)[number]; left: ExplorationReference; right: ExplorationReference };
 type ExplorationVisual = { kind: ChatVisualKind; query: number | null; metric: ExplorationMetric };
-export type ExplorationPlan = { currency: string | null; summarize?: boolean | null; visual?: ExplorationVisual | null;
+export type ExplorationPlan = { currency: string | null; summarize?: boolean | null; visual?: ExplorationVisual | false | null;
   queries: ExplorationQuery[]; calculations: ExplorationCalculation[] };
 export type ExplorationCatalog = Record<ExplorationField, string[]>;
 type Store = Pick<ReturnType<typeof openStore>, 'explorationRows'>;
@@ -102,7 +102,7 @@ const referenceSchema = object({ query: { type: 'integer' }, row: { type: ['inte
 export const explorationSchema = {
   ...object({
     currency: oneOf(['USD', 'EUR', 'GBP', 'CAD'], true), summarize: nullable('boolean'),
-    visual: { ...visualSchema, type: ['object', 'null'] },
+    visual: { anyOf: [visualSchema, { type: 'boolean', enum: [false] }, { type: 'null' }] },
     queries: many(querySchema),
     calculations: many(object({ operation: oneOf(operations), left: referenceSchema, right: referenceSchema })),
   }),
@@ -120,7 +120,7 @@ export const explorationInstructions = [
   'share divides left by right as a percent, difference subtracts right from left, ratio divides, and sum adds. change computes percentage change. For changes over time put the later query on the left. group_change ranks by percent change; group_delta ranks by signed change in the metric’s units and reports both values. Both grouped operations require null rows. Set minDeals on both compared queries when the minimum applies in both periods. With minDealsBy null, minDeals applies to each group, including each rep when grouping by rep. Set minDealsBy region only when eligibility applies per region before grouping. revenue_drivers separates deal count and average deal size effects.',
   'Use group_membership to explain who entered or left a ranked list and why. Include both ranked queries, with the current ranking on the left, original on the right, matching dimensions and ranked measure, null row references, and each list’s original limit, scope, sort and cutoff. This operation distinguishes groups with no qualifying deals from those that were outranked.',
   'Set summarize true for a conclusion or comparison across multiple results. All calculated facts are retained in the answer. Use false or null for a simple lookup or single calculation.',
-  'Offer a visual when requested or when it clarifies a trend, comparison, or hierarchy. Select visual.kind, visual.metric from the chosen query metrics, and visual.query using the zero-based query index. Use line for one chronological grouping (day, week, month, quarter, or year), bar for categorical comparisons, and tree for nested groups with exactly two grouping fields. Use bar with query null to compare multiple cohort totals of the same measure and currency basis. Use null for visual if the results do not benefit from it. Never supply chart values yourself.',
+  'Offer a visual when requested or when it clarifies a trend, comparison, or hierarchy. Select visual.kind, visual.metric from the chosen query metrics, and visual.query using the zero-based query index. Use line for one chronological grouping (day, week, month, quarter, or year), bar for categorical comparisons, and tree for nested groups with exactly two grouping fields. Use bar with query null to compare multiple cohort totals of the same measure and currency basis. Use false for visual when the user or an applicable lesson calls for tables or text without graphics. Use null to allow automatic selection when appropriate. Never supply chart values yourself.',
   'Follow-ups change only the requested parts of the previous plan. A conditional fallback may inherit scope. Return typed query data only.',
   'To identify individual deals by largest or smallest amount, use groupBy [deal], sortBy revenue, and the requested limit and direction. The group row includes the customer and date. Use one combined scope when asked for the single largest across periods, or separate scopes when asked for the largest in each period. showDeals only lists the most recent deals and cannot identify an amount ranking.',
 ];
@@ -199,7 +199,7 @@ export function validateExploration(input: unknown, catalog: ExplorationCatalog,
       !Array.isArray(plan.queries) || !plan.queries.length || plan.queries.length > queryLimit ||
       !plan.queries.every(query => validQuery(query, catalog, plan.currency)) ||
       !Array.isArray(plan.calculations) || plan.calculations.length > calculationLimit) return false;
-  if (plan.visual != null && !validVisualPlan(plan.visual, plan.queries, plan.currency)) return false;
+  if (plan.visual != null && plan.visual !== false && !validVisualPlan(plan.visual, plan.queries, plan.currency)) return false;
   if (!entities.every(({ field, value }) => plan.queries.some(query => query.terms.some(term =>
     term.field === field && term.values.includes(value))) || (field === 'currency' && value === plan.currency))) return false;
 
@@ -742,6 +742,7 @@ function timeValue(period: string) {
 }
 
 function visualFor(plan: ExplorationPlan, results: Result[], names: Map<Result, string>, question?: string): ChatVisual | undefined {
+  if (plan.visual === false) return;
   const explicit = requestsSalesVisual(question ?? '');
   const query = results.findIndex(result => !result.limited && result.groups.length && !result.query.groupBy.includes('deal'));
   const fallback = results[query];
@@ -960,7 +961,7 @@ export async function runExploration(store: Store, plan: ExplorationPlan, now: D
       return `${[...metrics].join(', ')} (${constraint})`;
     }),
     markdown: [directAnswer || rankingLead, sharedScope, !directAnswer && summary, ...calculations, ...shareComparisons,
-      ...details, (requestsSalesVisual(question ?? '') && !visual) && 'There are no comparable results for a chart in this scope.',
+      ...details, (plan.visual !== false && requestsSalesVisual(question ?? '') && !visual) && 'There are no comparable results for a chart in this scope.',
       scope, links && `### Source Transactions\n\n${links}`].filter(Boolean).join('\n\n'),
     trace: { route: 'Sales exploration', steps: activity, reason: `Ran ${queryCount} bounded read-only sales queries and ${findings.length + shareComparisons.length} derived calculations. The transaction table was left as-is.` },
   };

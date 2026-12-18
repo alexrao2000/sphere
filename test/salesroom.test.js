@@ -1222,7 +1222,7 @@ test('a normally priced chat runs and Auto cannot start a fallback past the spen
 
   const db = await fixtureDatabase(filename);
   try {
-    assert.deepEqual((await db.query('SELECT micros FROM model_spend ORDER BY id')).rows.map(row => row.micros), [132, 850, 850, 850]);
+    assert.deepEqual((await db.query('SELECT micros FROM model_spend ORDER BY id')).rows.map(row => row.micros), [132, 850, 850]);
   } finally {
     await db.close();
   }
@@ -1620,7 +1620,7 @@ test('agent evaluation composes fresh sales analyses from bounded queries and ca
   assert.equal(called.length, 1);
   assert.equal(called[0].maxTokens, 1800);
   assert.equal(called[0].timeoutMs, 20_000);
-  assert.deepEqual(called[0].schema.required, ['action', 'exploration', 'assessment', 'feedback']);
+  assert.deepEqual(called[0].schema.required, ['action', 'exploration', 'assessment', 'feedback', 'memoryDecision']);
   assert.equal(called[0].input.explorationRequested, true);
   assert.equal(called[0].input.transactions, undefined);
   assert.match((await ask('And use the previous month for both.')).markdown, /\| 75% \|/);
@@ -3212,7 +3212,9 @@ test('OpenTelemetry and Langfuse export separate metadata-only traces', async t 
   assert.equal(chatSpan.attributes.find(attribute => attribute.key === 'salesroom.chat.route').value.stringValue, 'Model interpretation');
   const tool = spans(langfuse).find(span => span.name === 'salesroom.agent.tool' && span.parentSpanId === chatSpan.spanId);
   assert.ok(tool.attributes.some(attribute => attribute.key === 'salesroom.tool.name' && attribute.value.stringValue === 'open_transaction_form'));
-  const generation = spans(langfuse).find(span => span.name === 'salesroom.model' && span.parentSpanId === tool.spanId);
+  const memoryDecision = spans(langfuse).find(span => span.name === 'salesroom.agent.memory' && span.parentSpanId === tool.spanId);
+  assert.ok(memoryDecision);
+  const generation = spans(langfuse).find(span => span.name === 'salesroom.model' && span.parentSpanId === memoryDecision.spanId);
   assert.equal(generation.traceId, chatSpan.traceId);
   const attributes = Object.fromEntries(generation.attributes.map(attribute => [attribute.key, attribute.value]));
   assert.equal(attributes['langfuse.observation.type'].stringValue, 'generation');

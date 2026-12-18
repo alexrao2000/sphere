@@ -14,6 +14,7 @@ import { pairedFollowUps } from '../test-support/paired-follow-up-cases.js';
 import { createSeed } from '../server/seed.ts';
 import { scenario } from '../test-support/scenario.ts';
 import { pairedLiveCases } from '../test-support/paired-live-cases.js';
+import { memoryHoldouts } from '../test-support/memory-holdouts.js';
 import { directModelConversation } from './direct-model-tools.js';
 
 const key = process.env.OPENAI_API_KEY;
@@ -232,6 +233,13 @@ function conversationFixture({ store, base, client, clock, item, turns, response
 
   const ask = newChat();
   return { ask, newChat, tools, toolIssues, aliases: async (name = 'home') => store.aliases(browser(name).scope),
+    async seedLessons(lessons) {
+      const owner = browser('home');
+      await owner.session;
+      assert.ok(store.memory, 'The workspace needs a durable lesson store for this scale holdout.');
+      for (const [index, lesson] of lessons.entries()) await store.memory.save(owner.scope, { ...lesson, evidence: lesson.content,
+        conversation: '', sourceConversation: '' }, index + 1);
+    },
     snapshot: () => store.snapshot(clock()), saved: (chat = ask) => chat.saved() };
 }
 
@@ -278,10 +286,14 @@ async function run(item, arm, sharedSpend) {
     else await store.close();
   }
   const usage = client.records;
-  const tokens = field => usage.every(call => call[field] !== undefined) ? usage.reduce((sum, call) => sum + call[field], 0) : null;
+  const tokens = (field, records = usage) => records.every(call => call[field] !== undefined) ? records.reduce((sum, call) => sum + call[field], 0) : null;
+  const stageUsage = Object.fromEntries([...Map.groupBy(usage, call => call.stage ?? 'direct_tools')].map(([name, records]) => [name, {
+    calls: records.length, latencyMs: tokens('elapsedMs', records), inputTokens: tokens('input', records),
+    outputTokens: tokens('output', records), costMicros: tokens('cost', records),
+  }]));
   return { arm, passed: !failure, ...(failure && { failure }), latencyMs: turns.reduce((total, turn) => total + turn.latencyMs, 0), turns,
     calls: usage.length, inputTokens: tokens('input'), outputTokens: tokens('output'), costMicros: tokens('cost'),
-    models: [...new Set(usage.map(call => call.model).filter(Boolean))],
+    models: [...new Set(usage.map(call => call.model).filter(Boolean))], stageUsage,
     ...(!isJulie && fixture && { tools: fixture.tools, toolIssues: fixture.toolIssues }),
     ...(process.env.SPHERE_BASELINE_SHOW_REPLIES === '1' && { replies: responses }) };
 }
@@ -291,7 +303,8 @@ try {
   const spend = openStore(budget).modelSpend;
   // The isolated case databases share one evaluation budget.
   const sharedSpend = modelSpendMeter(spend, { limitUsd: 12 });
-  const pattern = process.argv[2] ? new RegExp(process.argv[2], 'i') : null;
+  const memorySuite = process.argv[2] === '--memory';
+  const pattern = process.argv[memorySuite ? 3 : 2] ? new RegExp(process.argv[memorySuite ? 3 : 2], 'i') : null;
   const liveFixture = openStore(await fixtureDatabase());
   let liveSnapshot;
   try {
@@ -300,21 +313,25 @@ try {
   } finally {
     await liveFixture.close();
   }
-  const selected = [...pairedFollowUps, ...cases, ...pairedLiveCases(liveSnapshot)].filter(item => !pattern || pattern.test(item.id) || pattern.test(item.group ?? 'original'));
+  const suite = memorySuite ? memoryHoldouts : [...pairedFollowUps, ...cases, ...pairedLiveCases(liveSnapshot)];
+  const selected = suite.filter(item => !pattern || pattern.test(item.id) || pattern.test(item.group ?? 'original'));
   assert.ok(selected.length, 'No evaluation case matched.');
   const results = [];
   for (let offset = 0; offset < selected.length; offset += parallel) {
     await Promise.all(selected.slice(offset, offset + parallel).map(async item => {
-      const arms = await Promise.all(['Julie', 'Direct tools'].map(arm => run(item, arm, sharedSpend)));
+      const arms = await Promise.all((memorySuite ? ['Julie'] : ['Julie', 'Direct tools']).map(arm => run(item, arm, sharedSpend)));
       const result = { id: item.id, group: item.group ?? 'original', arms };
       console.log(JSON.stringify(result));
       results.push(result);
     }));
   }
-  console.log(JSON.stringify({ model, effort, parallel, fullSuite: !pattern, cases: results.length,
-    Julie: results.filter(row => row.arms[0].passed).length, direct: results.filter(row => row.arms[1].passed).length,
-    directOnly: results.filter(row => !row.arms[0].passed && row.arms[1].passed).length,
-    julieOnly: results.filter(row => row.arms[0].passed && !row.arms[1].passed).length }));
+  console.log(JSON.stringify({ model, effort, parallel, fullSuite: !memorySuite && !pattern, cases: results.length,
+    Julie: results.filter(row => row.arms[0].passed).length, ...(memorySuite ? { suite: 'memory-holdouts' } : {
+      direct: results.filter(row => row.arms[1].passed).length,
+      directOnly: results.filter(row => !row.arms[0].passed && row.arms[1].passed).length,
+      julieOnly: results.filter(row => row.arms[0].passed && !row.arms[1].passed).length,
+    }) }));
+  if (memorySuite && results.some(row => !row.arms[0].passed)) process.exitCode = 1;
 } finally {
   await budget.close();
 }

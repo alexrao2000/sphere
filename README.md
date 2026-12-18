@@ -75,7 +75,7 @@ We compare three successive versions of Julie and a direct-model baseline on the
 
 - **Julie (Basic)** uses the original local routing and validated model planning, saved entity corrections, conversation history, and approval checks.
 - **Julie (Reasoning)** adds model-led evaluation of the candidate operation before execution.
-- **Julie (Reasoning + Memory)** adds persistent, topic-indexed lesson memory, with model-selected learning and retrieval.
+- **Julie (Reasoning + Memory)** adds persistent, topic-indexed lesson memory, with model-selected learning and retrieval. This is the intended architecture for long-lived, scalable deployments. Its business vocabulary grows through user-provided definitions and preferences, while validated sales tools supply the calculations. Routine requests assess lesson relevance as part of an existing reasoning call; dedicated memory calls handle searches and changes that need them.
 - **Direct Luna** chooses from comparable sales tools through native function calling.
 
 <!-- benchmark-report:start -->
@@ -105,7 +105,17 @@ Each version uses gpt-6-luna at medium effort on the same 78 cases. [Current pai
 Latency averages the sum of measured turn times over the 60 cases all 4 setups passed. Estimated model cost and calls include every attempted case. Each row uses one complete run with Basic and Reasoning evaluated concurrently at 2 cases per version and the latest Julie and Direct Luna evaluated at 2 concurrent case pairs. Direct Luna uses the baseline from the current paired run, with the same direct tool implementation across these revisions.
 <!-- benchmark-report:end -->
 
-Run `make eval` for provider-free checks or `make eval-browser` for the browser suite. With model credentials configured, use `make eval-live` and `make eval-followups` to check Julie and `make eval-baseline` for the paired comparison. [Evaluation setup and methodology](docs/build-and-operation.md#direct-model-baseline)
+### Memory Cost and Latency
+
+The initial memory implementation used a separate model call to review lessons on most substantive turns. In its [78-case run](https://github.com/alexrao2000/sphere/blob/c3135191ea5ecb65ac1693cac804848dac369100/docs/benchmark-results.json), it made 111 memory-review calls and three binding-learning calls. Relative to the Reasoning version, total input tokens grew from 323,369 to 537,152. The second reasoning pass repeated much of the context. The current architecture assesses ordinary memory relevance and learning intent alongside existing routing or planning, using a bounded topic index and escalating to a dedicated operation when the model needs to search, save, revise, or forget a lesson.
+
+### What the Evaluation Measures
+
+The 78-case suite emphasizes reproducible closed-sales lookups, calculations, scoped follow-ups, and safe actions. Many requests state the relevant entities and criteria explicitly, so simpler deterministic retrieval can score well. Those results provide a useful regression baseline, with limited coverage of the cumulative value of reasoning and memory across different conversations and organizations.
+
+The separate [memory workflows](test-support/memory-holdouts.js) exercise implicit business definitions, mixed-currency comparisons, combinations of saved definitions, temporary overrides, conversation and browser isolation, revision and forgetting, and relevant older lessons among 65 unrelated topics. These workflows extend the evaluation beyond explicit queries with predetermined scopes. The production design would extend the current browser and conversation scope to authenticated users and organizations.
+
+Run `make eval` for provider-free checks or `make eval-browser` for the browser suite. With model credentials configured, use `make eval-live` and `make eval-followups` to check Julie and `make eval-baseline` for the paired comparison. Use `npm run eval:memory` for the separate memory workflows. [Evaluation setup and methodology](docs/build-and-operation.md#direct-model-baseline)
 
 ## Assumptions and Limitations
 

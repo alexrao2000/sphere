@@ -44,11 +44,13 @@ test('agent evaluation learns a general lesson, uses it in a fresh chat, revises
       return { ...baseReview, selected: lesson ? [select(lesson)] : [] };
     }
     if (schemaName === 'sales_filters') {
+      if (input.lessonIndex) return { action: 'filter', memoryDecision: { review: false, selected: input.lessonIndex.candidates.map(select) } };
       assert.ok(memoryLessons.some(lesson => lesson.content === savedContent));
       return { action: 'explore', exploration: makeExploration([{ terms: [{ field: 'region', operator: 'in', values: ['West'] }],
         from: '2026-11-01', until: '2026-12-01', metrics: ['count', 'revenue'], amountBasis: 'usd', minCents: 2500000 }]) };
     }
-    if (schemaName === 'request_route') return { route: 'deterministic' };
+    if (schemaName === 'request_route') return { route: 'deterministic', memoryDecision: { review: false,
+      selected: (input.lessonIndex?.candidates ?? []).filter(candidate => candidate.topic === 'sales/enterprise-deals').map(select) } };
     if (schemaName === 'conversation_reply') return { status: 'sales_query', message: null };
     return null;
   };
@@ -111,6 +113,52 @@ test('memory review can select a topic-relevant preference when the request uses
   assert.equal((await review.review(query, {}, null, false)).interpret, true);
   await review.model({ schemaName: 'sales_filters', schema: {}, instructions: '', input: { query } });
   assert.equal(selected[0].content, lesson.content);
+});
+
+test('semantic topic lookup recovers an older lesson when its search terms have no lexical match', async t => {
+  const store = await openStore(':memory:');
+  t.after(() => store.close());
+  const lesson = await store.memory.save('owner', { topic: 'presentation/trend-format', kind: 'preference',
+    content: 'Use line charts for sales trends.', evidence: 'Use line charts', conversation: '', sourceConversation: 'first' }, 1);
+  for (let index = 0; index < 9; index++) await store.memory.save('owner', { topic: `operations/note-${index}`, kind: 'fact',
+    content: 'Internal office identifier', evidence: 'Internal office identifier', conversation: '', sourceConversation: 'first' }, index + 2);
+  const query = 'Show revenue week by week in my usual style.';
+  const review = createLessonSession(store.memory, request => {
+    if (request.schemaName !== 'memory_review') return {};
+    if (!request.input.lookups.length) {
+      assert.ok(!request.input.candidates.some(candidate => candidate.id === lesson.id));
+      return { ...baseReview, lookup: { query: 'usual style', topic: 'presentation' } };
+    }
+    assert.ok(request.input.candidates.some(candidate => candidate.id === lesson.id));
+    return { ...baseReview, selected: [{ id: lesson.id, use: 'interpretation' }] };
+  }, 'owner', 'fresh', clock);
+  assert.equal((await review.review(query, {}, null, false)).interpret, true);
+});
+
+test('routine requests share the reasoning call and implicit durable preferences escalate to a validated review', async t => {
+  const store = await openStore(':memory:');
+  t.after(() => store.close());
+  const calls = [];
+  const model = request => {
+    calls.push(request.schemaName);
+    if (request.schemaName === 'memory_review') return { ...baseReview, response: 'memory', changes: [change('save', {
+      kind: 'preference', topic: 'presentation/summary-length', content: 'Use short summaries.', evidence: 'use short summaries',
+    })] };
+    assert.ok(request.schema.properties.memoryDecision);
+    return { route: 'deterministic', memoryDecision: { review: request.input.query.includes('future'), selected: [] } };
+  };
+  const request = query => ({ schemaName: 'request_route', schema: { type: 'object', properties: { route: { type: 'string' } }, required: ['route'] }, instructions: 'Review the operation.', input: { query } });
+  const ordinary = createLessonSession(store.memory, model, 'owner', 'ordinary', clock);
+  await ordinary.prepare('Show West revenue.', {}, null, false);
+  assert.deepEqual(await ordinary.model(request('Show West revenue.')), { route: 'deterministic' });
+  assert.deepEqual(calls, ['request_route']);
+  assert.equal(await store.memory.count('owner', 'ordinary'), 0);
+  const durable = createLessonSession(store.memory, model, 'owner', 'new', clock);
+  await durable.prepare('In future, use short summaries.', {}, null, false);
+  await durable.model(request('In future, use short summaries.'));
+  assert.deepEqual(calls, ['request_route', 'request_route', 'memory_review']);
+  assert.match(durable.outcome().message, /Saved memory/);
+  assert.equal(await store.memory.count('owner', 'new'), 1);
 });
 
 test('reference rates are fetched once per day in a batch, cached, and preserved when a sale is edited or undone', async t => {

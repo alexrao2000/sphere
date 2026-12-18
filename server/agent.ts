@@ -249,6 +249,10 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
     });
     let lexicon = vocabulary(catalog, aliases);
     let memoryInterpretation = false;
+    const memoryReply = () => {
+      const message = memory?.outcome().message;
+      return message ? withTrace({ kind: 'note', message }, 'Lesson memory', 'Reviewed the scoped lesson index and applied validated memory operations.') : null;
+    };
     if (!replyTo) {
       const { supported, notices } = splitSupportedRequest(message, clause => {
         const names = resolveNames(clause, lexicon.groups);
@@ -267,11 +271,11 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
       }
       if (memory && !readOnly && !canReadOtherChats && !asksAboutAssistant(normalized) && !asksForElaboration(message) && !(draft && requestsDraftReview(message))) {
         const lesson = await telemetry.run('agent.memory', async record => {
-          const result = await memory.review(message, lexicon.values, previous ? { filters: previous.filters, bindings: previous.bindings } : null, Boolean(draft));
-          record({ action: 'review', changed: result.notes.length, selected: result.selected ?? 0 });
+          const result = await memory.prepare(message, lexicon.values, previous ? { filters: previous.filters, bindings: previous.bindings } : null, Boolean(draft));
+          record({ action: 'prepare', changed: result.notes.length, selected: result.selected ?? 0 });
           return result;
         });
-        if (lesson.message) return withTrace({ kind: 'note', message: lesson.message }, 'Lesson memory', 'Reviewed the scoped lesson index and applied validated memory operations.');
+        if (lesson.message) return memoryReply()!;
         memoryInterpretation = lesson.interpret;
         if (lesson.aliases?.length) {
           // Confirmed aliases are catalog-grounded; selected lessons take priority as context.
@@ -360,6 +364,8 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
           allowHandoff: true, draft, reps: catalog.reps.map(rep => rep.name), pendingCountry, pendingRegion,
           draftExchange: await store.replyContext(`${turnScope}:draft-reply`), reviewDraft, telemetry,
         });
+        const lesson = memoryReply();
+        if (lesson) return lesson;
         if ('draftReview' in followUp) return updateDraft(followUp.draftReview);
         if ('kind' in followUp) return location ? updateDraft(reviewDraft()) : followUp;
         if (followUp.handoff === 'draft_review') return presentTransactionDraft(draft);
@@ -492,6 +498,8 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
       record({ route: interpretation.issue ? 'limit' : interpretation.needsModel ? 'model' : interpretation.exploration ? 'exploration' : interpretation.analysis?.kind ?? 'transactions' });
       return interpretation;
     });
+    const routedLesson = memoryReply();
+    if (routedLesson) return routedLesson;
     if (quoted?.answer && prior && !parsed.matches?.length && !Object.keys(parsed.filters ?? {}).length &&
         !Object.keys(parsed.dates ?? {}).length && !Object.keys(parsed.amount ?? {}).length) {
       const turn = { ...prior, id: randomUUID() };
@@ -520,6 +528,8 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
           allowHandoff: true, previousResult: previousResult !== anchor ? previousResult : null,
           lastExchange: conversationContext !== anchor ? conversationContext : null, parsedDateHint, telemetry,
         });
+        const lesson = memoryReply();
+        if (lesson) return lesson;
         if ('kind' in followUp) return followUp;
         if ('handoff' in followUp && followUp.handoff === 'sales_overview') return salesOverview();
         salesIntent = 'handoff' in followUp && followUp.handoff === 'sales_query';
@@ -544,6 +554,8 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
             wantsDiagram ? { ...parsed, wantsExploration: true, wantsVisual: true }
               : analyticalFollowUp ? { ...parsed, wantsExploration: true } : parsed,
             previous, telemetry, diagramContext?.topic === diagramSubjectTopic ? previousResult : diagramContext ?? previousResult);
+          const lesson = memoryReply();
+          if (lesson) return lesson;
           if (intent?.kind === 'clarify') return error(intent.feedback, 'Model interpretation', 'Asked for a detail needed to plan the sales request.');
           if (intent?.kind === 'out_of_scope') {
             return withTrace({ kind: 'note', message: intent.feedback, reasonCode: 'out_of_scope' },
@@ -620,7 +632,7 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
       if (active.has(turnScope)) return { kind: 'note', message: 'Julie is already answering a question in this chat.' };
       active.add(turnScope);
       try {
-        const lessonSession = createLessonSession(store.memory, modelWithConversation(chatModel, conversation, telemetry), scope, conversationId ?? '', clock);
+        const lessonSession = createLessonSession(store.memory, modelWithConversation(chatModel, conversation, telemetry), scope, conversationId ?? '', clock, telemetry);
         const model = lessonSession.model;
         const draftReplyScope = `${turnScope}:draft-reply`;
         if (!draft && await store.replyContext(draftReplyScope)) await store.rememberReply(draftReplyScope, null);
@@ -628,8 +640,9 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
         let reply: AgentReply = social || await answer(model, scope, turnScope, message, {
           replyTo, files, draft, restoreResult, canReadOtherChats: conversation?.canReadOtherChats, conversationId: conversationId ?? '', memory: lessonSession,
         });
-        const lessonNotes = lessonSession.outcome().notes;
         if (reply.trace?.route === 'Lesson memory') return reply;
+        const memoryMessage = lessonSession.outcome().message;
+        if (memoryMessage) return withTrace({ kind: 'note', message: memoryMessage }, 'Lesson memory', 'Reviewed the scoped lesson index and applied validated memory operations.');
         const previous = reply[salesEvidence] || reply.relatedObservation ? await store.replyContext<Recent>(turnScope) : null;
         if (model && reply[salesEvidence]) reply = await explainSalesResult(model, message, reply, previous, telemetry);
         if (reply[salesEvidence] && !reply[salesObservedAt]) reply[salesObservedAt] = clock().toISOString();
@@ -656,6 +669,7 @@ export function createAgent({ store, model: provider, clock, telemetry = noTelem
             await store.rememberReply(turnScope, context);
           }
         }
+        const lessonNotes = lessonSession.outcome().notes;
         if (lessonNotes.length) {
           const notes = lessonNotes.join(' ');
           reply.message = `${reply.message} ${notes}`;

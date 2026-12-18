@@ -38,7 +38,7 @@ function metrics(arm) {
   assert.ok(Number.isSafeInteger(arm.latencyMs) && arm.latencyMs >= 0);
   assert.ok(arm.costMicros === null || Number.isSafeInteger(arm.costMicros) && arm.costMicros >= 0);
   return { passed: arm.passed, latencyMs: arm.latencyMs, costMicros: arm.costMicros,
-    calls: arm.calls, inputTokens: arm.inputTokens, outputTokens: arm.outputTokens };
+    calls: arm.calls, inputTokens: arm.inputTokens, outputTokens: arm.outputTokens, ...(arm.stageUsage && { stageUsage: arm.stageUsage }) };
 }
 function fullRun(run, cases) {
   assert.ok(run.fullSuite === true || (run.fullSuite === undefined && cases.length === 78), 'Use a complete benchmark to update the published comparison.');

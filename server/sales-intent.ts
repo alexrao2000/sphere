@@ -472,7 +472,14 @@ function validateModelPlan(
       if (!withRanking) return null;
       exploration = withRanking;
     }
-    if (!validateExploration(exploration, lexicon.values, entities.filter(entity => entity.alias !== 'dollars'))) return null;
+    // A named USD threshold is a measurement unit when the validated queries use
+    // converted amounts. An independently mentioned USD denomination still filters records.
+    const usdThreshold = exploration.queries.some(query => query.amountBasis === 'usd' &&
+      (query.minCents != null || query.maxCents != null)) &&
+      !/\busd\b/.test(normalize(message).replace(/\busd (?=\d)/g, ''));
+    const requiredEntities = entities.filter(entity => entity.alias !== 'dollars' &&
+      !(usdThreshold && entity.field === 'currency' && entity.value === 'USD'));
+    if (!validateExploration(exploration, lexicon.values, requiredEntities)) return null;
     return { kind: 'explore', exploration };
   }
   if (wantsExploration) return null;
@@ -554,7 +561,10 @@ function fitExplorationScope(plan: ExplorationPlan, entities: Entity[], message:
   const conversion = reportsInUsd(message);
   const combined = conversion && combinesCurrencies(normalize(message));
   const hasUsdFilter = entities.some(entity => entity.field === 'currency' && entity.value === 'USD' && entity.alias !== 'dollars');
-  const currency = explicitCurrency && !combined && !(conversion && !hasUsdFilter && plan.currency === 'USD') ? plan.currency : null;
+  // A native-money query can derive its denomination from a saved business
+  // definition even if the current message does not name the currency.
+  const nativeScope = queries.some(query => query.unit === 'native');
+  const currency = (explicitCurrency || nativeScope) && !combined && !(conversion && !hasUsdFilter && plan.currency === 'USD') ? plan.currency : null;
   if (plan.currency && !currency) {
     queries = queries.map(query => ({
       ...query, terms: query.terms.filter(term => !(term.field === 'currency' && term.operator === 'in' &&

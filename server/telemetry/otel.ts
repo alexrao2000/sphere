@@ -30,7 +30,7 @@ const operations: Record<string, { type?: string; fields: Record<string, string>
   'agent.memory': { type: 'span', fields: {
     action: 'salesroom.memory.action', aliases: 'salesroom.memory.alias_count',
     hasContext: 'salesroom.memory.has_context', learned: 'salesroom.memory.learned',
-    changed: 'salesroom.memory.changed_count', selected: 'salesroom.memory.selected_count',
+    changed: 'salesroom.memory.changed_count', selected: 'salesroom.memory.selected_count', reviewed: 'salesroom.memory.reviewed',
   } },
   'agent.interpret': { type: 'span', fields: { route: 'salesroom.interpret.route' } },
   'agent.route': { type: 'span', fields: { decision: 'salesroom.route.decision', outcome: 'salesroom.route.outcome' } },

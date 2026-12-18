@@ -5,7 +5,8 @@ import { isChatDiagram } from '../shared/chat-visual.ts';
 import { createAgent } from '../server/agent.ts';
 import { followUpContext, storedResultContext } from '../server/chat-follow-up.ts';
 import { makeExploration, runExploration, validateExploration } from '../server/exploration.ts';
-import { resolveNames, vocabulary } from '../server/sales-intent.ts';
+import { localIntent, modelIntent, resolveNames, vocabulary } from '../server/sales-intent.ts';
+import { noTelemetry } from '../server/telemetry/index.ts';
 import { openStore } from '../test-support/database.js';
 import { compositionSeed } from '../test-support/composition-cases.js';
 
@@ -68,6 +69,14 @@ test('agent evaluation builds charts from measured values and rejects incompatib
   assert.equal(reply.visual.truncated, true);
   ranked.visual.kind = 'line';
   assert.equal(validateExploration(ranked, catalog), false);
+
+  const tabular = makeExploration([{ ...november, groupBy: ['customer'], sortBy: 'revenue', metrics: ['revenue'] }]);
+  assert.ok((await runExploration(store, tabular, now, () => {})).visual);
+  tabular.visual = false;
+  assert.equal(validateExploration(tabular, catalog), true);
+  const table = await runExploration(store, tabular, now, () => {});
+  assert.equal(table.visual, undefined);
+  assert.match(table.markdown, /\|[^\n]+\|/);
 
   const compared = makeExploration(['CAD', 'GBP'].map(currency => ({ ...november, unit: 'native', terms: [term('currency', currency)] })));
   compared.visual = { kind: 'bar', query: null, metric: 'revenue' };
@@ -246,4 +255,27 @@ test('agent evaluation grounds the reporting unit and orders grouped changes fro
   const checklist = await agent.ask(randomUUID(), question + ' Please include a checklist of what to investigate.');
   assert.match(checklist.markdown, /^- Review Avery Lane’s largest deals\.\n- Compare the deal mix across periods\./);
   assert.match(checklist.markdown, /\| Avery Lane \|/);
+});
+
+
+test('planner preserves native denominations from lessons and validates converted thresholds in follow-ups', async t => {
+  const store = await openFixture(t);
+  const lexicon = vocabulary(await store.catalog(), []);
+  const native = makeExploration([{ ...november, terms: [term('currency', 'CAD')], unit: 'native', metrics: ['count', 'revenue'] }]);
+  native.currency = 'CAD';
+  const question = 'How many blue tickets closed in November 2026, and what was their total in the recorded currency?';
+  const nativeReply = await modelIntent(async () => ({ action: 'explore', exploration: native }), question, lexicon, now,
+    localIntent(question, lexicon, now, null, 'new'), null, noTelemetry);
+  assert.equal(nativeReply?.kind, 'explore');
+  assert.equal(nativeReply.exploration.currency, 'CAD');
+
+  const comparison = makeExploration([october, november].map(window => ({ ...window,
+    terms: [term('region', 'West')], unit: 'usd', amountBasis: 'usd', minCents: 2500000 })));
+  const previous = { filters: {}, exploration: comparison };
+  const followUp = 'For this comparison only, raise the cutoff to USD 25,000. Redo both months.';
+  const updated = await modelIntent(async () => ({ action: 'explore', exploration: comparison }), followUp, lexicon, now,
+    localIntent(followUp, lexicon, now, previous, 'refine'), previous, noTelemetry);
+  assert.equal(updated?.kind, 'explore');
+  assert.equal(updated.exploration.currency, null);
+  assert.ok(updated.exploration.queries.every(query => query.amountBasis === 'usd' && query.minCents === 2500000));
 });
