@@ -5,16 +5,29 @@ import { followUpCases } from '../test-support/follow-up-cases.js';
 import { followUpHoldouts } from '../test-support/follow-up-holdouts.js';
 
 const [filename, revision, ...flags] = process.argv.slice(2);
-assert.ok(filename && /^[a-f0-9]{7,40}$/.test(revision ?? ''), 'Usage: node scripts/report-agent-baseline.js <run.jsonl> <revision> [--write]');
-const source = await readFile(filename, 'utf8');
-const lines = source.split('\n').filter(line => line.startsWith('{')).map(line => JSON.parse(line));
-const rows = lines.filter(line => Array.isArray(line.arms));
-const run = lines.findLast(line => Number.isInteger(line.cases));
-assert.ok(run && run.cases === rows.length && rows.length, 'The run is incomplete.');
-assert.equal(new Set(rows.map(row => row.id)).size, rows.length, 'The report must contain one attempt per case.');
+assert.ok(filename && /^[a-f0-9]{7,40}$/.test(revision ?? ''),
+  'Usage: node scripts/report-agent-baseline.js <run.jsonl> <revision> [--write] [--basic <run.jsonl> --reasoning <run.jsonl>]');
 const composition = new Set(compositionPrompts.map(prompt => prompt.id));
 const followups = new Set([...followUpCases, ...followUpHoldouts].map(check => check.name));
 const categories = ['Live-suite cases', 'Multi-turn follow-ups', 'Additional comparison cases'];
+const historyPath = new URL('../docs/benchmark-history.json', import.meta.url);
+const historicVersions = [
+  { flag: '--basic', label: 'Julie (Basic)', revision: '2479cbc341d27faf10136fc47aec71784504b41c' },
+  { flag: '--reasoning', label: 'Julie (Reasoning)', revision: 'bc6e3d3ba4b2a9cb87adfaf6f81b9e74e71a80eb' },
+];
+
+async function readRun(path, arms) {
+  const source = await readFile(path, 'utf8');
+  const lines = source.split('\n').filter(line => line.startsWith('{')).map(line => JSON.parse(line));
+  const rows = lines.filter(line => Array.isArray(line.arms));
+  const run = lines.findLast(line => Number.isInteger(line.cases));
+  assert.ok(run && run.cases === rows.length && rows.length, 'The run is incomplete.');
+  assert.equal(new Set(rows.map(row => row.id)).size, rows.length, 'The report must contain one attempt per case.');
+  for (const row of rows) assert.deepEqual(row.arms.map(arm => arm.arm), arms);
+  assert.equal(rows.filter(row => row.arms[0].passed).length, run.Julie);
+  if (arms.length === 2) assert.equal(rows.filter(row => row.arms[1].passed).length, run.direct);
+  return { run, rows };
+}
 function category(row) {
   if (row.group === 'live-agent' || composition.has(row.id)) return categories[0];
   if (followups.has(row.id)) return categories[1];
@@ -27,55 +40,97 @@ function metrics(arm) {
   return { passed: arm.passed, latencyMs: arm.latencyMs, costMicros: arm.costMicros,
     calls: arm.calls, inputTokens: arm.inputTokens, outputTokens: arm.outputTokens };
 }
-const cases = rows.map(row => {
-  assert.deepEqual(row.arms.map(arm => arm.arm), ['Julie', 'Direct tools']);
-  return { id: row.id, category: category(row), julie: metrics(row.arms[0]), direct: metrics(row.arms[1]) };
-}).sort((a, b) => a.id.localeCompare(b.id));
-const common = cases.filter(row => row.julie.passed && row.direct.passed);
-const results = subset => ({ total: subset.length, juliePassed: subset.filter(row => row.julie.passed).length,
+function fullRun(run, cases) {
+  assert.ok(run.fullSuite === true || (run.fullSuite === undefined && cases.length === 78), 'Use a complete benchmark to update the published comparison.');
+  assert.equal(cases.filter(row => row.category === categories[1]).length, followups.size, 'The run is missing follow-up cases.');
+  assert.ok(composition.size && [...composition].every(id => cases.some(row => row.id === id)), 'The run is missing composition cases.');
+}
+const { run, rows } = await readRun(filename, ['Julie', 'Direct tools']);
+const cases = rows.map(row => ({ id: row.id, category: category(row), julie: metrics(row.arms[0]), direct: metrics(row.arms[1]) }))
+  .sort((a, b) => a.id.localeCompare(b.id));
+const pairCommon = cases.filter(row => row.julie.passed && row.direct.passed);
+const pairResults = subset => ({ total: subset.length, juliePassed: subset.filter(row => row.julie.passed).length,
   directPassed: subset.filter(row => row.direct.passed).length });
-function comparison(arm) {
+function measurements(all, common) {
   return {
-    averageSuccessfulLatencyMs: common.length ? common.reduce((sum, row) => sum + row[arm].latencyMs, 0) / common.length : null,
-    totalModelCalls: cases.reduce((sum, row) => sum + row[arm].calls, 0),
-    totalCostMicros: cases.every(row => row[arm].costMicros !== null) ? cases.reduce((sum, row) => sum + row[arm].costMicros, 0) : null,
+    averageSuccessfulLatencyMs: common.length ? common.reduce((sum, row) => sum + row.latencyMs, 0) / common.length : null,
+    totalModelCalls: all.reduce((sum, row) => sum + row.calls, 0),
+    totalCostMicros: all.every(row => row.costMicros !== null) ? all.reduce((sum, row) => sum + row.costMicros, 0) : null,
   };
 }
 const report = {
   architectureRevision: revision, model: run.model, effort: run.effort, parallelCasePairs: run.parallel,
-  categories: categories.map(label => ({ label, ...results(cases.filter(row => row.category === label)) })),
-  overall: results(cases), bothPassed: common.length, julie: comparison('julie'), direct: comparison('direct'), cases,
+  categories: categories.map(label => ({ label, ...pairResults(cases.filter(row => row.category === label)) })),
+  overall: pairResults(cases), bothPassed: pairCommon.length,
+  julie: measurements(cases.map(row => row.julie), pairCommon.map(row => row.julie)),
+  direct: measurements(cases.map(row => row.direct), pairCommon.map(row => row.direct)), cases,
 };
-assert.equal(report.overall.juliePassed, run.Julie);
-assert.equal(report.overall.directPassed, run.direct);
 
+const refreshHistory = historicVersions.some(version => flags.includes(version.flag));
+let history = [];
+if (refreshHistory) {
+  history = await Promise.all(historicVersions.map(async version => {
+    const index = flags.indexOf(version.flag);
+    assert.ok(index >= 0 && flags[index + 1] && !flags[index + 1].startsWith('--'), `Supply the ${version.label} log.`);
+    const { run: historical, rows: archived } = await readRun(flags[index + 1], ['Julie']);
+    const results = archived.map(row => ({ id: row.id, category: category(row), ...metrics(row.arms[0]) })).sort((a, b) => a.id.localeCompare(b.id));
+    fullRun(historical, results);
+    return { label: version.label, revision: version.revision, model: historical.model, effort: historical.effort,
+      parallelCases: historical.parallel, cases: results };
+  }));
+} else {
+  try { history = JSON.parse(await readFile(historyPath, 'utf8')); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+}
+
+const full = run.fullSuite === true || (run.fullSuite === undefined && cases.length === 78);
+if (!full && !flags.includes('--write')) history = []; // A filtered run can still be inspected independently.
+for (const stage of history) {
+  assert.equal(stage.model, run.model, 'Use the same model for all versions.');
+  assert.equal(stage.effort, run.effort, 'Use the same reasoning effort for all versions.');
+  assert.deepEqual(stage.cases.map(({ id, category }) => [id, category]), cases.map(({ id, category }) => [id, category]), 'All versions must use the same cases.');
+}
+const variants = [
+  ...history.map(stage => ({ label: stage.label, revision: stage.revision, cases: stage.cases })),
+  { label: 'Julie (Reasoning + Memory)', revision, cases: cases.map(row => ({ id: row.id, category: row.category, ...row.julie })) },
+  { label: 'Direct Luna', revision, cases: cases.map(row => ({ id: row.id, category: row.category, ...row.direct })) },
+];
+const shared = cases.filter((_, index) => variants.every(stage => stage.cases[index].passed));
+const sharedIds = new Set(shared.map(row => row.id));
+const summaries = variants.map(stage => ({ ...stage,
+  passed: stage.cases.filter(row => row.passed).length,
+  ...measurements(stage.cases, stage.cases.filter(row => sharedIds.has(row.id))),
+}));
 const seconds = value => value === null ? 'Unavailable' : `${(value / 1000).toFixed(2)} s`;
 const dollars = value => value === null ? 'Unavailable' : `$${(value / 1_000_000).toFixed(4)}`;
 const startMarker = '<!-- benchmark-report:start -->';
 const endMarker = '<!-- benchmark-report:end -->';
 const readmeSection = [
   startMarker,
-  `Measured at revision \`${revision.slice(0, 7)}\` with ${run.model} at ${run.effort} effort and ${run.parallel} concurrent case pairs. [Case-level results](docs/benchmark-results.json)`,
+  `Each version uses ${run.model} at ${run.effort} effort on the same ${cases.length} cases. [Current paired results](docs/benchmark-results.json)${history.length ? ' and [historical version results](docs/benchmark-history.json)' : ''}.`,
   '',
-  '| Cases | Total | Julie Passed | Direct Luna Passed |',
-  '| --- | ---: | ---: | ---: |',
-  ...report.categories.map(row => `| ${row.label} | ${row.total} | ${row.juliePassed} | ${row.directPassed} |`),
-  `| **All cases** | ${report.overall.total} | ${report.overall.juliePassed} | ${report.overall.directPassed} |`,
+  '| Architecture | Revision | Cases passed | Avg. latency | Estimated model cost | Model calls |',
+  '| --- | --- | ---: | ---: | ---: | ---: |',
+  ...summaries.map(stage => `| ${stage.label} | [${stage.revision.slice(0, 7)}](https://github.com/alexrao2000/sphere/commit/${stage.revision}) | ${stage.passed}/${cases.length} | ${seconds(stage.averageSuccessfulLatencyMs)} | ${dollars(stage.totalCostMicros)} | ${stage.totalModelCalls} |`),
+  '',
+  '### Pass Rates by Case Group',
+  '',
+  `| Cases | Total | ${variants.map(stage => stage.label).join(' | ')} |`,
+  `| --- | ---: | ${variants.map(() => '---:').join(' | ')} |`,
+  ...categories.map(label => `| ${label} | ${cases.filter(row => row.category === label).length} | ${variants.map(stage => stage.cases.filter(row => row.category === label && row.passed).length).join(' | ')} |`),
   '',
   '### Latency and Estimated Model Cost',
   '',
-  `![Average latency per case across ${common.length} cases both passed. Direct Luna took ${seconds(report.direct.averageSuccessfulLatencyMs)} and Julie took ${seconds(report.julie.averageSuccessfulLatencyMs)}.](docs/benchmark-average-latency.png)`,
+  `![Average latency per case across ${shared.length} cases all setups passed. ${summaries.map(stage => `${stage.label}: ${seconds(stage.averageSuccessfulLatencyMs)}`).join(', ')}.](docs/benchmark-average-latency.png)`,
   '',
-  `![Total estimated model cost across ${cases.length} attempts per setup. Direct Luna cost ${dollars(report.direct.totalCostMicros)} and Julie cost ${dollars(report.julie.totalCostMicros)}.](docs/benchmark-total-cost.png)`,
+  `![Total estimated model cost across ${cases.length} attempts per setup. ${summaries.map(stage => `${stage.label}: ${dollars(stage.totalCostMicros)}`).join(', ')}.](docs/benchmark-total-cost.png)`,
   '',
-  `Julie made ${report.julie.totalModelCalls} model calls and Direct Luna made ${report.direct.totalModelCalls} across all attempts. Latency is the sum of measured turn times per case, averaged over cases both setups passed. Estimated model cost includes every attempted case. These figures come from the same run, including failures.`,
+  `Latency averages the sum of measured turn times over the ${shared.length} cases all ${variants.length} setups passed. Estimated model cost and calls include every attempted case. Each row uses one complete run${history.length ? ` with Basic and Reasoning evaluated concurrently at ${history[0].parallelCases} cases per version and the latest Julie and Direct Luna evaluated at ${run.parallel} concurrent case pairs. Direct Luna uses the baseline from the current paired run, with the same direct tool implementation across these revisions` : ` with ${run.parallel} concurrent case pairs`}.`,
   endMarker,
 ].join('\n');
 
 if (flags.includes('--write')) {
-  assert.ok(run.fullSuite === true || (run.fullSuite === undefined && cases.length === 78), 'Use a complete benchmark to update the published comparison.');
-  assert.equal(report.categories[1].total, followups.size, 'The run is missing follow-up cases.');
-  assert.ok(composition.size && [...composition].every(id => cases.some(row => row.id === id)), 'The run is missing composition cases.');
+  fullRun(run, cases);
   const readmePath = new URL('../README.md', import.meta.url);
   const readme = await readFile(readmePath, 'utf8');
   assert.ok(readme.includes(startMarker) && readme.includes(endMarker), 'README is missing the benchmark markers.');
@@ -83,28 +138,29 @@ if (flags.includes('--write')) {
   const browser = await chromium.launch({ ...(process.env.SPHERE_BROWSER_CHANNEL && { channel: process.env.SPHERE_BROWSER_CHANNEL }) });
   let latencyChart, costChart;
   try {
-    const page = await browser.newPage({ viewport: { width: 1200, height: 336 }, deviceScaleFactor: 1 });
-    async function chart(title, subtitle, values, format) {
-      const max = Math.max(...values.filter(value => value !== null), 1);
-      const bars = values.map((value, index) => `<div class="row"><div class="label">${index === 0 ? 'Direct Luna' : 'Julie'}</div><div class="bar" style="width:${value === null ? 0 : 710 * value / max}px;background:${index === 0 ? '#65728b' : '#4640c5'}"></div><div class="value">${format(value)}</div></div>`).join('');
+    const height = Math.max(336, 180 + variants.length * 75);
+    const page = await browser.newPage({ viewport: { width: 1200, height }, deviceScaleFactor: 1 });
+    async function chart(title, subtitle, field, format) {
+      const max = Math.max(...summaries.map(stage => stage[field]).filter(value => value !== null), 1);
+      const colors = ['#8185c7', '#6962d2', '#4640c5'];
+      const bars = summaries.map((stage, index) => `<div class="row"><div class="label">${stage.label}</div><div class="bar" style="width:${stage[field] === null ? 0 : 550 * stage[field] / max}px;background:${stage.label === 'Direct Luna' ? '#65728b' : colors[history.length ? index : 2]}"></div><div class="value">${format(stage[field])}</div></div>`).join('');
       await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>
         *{box-sizing:border-box} body{margin:0;font-family:Arial,sans-serif;color:#172135}
-        main{height:336px;width:1200px;border:2px solid #d8e0ed;border-radius:24px;background:#f5f7fc;padding:32px 42px}
+        main{height:${height}px;width:1200px;border:2px solid #d8e0ed;border-radius:24px;background:#f5f7fc;padding:32px 42px}
         h1{margin:0;font-size:42px;line-height:1.12;letter-spacing:-1px} p{margin:12px 0 29px;color:#52617b;font-size:26px;line-height:1.1}
-        .row{display:flex;align-items:center;gap:22px;height:50px;margin-bottom:32px;font-size:30px;font-weight:600;white-space:nowrap}
-        .label{width:194px;flex-shrink:0}.bar{height:50px;border-radius:8px;flex-shrink:0}.value{font-weight:700}
+        .row{display:flex;align-items:center;gap:20px;height:50px;margin-bottom:25px;font-size:27px;font-weight:600;white-space:nowrap}
+        .label{width:365px;flex-shrink:0}.bar{height:50px;border-radius:8px;flex-shrink:0}.value{font-weight:700}
         </style></head><body><main><h1>${title}</h1><p>${subtitle}</p>${bars}</main></body></html>`);
       return page.screenshot({ omitBackground: true });
     }
-    latencyChart = await chart('Average Latency per Case', `${common.length} cases both passed`,
-      [report.direct.averageSuccessfulLatencyMs, report.julie.averageSuccessfulLatencyMs], seconds);
-    costChart = await chart('Total Estimated Model Cost', `${cases.length} attempts per setup`,
-      [report.direct.totalCostMicros, report.julie.totalCostMicros], dollars);
+    latencyChart = await chart('Average Latency per Case', `${shared.length} cases all setups passed`, 'averageSuccessfulLatencyMs', seconds);
+    costChart = await chart('Total Estimated Model Cost', `${cases.length} attempts per setup`, 'totalCostMicros', dollars);
   } finally { await browser.close(); }
   await Promise.all([
     writeFile(new URL('../docs/benchmark-average-latency.png', import.meta.url), latencyChart),
     writeFile(new URL('../docs/benchmark-total-cost.png', import.meta.url), costChart),
     writeFile(new URL('../docs/benchmark-results.json', import.meta.url), JSON.stringify(report, null, 2) + '\n'),
+    ...(refreshHistory ? [writeFile(historyPath, JSON.stringify(history, null, 2) + '\n')] : []),
     writeFile(readmePath, readme.replace(new RegExp(`${startMarker}[\\s\\S]*?${endMarker}`), () => readmeSection)),
   ]);
 }

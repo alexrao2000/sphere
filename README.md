@@ -71,25 +71,38 @@ Run `make check` to check types, build the browser bundle, and run the Node suit
 
 ## Agent Evaluation
 
-We run the same requests and sample data through two setups. **Julie** uses Sphere’s planner, conversation history, memory, and approval checks. **Direct Luna** chooses from comparable tools through native function calling. Both use GPT-6 Luna with the same reasoning effort for each model call in this benchmark. Julie’s current reasoning-led routing and persistent topic-indexed lesson memory are included in the comparison. The default Auto provider can vary effort or use a fallback.
+We compare three successive versions of Julie and a direct-model baseline on the same sales data and requests. All four use GPT-6 Luna at the same reasoning effort for model calls.
+
+- **Julie (Basic)** uses the original local routing and validated model planning, saved entity corrections, conversation history, and approval checks.
+- **Julie (Reasoning)** adds model-led evaluation of the candidate operation before execution.
+- **Julie (Reasoning + Memory)** adds persistent, topic-indexed lesson memory, with model-selected learning and retrieval.
+- **Direct Luna** chooses from comparable sales tools through native function calling.
 
 <!-- benchmark-report:start -->
-Measured at revision `029aef2` with gpt-6-luna at medium effort and 2 concurrent case pairs. [Case-level results](docs/benchmark-results.json)
+Each version uses gpt-6-luna at medium effort on the same 78 cases. [Current paired results](docs/benchmark-results.json) and [historical version results](docs/benchmark-history.json).
 
-| Cases | Total | Julie Passed | Direct Luna Passed |
-| --- | ---: | ---: | ---: |
-| Live-suite cases | 33 | 33 | 24 |
-| Multi-turn follow-ups | 32 | 32 | 25 |
-| Additional comparison cases | 13 | 13 | 12 |
-| **All cases** | 78 | 78 | 61 |
+| Architecture | Revision | Cases passed | Avg. latency | Estimated model cost | Model calls |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Julie (Basic) | [2479cbc](https://github.com/alexrao2000/sphere/commit/2479cbc341d27faf10136fc47aec71784504b41c) | 78/78 | 4.19 s | $0.0449 | 117 |
+| Julie (Reasoning) | [bc6e3d3](https://github.com/alexrao2000/sphere/commit/bc6e3d3ba4b2a9cb87adfaf6f81b9e74e71a80eb) | 77/78 | 4.92 s | $0.0340 | 155 |
+| Julie (Reasoning + Memory) | [029aef2](https://github.com/alexrao2000/sphere/commit/029aef2e468373ce1872ca6e6b3e2fdf9fa34654) | 78/78 | 6.48 s | $0.1153 | 268 |
+| Direct Luna | [029aef2](https://github.com/alexrao2000/sphere/commit/029aef2e468373ce1872ca6e6b3e2fdf9fa34654) | 61/78 | 7.59 s | $0.0643 | 317 |
+
+### Pass Rates by Case Group
+
+| Cases | Total | Julie (Basic) | Julie (Reasoning) | Julie (Reasoning + Memory) | Direct Luna |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Live-suite cases | 33 | 33 | 32 | 33 | 24 |
+| Multi-turn follow-ups | 32 | 32 | 32 | 32 | 25 |
+| Additional comparison cases | 13 | 13 | 13 | 13 | 12 |
 
 ### Latency and Estimated Model Cost
 
-![Average latency per case across 61 cases both passed. Direct Luna took 7.64 s and Julie took 6.60 s.](docs/benchmark-average-latency.png)
+![Average latency per case across 60 cases all setups passed. Julie (Basic): 4.19 s, Julie (Reasoning): 4.92 s, Julie (Reasoning + Memory): 6.48 s, Direct Luna: 7.59 s.](docs/benchmark-average-latency.png)
 
-![Total estimated model cost across 78 attempts per setup. Direct Luna cost $0.0643 and Julie cost $0.1153.](docs/benchmark-total-cost.png)
+![Total estimated model cost across 78 attempts per setup. Julie (Basic): $0.0449, Julie (Reasoning): $0.0340, Julie (Reasoning + Memory): $0.1153, Direct Luna: $0.0643.](docs/benchmark-total-cost.png)
 
-Julie made 268 model calls and Direct Luna made 317 across all attempts. Latency is the sum of measured turn times per case, averaged over cases both setups passed. Estimated model cost includes every attempted case. These figures come from the same run, including failures.
+Latency averages the sum of measured turn times over the 60 cases all 4 setups passed. Estimated model cost and calls include every attempted case. Each row uses one complete run with Basic and Reasoning evaluated concurrently at 2 cases per version and the latest Julie and Direct Luna evaluated at 2 concurrent case pairs. Direct Luna uses the baseline from the current paired run, with the same direct tool implementation across these revisions.
 <!-- benchmark-report:end -->
 
 Run `make eval` for provider-free checks or `make eval-browser` for the browser suite. With model credentials configured, use `make eval-live` and `make eval-followups` to check Julie and `make eval-baseline` for the paired comparison. [Evaluation setup and methodology](docs/build-and-operation.md#direct-model-baseline)
